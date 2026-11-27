@@ -45,7 +45,7 @@ export function ClasePage() {
       <div className="flex flex-col gap-6">
         <Suplencia clase={datos} />
         {!cancelada && <AnotarAlumno claseId={id} />}
-        <Asistentes claseId={id} />
+        <ListaDeAsistencias claseId={id} />
         {!cancelada && <CancelarClase claseId={id} />}
       </div>
     </Pagina>
@@ -91,16 +91,16 @@ function Suplencia({ clase }: { clase: Clase }) {
   );
 }
 
-function Asistentes({ claseId }: { claseId: number }) {
+function ListaDeAsistencias({ claseId }: { claseId: number }) {
   const asistencias = useAsistencias(claseId);
   const quitar = useQuitarAsistencia(claseId);
 
   return (
     <div>
-      <h2 className="mb-2 text-base font-semibold">Asistentes</h2>
+      <h2 className="mb-2 text-base font-semibold">Asistencias</h2>
       {asistencias.isPending && <Cargando />}
       {quitar.isError && <Aviso>{mensajeDeError(quitar.error)}</Aviso>}
-      {asistencias.data?.length === 0 && <p className="text-apagado">Todavía no hay asistentes.</p>}
+      {asistencias.data?.length === 0 && <p className="text-apagado">Todavía no hay asistencias.</p>}
       {asistencias.data && asistencias.data.length > 0 && (
         <Tabla columnas={['Alumno', 'Pack', '']}>
           {asistencias.data.map((asistencia) => (

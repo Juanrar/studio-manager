@@ -85,7 +85,7 @@ describe('/grilla para recepción', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await usuario.click(ballet);
 
-    await screen.findByRole('heading', { name: /Asistencia/ });
+    await screen.findByRole('heading', { name: /^Asistencia ·/ });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/clases/52');
   });
@@ -108,7 +108,7 @@ describe('/grilla para recepción', () => {
 
     await usuario.click(screen.getByRole('link', { name: 'Salsa, 18:00 a 19:00, Erik Zapata' }));
 
-    await screen.findByRole('heading', { name: /Asistencia/ });
+    await screen.findByRole('heading', { name: /^Asistencia ·/ });
     expect(router.state.location.pathname).toBe('/clases/48');
   });
 

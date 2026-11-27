@@ -39,7 +39,7 @@ async function buscarYElegirAMartina(usuario: ReturnType<typeof renderizarEn>['u
 }
 
 describe('/clases/:id', () => {
-  it('anotar a un alumno buscado manda su id y lo muestra entre los asistentes', async () => {
+  it('anotar a un alumno buscado manda su id y lo muestra en las asistencias', async () => {
     const asistencias: Asistencia[] = [];
     let cuerpoRecibido: unknown;
     servidor.use(
@@ -117,7 +117,8 @@ describe('/clases/:id', () => {
     const fila = await screen.findByRole('row', { name: /García, Martina/ });
     await usuario.click(within(fila).getByRole('button', { name: 'Quitar' }));
 
-    expect(await screen.findByText('Todavía no hay asistentes.')).toBeInTheDocument();
+    expect(await screen.findByText('Todavía no hay asistencias.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Asistencias' })).toBeInTheDocument();
     expect(borrada).toBe('900');
   });
 

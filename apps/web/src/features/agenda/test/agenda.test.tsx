@@ -172,7 +172,7 @@ describe('/agenda', () => {
 
     await usuario.click(await screen.findByRole('link', { name: /Ballet/ }));
 
-    await screen.findByRole('heading', { name: /Asistencia/ });
+    await screen.findByRole('heading', { name: /^Asistencia ·/ });
     expect(router.state.location.pathname).toBe('/clases/49');
   });
 
