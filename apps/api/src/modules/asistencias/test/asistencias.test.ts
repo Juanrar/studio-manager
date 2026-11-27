@@ -185,6 +185,34 @@ describe('POST /api/clases/:id/asistencias', () => {
   });
 });
 
+describe('GET /api/clases/:id/asistencias', () => {
+  it('lista primero al último que llegó', async () => {
+    const sofia = await crearAlumnoDeTest({ nombre: 'Sofía', apellido: 'Pérez' });
+    const lucas = await crearAlumnoDeTest({ nombre: 'Lucas', apellido: 'Acosta' });
+    for (const llegada of [martina, sofia, lucas]) {
+      await registrar(clase.id, { alumnoId: llegada.id, cobrar: { packId: claseSuelta.id, medio: 'efectivo' } });
+    }
+
+    const respuesta = await app.inject({
+      method: 'GET',
+      url: `/api/clases/${clase.id}/asistencias`,
+      headers: { cookie },
+    });
+
+    const asistente = (alumno: Alumno) => ({
+      id: expect.any(Number),
+      claseId: clase.id,
+      alumno: { id: alumno.id, nombre: alumno.nombre, apellido: alumno.apellido },
+      pagoId: expect.any(Number),
+      pack: 'Clase suelta',
+      valorClase: 1500,
+      porcentajeBp: 5000,
+    });
+    expect(respuesta.statusCode).toBe(200);
+    expect(respuesta.json()).toEqual({ items: [asistente(lucas), asistente(sofia), asistente(martina)] });
+  });
+});
+
 describe('DELETE /api/asistencias/:id', () => {
   it('devuelve la clase al pack', async () => {
     const pago = await pagar(packX4);

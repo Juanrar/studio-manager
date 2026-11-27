@@ -41,6 +41,8 @@
 
 Forma de la asistencia: `{ id, sesionId, alumno: { id, nombre, apellido }, pagoId, pack: string, valorClase, porcentajeBp }`.
 
+El `GET` lista por orden de llegada, el último registrado primero: `registrado_en` descendente y, si dos coinciden, `id` descendente. Recepción ve arriba al alumno que acaba de anotar (pedido del estudio, 2026-11-27). Antes ordenaba por apellido y nombre.
+
 ## Tests
 
 | Test | Tipo | Por qué vale la pena: qué cambio lo rompe |
@@ -57,6 +59,7 @@ Forma de la asistencia: `{ id, sesionId, alumno: { id, nombre, apellido }, pagoI
 | No se cancela una sesión con asistencias | Integración | Si se quita la regla, la sesión cancelada sigue sumando al sueldo |
 | Una suplencia recalcula el porcentaje de las asistencias ya tomadas | Integración | Si solo se cambia el profesor, el suplente cobra con el porcentaje del titular |
 | No se anula un pago con asistencias | Integración | Si se quita la regla, quedan asistencias colgando de un pago anulado |
+| El `GET` de una clase lista primero al último que llegó | Integración | Si vuelve el orden alfabético o el orden de llegada ascendente, recepción tiene que buscar al alumno que acaba de anotar |
 
 ---
 

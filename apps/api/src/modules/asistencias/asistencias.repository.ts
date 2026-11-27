@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, lte, max, type SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray, lte, max, type SQL } from 'drizzle-orm';
 import type { Asistencia, PersonaResumen } from '@studio/shared';
 import type { Ejecutor } from '../../db/client.ts';
 import type { FechaDia } from '../../lib/fechas.ts';
@@ -44,7 +44,7 @@ export async function buscarPorId(ej: Ejecutor, id: number): Promise<Asistencia 
 }
 
 export async function listarDeClase(ej: Ejecutor, claseId: number): Promise<Asistencia[]> {
-  return seleccionar(ej, eq(asistencia.claseId, claseId)).orderBy(asc(alumno.apellido), asc(alumno.nombre));
+  return seleccionar(ej, eq(asistencia.claseId, claseId)).orderBy(desc(asistencia.registradoEn), desc(asistencia.id));
 }
 
 export async function ultimasFechas(
