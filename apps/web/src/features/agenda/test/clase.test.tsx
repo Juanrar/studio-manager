@@ -1,17 +1,18 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
-import { SIN_CLASES_DISPONIBLES, type Asistencia } from '@studio/shared';
+import { SIN_CLASES_DISPONIBLES, type Asistencia, type Clase } from '@studio/shared';
 import { unAlumnoEnListado, unaAsistencia, unaClase, unListadoDeAlumnos, unPack, unProfesor } from '../../../../test/datos.ts';
 import { RECEPCION, conSesion, renderizarEn } from '../../../../test/render.tsx';
 import { servidor } from '../../../../test/servidor.ts';
+import { celdasDe } from '../../../../test/tabla.ts';
 
 const HIP_HOP_DEL_10 = unaClase();
 
-function claseDeHipHop(asistencias: Asistencia[]) {
+function claseDeHipHop(asistencias: Asistencia[], clase: Clase = HIP_HOP_DEL_10) {
   conSesion(RECEPCION);
   servidor.use(
-    http.get('/api/clases/50', () => HttpResponse.json(HIP_HOP_DEL_10)),
+    http.get('/api/clases/50', () => HttpResponse.json(clase)),
     http.get('/api/clases/50/asistencias', () => HttpResponse.json({ items: asistencias })),
     http.get('/api/profesores', () =>
       HttpResponse.json({
@@ -39,6 +40,43 @@ async function buscarYElegirAMartina(usuario: ReturnType<typeof renderizarEn>['u
 }
 
 describe('/clases/:id', () => {
+  it('el panel "Anotar en Hip-Hop" tiene el buscador y va antes que la tabla, para quedar arriba en el teléfono', async () => {
+    claseDeHipHop([unaAsistencia()]);
+
+    const panel = await screen.findByRole('complementary', { name: 'Anotar en Hip-Hop' });
+    const tabla = await screen.findByRole('table');
+
+    expect(within(panel).getByRole('searchbox', { name: 'Buscar alumno para anotar' })).toBeInTheDocument();
+    expect(within(panel).queryByRole('table')).toBeNull();
+    expect(panel.compareDocumentPosition(tabla)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it('una clase cancelada no tiene panel ni buscador para anotar', async () => {
+    claseDeHipHop([unaAsistencia()], unaClase({ estado: 'cancelada' }));
+
+    await screen.findByRole('row', { name: /García, Martina/ });
+
+    expect(screen.queryByRole('complementary', { name: 'Anotar en Hip-Hop' })).toBeNull();
+    expect(screen.queryByRole('searchbox')).toBeNull();
+  });
+
+  it('la cantidad de asistencias va al lado del título, fuera del h2', async () => {
+    claseDeHipHop([
+      unaAsistencia({ id: 900 }),
+      unaAsistencia({ id: 901, alumno: { id: 11, nombre: 'Joaquín', apellido: 'Pérez' }, pack: 'Clase suelta' }),
+    ]);
+
+    const titulo = await screen.findByRole('heading', { level: 2, name: 'Asistencias' });
+    await screen.findByRole('row', { name: /Pérez, Joaquín/ });
+
+    expect(titulo).toHaveTextContent(/^Asistencias$/);
+    expect(titulo.nextElementSibling).toHaveTextContent(/^2$/);
+    expect(screen.getAllByRole('row').slice(1).map(celdasDe)).toEqual([
+      ['García, Martina', 'Pack x8', 'Quitar'],
+      ['Pérez, Joaquín', 'Clase suelta', 'Quitar'],
+    ]);
+  });
+
   it('anotar a un alumno buscado manda su id y lo muestra en las asistencias', async () => {
     const asistencias: Asistencia[] = [];
     let cuerpoRecibido: unknown;

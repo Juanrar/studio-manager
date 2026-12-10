@@ -36,7 +36,7 @@ export function AnotarAlumno({ claseId }: { claseId: number }) {
   const errorComun = registrar.isError && sinClases === null;
 
   return (
-    <div className="flex flex-col gap-3 rounded-md border border-borde p-4">
+    <div className="flex flex-col gap-3">
       <Entrada
         type="search"
         aria-label="Buscar alumno para anotar"

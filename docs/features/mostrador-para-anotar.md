@@ -157,11 +157,11 @@
 - Modificar: `apps/web/src/features/agenda/ClasePage.tsx`: la grilla de dos columnas, el `<aside>` "Anotar en {estilo}" con el `AnotarAlumno` de hoy adentro (se reemplaza en la tarea 3), sin panel si la clase está cancelada, y la tabla con avatar y cantidad.
 - Test: `apps/web/src/features/agenda/test/clase.test.tsx`.
 
-- [ ] **Paso 1:** escribir los tests del panel, de la clase cancelada y de la cantidad.
-- [ ] **Paso 2:** correr `pnpm --filter @studio/web exec vitest run src/features/agenda` y verificar que fallan porque no hay panel.
-- [ ] **Paso 3:** implementar.
-- [ ] **Paso 4:** correr los tests y verificar que pasan. Cerrar con el skill `verify`: `pnpm mirar /clases/:clase` muestra las dos columnas.
-- [ ] **Paso 5:** commit `feat(clases): la asistencia de una clase en dos columnas`.
+- [x] **Paso 1:** escribir los tests del panel, de la clase cancelada y de la cantidad.
+- [x] **Paso 2:** correr `pnpm --filter @studio/web exec vitest run src/features/agenda` y verificar que fallan porque no hay panel. El de la clase cancelada pasa desde antes, porque `ClasePage` ya ocultaba el buscador en una clase cancelada: queda como resguardo de la distribución nueva. Busca el panel por su nombre, porque el menú lateral de `Layout` también es un `<aside>`.
+- [x] **Paso 3:** implementar.
+- [x] **Paso 4:** correr los tests y verificar que pasan. Cerrar con el skill `verify`: `pnpm mirar /clases/:clase` muestra las dos columnas.
+- [x] **Paso 5:** commit `feat(clases): la asistencia de una clase en dos columnas`.
 
 ### Tarea 3: Ficha del alumno y cobro en el panel
 
