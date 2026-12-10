@@ -52,9 +52,23 @@ body {
   animation: grafico-trazar 1400ms cubic-bezier(0.65, 0, 0.35, 1) 400ms both;
 }
 
+@keyframes grafico-barrer {
+  from { stroke-dashoffset: var(--largo); }
+  to { stroke-dashoffset: 0; }
+}
+
+.grafico-barrido {
+  animation: grafico-barrer 1100ms cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+
+.grafico-porcion {
+  transition: opacity 150ms, stroke-width 150ms;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .grafico-barra,
-  .grafico-trazo {
+  .grafico-trazo,
+  .grafico-barrido {
     animation: none;
   }
 }

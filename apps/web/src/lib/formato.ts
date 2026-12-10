@@ -10,6 +10,18 @@ export function formatearPesos(monto: number): string {
   return formateadorPesos.format(monto).replace(/\s/g, '');
 }
 
+const formateadorPesosCortos = new Intl.NumberFormat('es-AR', {
+  style: 'currency',
+  currency: 'ARS',
+  notation: 'compact',
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 1,
+});
+
+export function formatearPesosCortos(monto: number): string {
+  return formateadorPesosCortos.format(monto).replace(/\s/g, '').replace('K', 'k');
+}
+
 export function formatearPorcentaje(puntosBasicos: number): string {
   return `${(puntosBasicos / 100).toLocaleString('es-AR', { maximumFractionDigits: 2 })}%`;
 }

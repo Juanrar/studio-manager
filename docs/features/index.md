@@ -41,6 +41,7 @@ Estado de cada feature de Studio Manager. Este archivo es la fuente de verdad de
 | 37 | [Tablero de liquidaciones](tablero-de-liquidaciones.md) | lista | 16, 23 |
 | 38 | [Liquidaciones en solapas](solapas-de-liquidaciones.md) | lista | 37 |
 | 39 | [Menú lateral en el teléfono](menu-lateral-en-el-telefono.md) | lista | 18 |
+| 40 | [Gráficos animados en el resumen de liquidaciones](graficos-del-resumen.md) | en curso | 38 |
 
 ## Grilla semanal
 

@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { Barras, BarrasConLinea } from '../Graficos.tsx';
+import { Barras, BarrasConLinea, Dona } from '../Graficos.tsx';
 
 const DATOS = [
   { etiqueta: '1 mar', barra: 4, linea: 0 },
@@ -128,5 +128,70 @@ describe('Barras', () => {
     await usuario.hover(screen.getByLabelText('Febrero 2026: $4000'));
 
     expect([...screen.getByRole('tooltip').children].map((linea) => linea.textContent)).toEqual(['Febrero 2026', '$4000']);
+  });
+});
+
+const PORCIONES = [
+  { nombre: 'Efectivo', valor: 9600, color: 'var(--color-exito-fondo)' },
+  { nombre: 'Transferencia', valor: 4800, color: 'var(--color-acento)' },
+  { nombre: 'Mercado Pago', valor: 1900, color: 'var(--color-aviso-fondo)' },
+];
+
+function dibujarDona() {
+  return render(
+    <Dona
+      etiqueta="Ingresos por medio de pago"
+      porciones={PORCIONES}
+      textoMonto={(valor) => `$${valor}`}
+      textoMontoCorto={(valor) => `$${valor / 1000}k`}
+    />,
+  );
+}
+
+function textoDelCentro() {
+  return [...screen.getByRole('status').children].map((linea) => linea.textContent);
+}
+
+describe('Dona', () => {
+  it('dibuja una porción por dato con su monto y su porcentaje, y el total en el centro', () => {
+    const { container } = dibujarDona();
+
+    expect(screen.getByRole('group', { name: 'Ingresos por medio de pago' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Efectivo: $9600, 59%')).toHaveAttribute('stroke', 'var(--color-exito-fondo)');
+    expect(screen.getByLabelText('Transferencia: $4800, 29%')).toHaveAttribute('stroke', 'var(--color-acento)');
+    expect(screen.getByLabelText('Mercado Pago: $1900, 12%')).toHaveAttribute('stroke', 'var(--color-aviso-fondo)');
+    expect(container.querySelectorAll('circle.grafico-porcion')).toHaveLength(3);
+    expect(textoDelCentro()).toEqual(['Total', '$16.3k']);
+  });
+
+  it('al pasar el mouse por una porción muestra su detalle en el centro y atenúa las demás, y al salir vuelve al total', async () => {
+    const usuario = userEvent.setup();
+    dibujarDona();
+    const transferencia = screen.getByLabelText('Transferencia: $4800, 29%');
+
+    await usuario.hover(transferencia);
+
+    expect(textoDelCentro()).toEqual(['Transferencia', '$4.8k', '29%']);
+    expect(transferencia).toHaveAttribute('opacity', '1');
+    expect(screen.getByLabelText('Efectivo: $9600, 59%')).toHaveAttribute('opacity', '0.35');
+
+    await usuario.unhover(transferencia);
+
+    expect(textoDelCentro()).toEqual(['Total', '$16.3k']);
+    expect(screen.getByLabelText('Efectivo: $9600, 59%')).toHaveAttribute('opacity', '1');
+  });
+
+  it('cada dona usa su propia máscara', () => {
+    const { container } = render(
+      <>
+        <Dona etiqueta="Una" porciones={PORCIONES} textoMonto={String} textoMontoCorto={String} />
+        <Dona etiqueta="Otra" porciones={PORCIONES} textoMonto={String} textoMontoCorto={String} />
+      </>,
+    );
+
+    const ids = [...container.querySelectorAll('mask')].map((mascara) => mascara.id);
+    const usos = [...container.querySelectorAll('g[mask]')].map((grupo) => grupo.getAttribute('mask'));
+    expect(new Set(ids).size).toBe(2);
+    expect(usos).toEqual(ids.map((id) => `url(#${id})`));
   });
 });
