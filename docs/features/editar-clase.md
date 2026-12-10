@@ -91,12 +91,21 @@ Cambios al plan, hechos al implementar:
 
 ### Tarea 2: registrar la suplencia con buscador y confirmación
 
-- [ ] Test: "Registrar suplencia…", escribir "gomez" en el buscador, elegir a Marta Gómez y "Confirmar suplencia" manda `{ profesorId }` de Marta. Reemplaza al test "una suplencia manda el profesor nuevo".
-- [ ] Test: la lista no incluye al profesor que da la clase y marca al titular; un titular que no está entre los activos aparece igual.
-- [ ] Test: un texto sin coincidencias muestra `Ningún profesor coincide con "zzz".`; Enter con un solo resultado pasa a la confirmación.
-- [ ] Test: "Volver a Lucía Fernández" muestra la confirmación con "Volver al titular" y manda el id del titular.
-- [ ] Test: un error de la API al confirmar se muestra en el diálogo de confirmación.
-- [ ] Sale el bloque `Suplencia` de `ClasePage.tsx`.
+- [x] Test: "Registrar suplencia…", escribir "gomez" en el buscador, elegir a Marta Gómez y "Confirmar suplencia" manda `{ profesorId }` de Marta. Reemplaza al test "una suplencia manda el profesor nuevo".
+- [x] Test: la lista no incluye al profesor que da la clase y marca al titular; un titular que no está entre los activos aparece igual.
+- [x] Test: un texto sin coincidencias muestra `Ningún profesor coincide con "zzz".`; Enter con un solo resultado pasa a la confirmación.
+- [x] Test: "Volver a Lucía Fernández" muestra la confirmación con "Volver al titular" y manda el id del titular.
+- [x] Test: un error de la API al confirmar se muestra en el diálogo de confirmación.
+- [x] Sale el bloque `Suplencia` de `ClasePage.tsx`.
+
+Cambios al plan, hechos al implementar:
+
+- El titular va primero en la lista, después los activos en el orden de la API. El plan no decía el orden; el prototipo lo pone primero porque volver al titular es el cambio más común después de una suplencia.
+- Mientras cargan los profesores, el diálogo muestra "Cargando…" sin lista ni mensaje de "Ningún profesor coincide". Sin esto, la lista mostraba un momento solo al titular, Enter podía elegirlo y el mensaje decía `Ningún profesor coincide con "".`.
+- "Volver" desde la confirmación regresa a la lista con lo que se había escrito en el buscador. Abrir el diálogo desde el menú lo deja vacío.
+- La confirmación se monta de nuevo cada vez que se abre, con su propia mutación: un error de la API no queda al reabrirla.
+- El renglón "Clase" de la confirmación dice "{estilo}, {fecha larga}, {inicio}", por ejemplo "Hip-Hop, martes, 10 de marzo, 19:00".
+- Los tests de los pasos cubren además lo que pidió la revisión de la tarea 1: el foco en el buscador al abrir, el foco en el lápiz al cerrar, "Volver" que regresa a la lista o cierra según de dónde se llegó, y el buscador y el error limpios al reabrir. La salida del bloque `Suplencia` se verifica en el test de la suplencia con buscador.
 
 ## Tests
 
@@ -110,11 +119,11 @@ Cambios al plan, hechos al implementar:
 | `clase.test.tsx`, menú con flechas, Home y End | Abrir el menú sin foco en un ítem, perder la vuelta de las flechas o que Escape no devuelva el foco al lápiz |
 | `clase.test.tsx`, error al cancelar | Cerrar el diálogo sin mostrar por qué no se canceló |
 | `clase.test.tsx`, clase cancelada sin lápiz | Mostrar acciones que la API rechaza |
-| `clase.test.tsx`, suplencia con buscador | Romper el filtro sin tildes o mandar otro id |
+| `clase.test.tsx`, suplencia con buscador | Romper el filtro sin tildes, mandar otro id, abrir sin foco en el buscador o volver a poner el selector en la página |
 | `clase.test.tsx`, lista de profesores | Ofrecer al profesor actual o perder al titular inactivo |
-| `clase.test.tsx`, sin coincidencias y Enter | Dejar una lista vacía sin mensaje o perder el atajo |
-| `clase.test.tsx`, volver al titular | Mandar otro id o el texto de suplencia |
-| `clase.test.tsx`, error al confirmar | Cerrar el diálogo sin mostrar el error |
+| `clase.test.tsx`, sin coincidencias y Enter | Dejar una lista vacía sin mensaje, perder el atajo, que "Volver" no regrese a la lista o que el buscador no se limpie al reabrir |
+| `clase.test.tsx`, volver al titular | Mandar otro id o el texto de suplencia, o que "Volver" lleve a la lista en vez de cerrar |
+| `clase.test.tsx`, error al confirmar | Cerrar el diálogo sin mostrar el error o que el error siga al reabrir |
 
 ## Verificación final
 

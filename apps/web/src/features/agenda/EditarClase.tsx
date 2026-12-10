@@ -8,12 +8,34 @@ import {
   type RefObject,
 } from 'react';
 import type { Clase, PersonaResumen } from '@studio/shared';
-import { Aviso, Boton, BotonIcono, Dialogo, Icono, Insignia, enfoque, type NombreIcono } from '../../components/ui/index.tsx';
+import {
+  Aviso,
+  Boton,
+  BotonIcono,
+  Cargando,
+  Dialogo,
+  Entrada,
+  Icono,
+  Insignia,
+  enfoque,
+  type NombreIcono,
+} from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
 import { formatearFechaLarga } from '../../lib/formato.ts';
+import { useProfesores } from '../profesores/api.ts';
 import { useActualizarClase } from './api.ts';
 
 const nombreDe = (persona: PersonaResumen) => `${persona.nombre} ${persona.apellido}`;
+
+const sinTildes = (texto: string) => texto.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+
+function coincide(persona: PersonaResumen, busqueda: string) {
+  const nombre = sinTildes(nombreDe(persona));
+  return sinTildes(busqueda)
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((palabra) => nombre.includes(palabra));
+}
 
 function titularDe(clase: Clase) {
   return clase.profesorTitular ?? clase.profesor;
@@ -83,11 +105,16 @@ function ResumenDeLaClase({ clase }: { clase: Clase }) {
   );
 }
 
-type Paso = 'ninguno' | 'cancelar';
+type Paso =
+  | { tipo: 'ninguno' }
+  | { tipo: 'cancelar' }
+  | { tipo: 'elegir' }
+  | { tipo: 'confirmar'; elegido: PersonaResumen; desdeLaLista: boolean };
 
 export function EditarClase({ clase }: { clase: Clase }) {
   const [menuAbierto, setMenuAbierto] = useState(false);
-  const [paso, setPaso] = useState<Paso>('ninguno');
+  const [paso, setPaso] = useState<Paso>({ tipo: 'ninguno' });
+  const [busqueda, setBusqueda] = useState('');
   const contenedor = useRef<HTMLDivElement>(null);
   const lapiz = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -108,8 +135,13 @@ export function EditarClase({ clase }: { clase: Clase }) {
     setPaso(siguiente);
   }
 
+  function abrirLaEleccion() {
+    setBusqueda('');
+    abrir({ tipo: 'elegir' });
+  }
+
   function cerrarDialogo() {
-    setPaso('ninguno');
+    setPaso({ tipo: 'ninguno' });
     lapiz.current?.focus();
   }
 
@@ -131,22 +163,168 @@ export function EditarClase({ clase }: { clase: Clase }) {
           onKeyDown={moverEntreItems}
           className="absolute top-full right-0 z-10 mt-1 w-60 rounded-md border border-borde-fuerte bg-panel p-1 shadow-2xl shadow-black/60"
         >
-          <ItemDeMenu icono="profesores" alElegir={cerrarMenuYVolverAlLapiz}>
+          <ItemDeMenu icono="profesores" alElegir={abrirLaEleccion}>
             Registrar suplencia…
           </ItemDeMenu>
           {esSuplencia(clase) && (
-            <ItemDeMenu icono="historial" alElegir={cerrarMenuYVolverAlLapiz}>
+            <ItemDeMenu
+              icono="historial"
+              alElegir={() => abrir({ tipo: 'confirmar', elegido: titularDe(clase), desdeLaLista: false })}
+            >
               Volver a {nombreDe(titularDe(clase))}
             </ItemDeMenu>
           )}
           <div role="separator" className="my-1 border-t border-borde" />
-          <ItemDeMenu icono="cerrar" peligro alElegir={() => abrir('cancelar')}>
+          <ItemDeMenu icono="cerrar" peligro alElegir={() => abrir({ tipo: 'cancelar' })}>
             Cancelar clase…
           </ItemDeMenu>
         </div>
       )}
-      {paso === 'cancelar' && <ConfirmarCancelacion clase={clase} alCerrar={cerrarDialogo} />}
+      {paso.tipo === 'elegir' && (
+        <ElegirProfesor
+          clase={clase}
+          busqueda={busqueda}
+          alBuscar={setBusqueda}
+          alElegir={(elegido) => setPaso({ tipo: 'confirmar', elegido, desdeLaLista: true })}
+          alCerrar={cerrarDialogo}
+        />
+      )}
+      {paso.tipo === 'confirmar' && (
+        <ConfirmarCambioDeProfesor
+          clase={clase}
+          elegido={paso.elegido}
+          alVolver={paso.desdeLaLista ? () => setPaso({ tipo: 'elegir' }) : cerrarDialogo}
+          alCerrar={cerrarDialogo}
+        />
+      )}
+      {paso.tipo === 'cancelar' && <ConfirmarCancelacion clase={clase} alCerrar={cerrarDialogo} />}
     </div>
+  );
+}
+
+function candidatosPara(clase: Clase, activos: readonly PersonaResumen[]) {
+  const titular = titularDe(clase);
+  const otros = activos.filter((persona) => persona.id !== titular.id);
+  return [titular, ...otros].filter((persona) => persona.id !== clase.profesor.id);
+}
+
+function ElegirProfesor({
+  clase,
+  busqueda,
+  alBuscar,
+  alElegir,
+  alCerrar,
+}: {
+  clase: Clase;
+  busqueda: string;
+  alBuscar: (busqueda: string) => void;
+  alElegir: (elegido: PersonaResumen) => void;
+  alCerrar: () => void;
+}) {
+  const profesores = useProfesores();
+  const titular = titularDe(clase);
+  const candidatos =
+    profesores.data === undefined
+      ? []
+      : candidatosPara(clase, profesores.data).filter((persona) => coincide(persona, busqueda));
+
+  return (
+    <Dialogo titulo="¿Quién da la clase?" abierto alCerrar={alCerrar}>
+      <div className="flex flex-col gap-3">
+        <ResumenDeLaClase clase={clase} />
+        <div className="relative">
+          <Icono nombre="lupa" className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-apagado" />
+          <Entrada
+            type="search"
+            aria-label="Buscar profesor"
+            placeholder="Buscar profesor"
+            autoFocus
+            className="pl-8"
+            value={busqueda}
+            onChange={(evento) => alBuscar(evento.target.value)}
+            onKeyDown={(evento) => {
+              if (evento.key === 'Enter' && candidatos.length === 1) alElegir(candidatos[0]!);
+            }}
+          />
+        </div>
+        {profesores.isPending && <Cargando />}
+        {profesores.isError && <Aviso>{mensajeDeError(profesores.error)}</Aviso>}
+        {profesores.isSuccess && candidatos.length === 0 && (
+          <p className="text-apagado">Ningún profesor coincide con "{busqueda}".</p>
+        )}
+        {candidatos.length > 0 && (
+          <ul className="flex max-h-72 flex-col overflow-auto rounded-md border border-borde">
+            {candidatos.map((persona) => (
+              <li key={persona.id} className="border-b border-borde last:border-b-0">
+                <button
+                  type="button"
+                  onClick={() => alElegir(persona)}
+                  className={`flex w-full items-center justify-between px-3 py-2 text-left hover:bg-elevado ${enfoque}`}
+                >
+                  {nombreDe(persona)}
+                  {persona.id === titular.id && <Insignia>titular</Insignia>}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="flex justify-end">
+          <Boton variante="secundario" onClick={alCerrar}>
+            Cancelar
+          </Boton>
+        </div>
+      </div>
+    </Dialogo>
+  );
+}
+
+function ConfirmarCambioDeProfesor({
+  clase,
+  elegido,
+  alVolver,
+  alCerrar,
+}: {
+  clase: Clase;
+  elegido: PersonaResumen;
+  alVolver: () => void;
+  alCerrar: () => void;
+}) {
+  const actualizar = useActualizarClase(clase.id);
+  const titular = titularDe(clase);
+  const vuelveAlTitular = elegido.id === titular.id;
+
+  return (
+    <Dialogo titulo="Confirmar cambio de profesor" abierto alCerrar={alCerrar}>
+      <div className="flex flex-col gap-4">
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-md border border-borde bg-elevado px-4 py-3">
+          <dt className="text-apagado">Clase</dt>
+          <dd>
+            {clase.estilo}, {formatearFechaLarga(clase.fecha)}, {clase.horaInicio}
+          </dd>
+          <dt className="text-apagado">Hoy figura</dt>
+          <dd className="line-through decoration-red-400/70">{nombreDe(clase.profesor)}</dd>
+          <dt className="text-apagado">Pasa a dar</dt>
+          <dd className="font-semibold">{nombreDe(elegido)}</dd>
+        </dl>
+        <p className="text-tenue">
+          {vuelveAlTitular
+            ? `La clase vuelve a ${nombreDe(titular)}, y las asistencias de este día se le liquidan a ${nombreDe(titular)}.`
+            : `Las asistencias de este día se le liquidan a ${nombreDe(elegido)}. Las otras semanas siguen con ${nombreDe(titular)}.`}
+        </p>
+        {actualizar.isError && <Aviso>{mensajeDeError(actualizar.error)}</Aviso>}
+        <div className="flex justify-end gap-2">
+          <Boton variante="secundario" onClick={alVolver}>
+            Volver
+          </Boton>
+          <Boton
+            disabled={actualizar.isPending}
+            onClick={() => actualizar.mutate({ profesorId: elegido.id }, { onSuccess: alCerrar })}
+          >
+            {vuelveAlTitular ? 'Volver al titular' : 'Confirmar suplencia'}
+          </Boton>
+        </div>
+      </div>
+    </Dialogo>
   );
 }
 
