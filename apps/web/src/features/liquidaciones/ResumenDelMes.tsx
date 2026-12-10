@@ -1,6 +1,12 @@
-import type { FilaDelRanking, Indicadores, TableroDelMes } from '@studio/shared';
-import { BarrasConLinea, Celda, Tabla } from '../../components/ui/index.tsx';
-import { NOMBRES_MEDIO_DE_PAGO, formatearDiaYMes, formatearPesos } from '../../lib/formato.ts';
+import { MEDIOS_PAGO, type FilaDelRanking, type Indicadores, type TableroDelMes } from '@studio/shared';
+import { BarrasConLinea, Celda, Dona, Tabla } from '../../components/ui/index.tsx';
+import {
+  NOMBRES_MEDIO_DE_PAGO,
+  formatearDiaYMes,
+  formatearPesos,
+  formatearPesosCortos,
+  porcentajeDe,
+} from '../../lib/formato.ts';
 import type { PropsDeSolapa } from './LiquidacionesPage.tsx';
 import { Panel } from './Panel.tsx';
 import { calculadoHoy, sueldoDe } from './sueldo.ts';
@@ -110,19 +116,57 @@ function Indicador({
   );
 }
 
+const COLORES_DE_MEDIO: Record<(typeof MEDIOS_PAGO)[number], string> = {
+  efectivo: 'var(--color-serie-verde)',
+  transferencia: 'var(--color-acento)',
+  mercado_pago: 'var(--color-serie-ambar)',
+  otro: 'var(--color-apagado)',
+};
+
+function mediosConCobros(ingresosPorMedio: TableroDelMes['ingresosPorMedio']) {
+  return MEDIOS_PAGO.flatMap((medio) => {
+    const fila = ingresosPorMedio.find((ingreso) => ingreso.medio === medio);
+    if (fila === undefined || fila.total <= 0) return [];
+    return [
+      {
+        nombre: NOMBRES_MEDIO_DE_PAGO[medio] ?? medio,
+        valor: fila.total,
+        cantidad: fila.cantidad,
+        color: COLORES_DE_MEDIO[medio],
+      },
+    ];
+  });
+}
+
 function Ingresos({ tablero }: { tablero: TableroDelMes }) {
+  const medios = mediosConCobros(tablero.ingresosPorMedio);
+  const total = medios.reduce((suma, medio) => suma + medio.valor, 0);
   return (
     <Panel id="titulo-ingresos" titulo="Ingresos del mes">
-      <p className="mb-2 text-2xl font-semibold">{formatearPesos(tablero.actual.ingresos)}</p>
-      <Tabla columnas={['Medio', 'Pagos', 'Total']}>
-        {tablero.ingresosPorMedio.map((fila) => (
-          <tr key={fila.medio}>
-            <Celda>{NOMBRES_MEDIO_DE_PAGO[fila.medio]}</Celda>
-            <Celda>{fila.cantidad}</Celda>
-            <Celda>{formatearPesos(fila.total)}</Celda>
-          </tr>
-        ))}
-      </Tabla>
+      {medios.length === 0 ? (
+        <p className="text-apagado">No hubo cobros en este mes.</p>
+      ) : (
+        <>
+          <Dona
+            etiqueta="Ingresos por medio de pago"
+            porciones={medios}
+            textoMonto={formatearPesos}
+            textoMontoCorto={formatearPesosCortos}
+          />
+          <ul aria-label="Ingresos por medio de pago" className="mt-4 flex flex-col gap-2">
+            {medios.map((medio) => (
+              <li key={medio.nombre} className="flex items-center gap-2">
+                <span aria-hidden="true" className="size-2.5 rounded-sm" style={{ background: medio.color }} />
+                <span className="flex-1 text-tenue">
+                  {medio.nombre} <span className="text-apagado">· {medio.cantidad === 1 ? '1 pago' : `${medio.cantidad} pagos`}</span>
+                </span>
+                <span className="tabular-nums">{formatearPesos(medio.valor)}</span>
+                <span className="w-10 text-right text-xs tabular-nums text-apagado">{porcentajeDe(medio.valor, total)}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </Panel>
   );
 }

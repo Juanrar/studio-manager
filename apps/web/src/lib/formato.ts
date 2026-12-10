@@ -26,6 +26,10 @@ export function formatearPorcentaje(puntosBasicos: number): string {
   return `${(puntosBasicos / 100).toLocaleString('es-AR', { maximumFractionDigits: 2 })}%`;
 }
 
+export function porcentajeDe(parte: number, total: number): string {
+  return `${Math.round((parte / total) * 100)}%`;
+}
+
 export function porcentajeABp(porcentaje: number): number {
   return Math.round(porcentaje * 100);
 }

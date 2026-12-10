@@ -1,4 +1,5 @@
 import { useId, useState, type ReactNode } from 'react';
+import { porcentajeDe } from '../../lib/formato.ts';
 
 const ANCHO = 600;
 const ALTO = 160;
@@ -131,10 +132,6 @@ export type PorcionDeDona = { nombre: string; valor: number; color: string };
 
 const RADIO_DONA = 40;
 const CIRCUNFERENCIA_DONA = 2 * Math.PI * RADIO_DONA;
-
-function porcentajeDe(parte: number, total: number): string {
-  return `${Math.round((parte / total) * 100)}%`;
-}
 
 export function Dona({
   etiqueta,

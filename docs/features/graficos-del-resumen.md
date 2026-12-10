@@ -72,9 +72,15 @@ Cambios al plan, hechos al implementar:
 
 En `features/liquidaciones/ResumenDelMes.tsx`. Reemplaza la tabla.
 
-- [ ] Test: el panel muestra la dona con una porción por medio con cobros y la lista con nombre, pagos, monto y porcentaje.
-- [ ] Test: un medio con un solo pago dice "1 pago".
-- [ ] Test: sin cobros muestra "No hubo cobros en este mes." y no dibuja la dona.
+Cambios al plan, hechos al implementar:
+
+- Sale también el total grande que estaba arriba de la tabla: el total ya está en el centro de la dona y en el indicador "Ingresos cobrados".
+- `porcentajeDe` pasó de `Graficos.tsx` a `lib/formato.ts`, porque la lista tiene que mostrar el mismo porcentaje que la dona.
+- La lista lleva `aria-label` "Ingresos por medio de pago", igual que la dona, para que el test la encuentre por rol.
+
+- [x] Test: el panel muestra la dona con una porción por medio con cobros y la lista con nombre, pagos, monto y porcentaje.
+- [x] Test: un medio con un solo pago dice "1 pago".
+- [x] Test: sin cobros muestra "No hubo cobros en este mes." y no dibuja la dona.
 
 ## Tests
 
