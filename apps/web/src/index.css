@@ -21,6 +21,8 @@
   --color-apagado: #818181; /* etiquetas, encabezados de columna y ayudas */
   --color-acento: #4a86f7;
   --color-acento-fondo: #172a4d; /* fila elegida */
+  --color-serie-verde: oklch(72.3% 0.219 149.579); /* porciones de gráficos */
+  --color-serie-ambar: oklch(76.9% 0.188 70.08);
 }
 
 :root {

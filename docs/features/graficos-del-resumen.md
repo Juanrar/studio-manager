@@ -31,14 +31,16 @@ El gráfico no cambia de forma. Al montarse, las barras crecen desde abajo una t
 
   | Medio | Color |
   |---|---|
-  | efectivo | `--color-exito-fondo` |
+  | efectivo | `--color-serie-verde` |
   | transferencia | `--color-acento` |
-  | mercado_pago | `--color-aviso-fondo` |
+  | mercado_pago | `--color-serie-ambar` |
   | otro | `--color-apagado` |
 
 - En el centro, "Total" y el total en pesos cortos (`$16,3k`, `$2,4M`). Al pasar el mouse por una porción, el centro muestra su medio, su monto corto y su porcentaje, y las demás porciones se atenúan.
 - Cada porción tiene nombre accesible `<Medio>: <monto>, <porcentaje>`, por ejemplo `Efectivo: $9.600, 59%`.
 - Al montarse, la dona se completa en círculo en 1100 ms. Con `prefers-reduced-motion: reduce` aparece entera.
+- Los colores `--color-serie-verde` y `--color-serie-ambar` se agregaron a `@theme` en esta feature: `main` no tenía verde ni ámbar como variables. La revisión de la tarea 2 lo encontró.
+- Cada porcentaje se redondea por separado, así que la lista puede sumar 99% o 101%.
 - Debajo, una lista con un renglón por medio: punto del color, nombre, "· N pagos" ("1 pago" en singular), monto en pesos y porcentaje redondeado.
 - Sin cobros en el mes: en lugar de la dona y la lista, "No hubo cobros en este mes.".
 
@@ -57,7 +59,7 @@ En `components/ui/Graficos.tsx`, exportado desde `components/ui/index.tsx`. Reci
 
 Cambios al plan, hechos al implementar:
 
-- Son dos funciones para escribir montos y no una. El nombre accesible de cada porción lleva el monto entero (`Efectivo: $9.600, 59%`) y el centro el monto corto (`$16,3k`). La dona no importa los formatos de `lib/formato.ts` porque es un componente de `components/ui`.
+- Son dos funciones para escribir montos y no una. El nombre accesible de cada porción lleva el monto entero (`Efectivo: $9.600, 59%`) y el centro el monto corto (`$16,3k`). Recibe los formatos como funciones, como `BarrasConLinea` con `textoLinea`, para que la dona no dependa de que los montos sean pesos.
 - El centro tiene `role="status"`, así un lector de pantalla anuncia el cambio al pasar el mouse y el test lo encuentra por rol.
 - El id de la máscara sale de `useId`. Con un id fijo, dos donas en la misma página usarían la máscara de la primera. Hay un test para eso.
 - En Node 22, `Intl` en `es-AR` con `notation: 'compact'` escribe `16,3 K` con K mayúscula y espacio, y `450,0` con decimal sobrante. `formatearPesosCortos` usa `minimumFractionDigits: 0`, quita los espacios y pasa la K a minúscula.
