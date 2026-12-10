@@ -40,6 +40,8 @@ Qué registra y qué cuenta:
 - El último cambio de código sale de `Edit`, `Write`, `MultiEdit` y `NotebookEdit` sobre `apps/`, `packages/` o `e2e/`. Un archivo cambiado con `sed -i`, `cat >` o un script desde Bash no cuenta como cambio. Se vio en la prueba del 2026-11-21: tres `sed -i` sobre `dinero.ts` no movieron la hora.
 - `cd apps/api && pnpm test` cuenta como el `pnpm test` de la raíz: el hook no sigue los `cd`.
 - Un Bash con `run_in_background: true` dispara `PostToolUse` cuando arranca, no cuando termina, así que el hook no guarda sus comandos: el resultado todavía no se conoce. Para que cuente, `pnpm test` va en primer plano. Si se corrió en segundo plano, se vuelve a correr en primer plano o el commit lleva `Verificado: ninguno (motivo)`.
+- `pnpm test` completo tarda más de 180 s por la API, y el Bash de Claude Code lo pasa solo a segundo plano. Ese Bash no lleva `run_in_background`, así que el hook guarda `test` cuando arranca, no cuando termina, aunque después falle. Antes de commitear hay que leer el resultado completo. El 2026-12-10, un `pnpm test` con `timeout: 600000` tardó unos 220 s y quedó en primer plano.
+- En un worktree, el hook no registra los cambios de código. `rutaRelativa` en `.claude/hooks/estado.mjs` calcula la ruta contra `CLAUDE_PROJECT_DIR`, que es la carpeta principal. Un archivo del worktree queda como `.claude/worktrees/<nombre>/apps/...`, y `esRutaDeCodigo` no lo toma como código. Con el modo `observar` no bloquea, pero el control no ve esos cambios. Confirmado leyendo el código el 2026-12-10.
 
 Cómo arma el commit:
 

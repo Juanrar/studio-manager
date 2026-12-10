@@ -14,6 +14,16 @@ Trampas del frontend y de sus tests. Los tests web no necesitan Docker. Lo que j
 
 En el teléfono el menú está cerrado detrás del botón "Abrir menú" y lleva `invisible`. jsdom no aplica las clases de Tailwind, así que un test encuentra los links de `navigation` "Menú" sin abrirlo. El e2e corre en escritorio, donde el menú está siempre a la vista.
 
+## Clases de Tailwind en `Boton`
+
+Con Tailwind 4, una clase que se pasa a `Boton` gana sobre las de `claseDeBoton` solo si Tailwind la escribe después en el CSS. El orden dentro de `className` no importa. `h-10` le gana a `h-8` y `h-7` no: con `className="h-7"` el botón queda en 32 px. jsdom no aplica las clases, así que un test no lo ve: se mira en Chromium.
+
+## Pantalla de la clase
+
+- El panel "Anotar en {estilo}" de `/clases/:id` es un `<aside>`, igual que el menú lateral de `Layout`. Un test lo busca como `complementary` por su nombre: `getByRole('complementary', { name: 'Anotar en Hip-Hop' })`.
+- `useRecargarClase` (`features/agenda/api.ts`) devuelve el `Promise.all` de las invalidaciones, y TanStack Query lo espera antes de dar la mutación por exitosa. Por eso, después de `findByRole('status')` los refetch ya ocurrieron y los pedidos se pueden contar sin `waitFor`.
+- El buscador espera 250 ms con timers reales (`useDemorado`). Si entre dos teclas de `usuario.type` pasan más de 250 ms, sale un pedido con media palabra (`q=ma`). Un test que cuenta los GET a `/api/alumnos` filtra por `q`.
+
 ## Tablas y listados
 
 `celdasDe(fila)` de `apps/web/test/tabla.ts` devuelve el texto de cada celda sin lo que es `aria-hidden` (la inicial del avatar). El listado de alumnos se simula con `unListadoDeAlumnos` y `unAlumnoEnListado` de `test/datos.ts`.
@@ -42,4 +52,6 @@ Una lista que se reemplaza entera (las clases del mes en el resumen) no lleva un
 
 ## Fallas sueltas de la grilla con la máquina cargada
 
-El 2026-11-23, un `pnpm test` corrido apenas se prendió Docker Desktop dio 2 fallas en `apps/web`: un test de `grilla-edicion.test.tsx` (el archivo tardó 8 s) y uno de `grilla-vistas.test.tsx` (4,6 s). Los dos archivos solos pasaron, la suite web sola pasó, y un segundo `pnpm test` completo pasó entero. No se guardó el mensaje porque la salida iba filtrada con `grep`. Si vuelve a pasar, se guarda la salida completa (`pnpm test > salida.txt 2>&1`) y se mira si es un `findBy` que vence a los 1000 ms o el `testTimeout` de 5 s. No se agregan esperas ni reintentos mientras no se sepa la causa.
+El 2026-11-23, un `pnpm test` corrido apenas se prendió Docker Desktop dio 2 fallas en `apps/web`: un test de `grilla-edicion.test.tsx` (el archivo tardó 8 s) y uno de `grilla-vistas.test.tsx` (4,6 s). Los dos archivos solos pasaron, la suite web sola pasó, y un segundo `pnpm test` completo pasó entero. No se guardó el mensaje porque la salida iba filtrada con `grep`.
+
+El 2026-12-10 volvió a pasar, con la salida completa guardada. Falló el primer test de `grilla-edicion.test.tsx`, "guardar el editor manda el cambio de esa clase…": el primer `findByRole('button', { name: /^Hip-Hop/ })` venció a los 1000 ms. El test tardó 1,4 s y el archivo 9 s, así que no fue el `testTimeout` de 5 s. `pnpm test` corre la web y la API en paralelo, y la API levanta Postgres con Testcontainers. Con esa carga, el primer render de `/grilla` en un jsdom nuevo tarda más de 1 s. `/grilla` no se carga con `lazy`. Cuando la web falla, pnpm corta la API y la corrida no da los totales de la API. La corrida completa anterior y la siguiente, con el mismo código de la grilla, pasaron enteras. La causa probable es la carga, no el código de la grilla. No se agregaron esperas ni reintentos.

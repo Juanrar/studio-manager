@@ -2,7 +2,7 @@
 
 > **Para agentes:** un subagente por tarea y una revisión después de cada una (pedido del estudio, 2026-11-11). El revisor lee los controles con `git show origin/main:REVIEW.md`. Los pasos usan checkbox (`- [ ]`). Leé primero [CLAUDE.md](../../CLAUDE.md), [el índice](index.md), `docs/entorno/web.md`, `docs/entorno/tests-api.md` y `docs/entorno/e2e.md`.
 
-**Estado:** en curso  
+**Estado:** lista  
 **Depende de:** frontend-agenda, estado-del-pack-en-alumnos  
 **Listo cuando:** `pnpm test`, `pnpm typecheck` y `pnpm e2e` pasan. En `/clases/:id`, recepción busca un alumno y ve su estado antes de tocarlo. Un alumno con clases se anota en un clic. Uno sin clases se cobra y se anota desde el panel, sin ningún cartel de error.
 
@@ -228,7 +228,7 @@ Con un pack de una sola clase, el texto de `sin_clases` en la ficha es "Usó su 
 
 ## Verificación final
 
-- [ ] `pnpm test` y `pnpm typecheck` pasan.
-- [ ] `pnpm e2e` pasa.
-- [ ] Skill `verify` con `pnpm mirar /clases/:clase`, y en Chromium (`docs/entorno/e2e.md`) con los datos de ejemplo: la ficha con cobro de Tomás Díaz (sin pack), quitar a Martina García de la tabla y volver a anotarla con "Anotar", y la pantalla angosta con el panel arriba.
-- [ ] Bitácora del índice y nota en `docs/entorno/web.md` si apareció alguna trampa nueva.
+- [x] `pnpm test` y `pnpm typecheck` pasan: hooks 27, shared 34, API 261, web 285. La primera corrida del cierre falló en un test de la grilla ajeno a esta feature, por la carga de la máquina; está anotado en `docs/entorno/web.md`. La segunda pasó entera.
+- [x] `pnpm e2e` pasa: 3.
+- [x] Skill `verify` con `pnpm mirar /clases/:clase`, y en Chromium (`docs/entorno/e2e.md`) con los datos de ejemplo: la ficha con cobro de Tomás Díaz (sin pack), quitar a Martina García de la tabla y volver a anotarla con "Anotar", y la pantalla angosta con el panel arriba.
+- [x] Bitácora del índice y nota en `docs/entorno/web.md` si apareció alguna trampa nueva.

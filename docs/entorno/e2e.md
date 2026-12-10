@@ -20,6 +20,7 @@ Levanta la app con datos y guarda capturas: ver el skill `verify` (`.claude/skil
 - Dos `pnpm mirar` o `pnpm e2e` a la vez, por ejemplo de dos agentes o de dos worktrees, se borran la base entre sí y fallan los dos. Corré uno por vez.
 - Los datos de ejemplo quedan con el día en que se cargaron. Con `--sin-preparar` otro día, `/agenda` y la grilla no muestran la clase de hoy: corré una vez sin `--sin-preparar` para cargarlos de nuevo.
 - Usa el puerto 3101, para no chocar con el 3100 de `pnpm e2e`. Si el puerto ya responde, sale sin levantar nada.
+- Dos corridas de la misma ruta con distinto `--ancho` guardan la captura con el mismo nombre (por ejemplo `recepcion-clases-1.png`), y la segunda pisa a la primera. Hay que abrir cada captura antes de la corrida siguiente.
 - En Windows cierra la API con `taskkill /pid <pid> /T /F`: matar solo el `pnpm` deja vivo el `node.exe` de la API.
 - Desde Git Bash, `MSYS_NO_PATHCONV=1 pnpm mirar /alumnos`. Sin eso, la ruta llega como `C:/Program Files/Git/alumnos` y el script sale con código 2 y lo explica. Desde PowerShell no hace falta.
 - `fullPage: true` no muestra lo que queda abajo: el contenido de `Pagina` scrollea dentro de su contenedor, no la página. Por eso, si algún `.overflow-auto` tiene scroll, el script saca una segunda captura `-abajo` con todos esos contenedores al final. En la grilla, las clases de la tarde están en esa.
