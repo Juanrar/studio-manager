@@ -1,0 +1,109 @@
+# Editar la clase desde un menú
+
+**Estado:** en curso  
+**Depende de:** mostrador-para-anotar  
+**Listo cuando:** `pnpm test` y `pnpm typecheck` pasan; en `/clases/:id` no hay selector de profesor ni botón "Cancelar clase" en la pantalla, y un lápiz arriba a la derecha abre un menú con "Registrar suplencia…" y "Cancelar clase…", cada una con su confirmación.
+
+> **Para el agente:** leé primero [CLAUDE.md](../../CLAUDE.md) y [el índice de features](index.md). Trabajá una tarea por vez y marcá cada checkbox recién cuando su verificación pasa.
+
+**Referencia:** la variante C del prototipo, en la rama `prototipo/editar-clase` (commit `b878558`, fuera de main). Se ve con `pnpm dev` en `/clases/:id?variant=C`. El estudio la eligió el 2026-12-10 entre cuatro variantes, con dos cambios: el lápiz en lugar de los tres puntos y un buscador de profesores.
+
+## Para qué
+
+Hoy el selector "Profesor que da la clase" y el botón "Registrar suplencia" están arriba de la tabla de asistencias. Cambiar el profesor por error es fácil, y el cambio mueve la liquidación de ese día a otro profesor. La pantalla de la clase es para tomar asistencia: lo que cambia la clase pasa a un menú, con un paso de confirmación que dice qué va a cambiar.
+
+## Qué no se hace
+
+- **Otras ediciones de la clase** (horario, estilo, nivel). El menú es el lugar para sumarlas después.
+- **Reactivar una clase cancelada.** La API no lo ofrece hoy.
+- **Cambios en la API.** `PATCH /api/clases/:id` ya acepta `profesorId` y `estado`, y ya rechaza cancelar una clase con asistencias y cambiar el profesor de un mes liquidado.
+- **Las variantes A, B y D** del prototipo.
+
+## Pantalla
+
+### Barra de la clase
+
+Después de la fecha y el horario, el profesor que da la clase: el ícono `profesores` y el nombre completo. Si es una suplencia (`profesor.id` distinto de `profesorTitular.id`), al lado va `<Insignia tono="ambar">suplente de {titular}</Insignia>`, por ejemplo "suplente de Lucía Fernández".
+
+### Lápiz y menú
+
+- En `acciones` de `Pagina`, un `BotonIcono` con `icono="lapiz"` y `etiqueta="Editar clase"`, con `aria-haspopup="menu"` y `aria-expanded`.
+- Abre un menú (`role="menu"`) debajo del lápiz, alineado a la derecha, con `menuitem`:
+  1. "Registrar suplencia…", ícono `profesores`.
+  2. "Volver a {titular}", ícono `historial`. Solo si la clase es una suplencia.
+  3. Una línea divisoria y "Cancelar clase…", ícono `cerrar`, en rojo.
+- Escape o un clic afuera cierran el menú. Elegir un ítem cierra el menú y abre su `Dialogo`.
+- Una clase cancelada no muestra el lápiz.
+- Sale el botón "Cancelar clase" del cuerpo de la página y sale el bloque `Suplencia` de arriba de la tabla.
+
+### "¿Quién da la clase?"
+
+`Dialogo` con título "¿Quién da la clase?":
+
+- El resumen de la clase: "{estilo} · {fecha larga}, {inicio} a {fin}".
+- Un buscador con foco al abrir: `Entrada` con ícono `lupa`, nombre accesible "Buscar profesor" y placeholder "Buscar profesor". Filtra por nombre y apellido sin tildes ni mayúsculas, con todas las palabras en cualquier orden: "gomez marta" encuentra a Marta Gómez.
+- La lista de profesores como botones, sin el que da la clase hoy. El titular lleva `<Insignia>titular</Insignia>`. La lista son los profesores activos de `useProfesores()`, más el titular si no está entre ellos (un titular dado de baja sigue apareciendo).
+- Sin coincidencias, en lugar de la lista: `Ningún profesor coincide con "{texto}".`
+- Enter en el buscador con un solo profesor en la lista lo elige.
+- Elegir un profesor pasa a la confirmación. "Cancelar" cierra.
+
+### "Confirmar cambio de profesor"
+
+`Dialogo` con título "Confirmar cambio de profesor":
+
+- Un recuadro con tres renglones: "Clase" (estilo, fecha larga, hora de inicio), "Hoy figura" (el profesor actual, tachado) y "Pasa a dar" (el elegido, en negrita).
+- Debajo, qué pasa con la liquidación:
+  - A un suplente: "Las asistencias de este día se le liquidan a {elegido}. Las otras semanas siguen con {titular}."
+  - Al titular: "La clase vuelve a {titular}, y las asistencias de este día se le liquidan a {titular}."
+- Botones "Volver" y "Confirmar suplencia" (o "Volver al titular" si el elegido es el titular). "Volver" regresa a la lista; si se llegó desde "Volver a {titular}" del menú, cierra.
+- Confirmar manda `PATCH /api/clases/:id` con `{ profesorId }` y cierra al terminar. Un error de la API (por ejemplo, el mes ya está liquidado) se muestra con `Aviso` en este diálogo y el diálogo queda abierto.
+
+### "¿Cancelar la clase?"
+
+`Dialogo` con título "¿Cancelar la clase?", el resumen de la clase y los botones "No" y "Sí, cancelar la clase" (variante `peligro`). Confirmar manda `{ estado: 'cancelada' }`. El error de la API ("La clase tiene asistencias registradas…") se muestra en el diálogo.
+
+## Arquitectura
+
+- Archivo nuevo `apps/web/src/features/agenda/EditarClase.tsx`, que exporta el lápiz con su menú y sus diálogos, y `ProfesorDeLaClase` para la barra. `ClasePage.tsx` los usa y pierde `Suplencia` y `CancelarClase`.
+- Usa `useActualizarClase` de `features/agenda/api.ts`, que ya recarga la clase al terminar.
+- La comparación sin tildes ya existe en tres lugares (`BuscadorDeOpciones`, `ListaDeProfesores`, `ProfesoresPage`). Unificarla queda fuera de esta feature; la nueva va como función con nombre dentro de `EditarClase.tsx`.
+- Sin comentarios en el código (`CLAUDE.md`).
+
+## Tareas
+
+### Tarea 1: profesor en la barra, lápiz con su menú y cancelar con confirmación
+
+- [ ] Test: la barra muestra el profesor de la clase; con una suplencia muestra además "suplente de {titular}".
+- [ ] Test: el lápiz "Editar clase" abre un menú con "Registrar suplencia…" y "Cancelar clase…", sin "Volver a…" cuando no es suplencia; con suplencia aparece "Volver a Lucía Fernández". Escape cierra el menú.
+- [ ] Test: "Cancelar clase…" abre "¿Cancelar la clase?", y "Sí, cancelar la clase" manda `{ estado: 'cancelada' }`. La página ya no tiene un botón "Cancelar clase" fuera del menú.
+- [ ] Test: un error de la API al cancelar se muestra en el diálogo.
+- [ ] Test: una clase cancelada no tiene el lápiz.
+
+### Tarea 2: registrar la suplencia con buscador y confirmación
+
+- [ ] Test: "Registrar suplencia…", escribir "gomez" en el buscador, elegir a Marta Gómez y "Confirmar suplencia" manda `{ profesorId }` de Marta. Reemplaza al test "una suplencia manda el profesor nuevo".
+- [ ] Test: la lista no incluye al profesor que da la clase y marca al titular; un titular que no está entre los activos aparece igual.
+- [ ] Test: un texto sin coincidencias muestra `Ningún profesor coincide con "zzz".`; Enter con un solo resultado pasa a la confirmación.
+- [ ] Test: "Volver a Lucía Fernández" muestra la confirmación con "Volver al titular" y manda el id del titular.
+- [ ] Test: un error de la API al confirmar se muestra en el diálogo de confirmación.
+- [ ] Sale el bloque `Suplencia` de `ClasePage.tsx`.
+
+## Tests
+
+| Test | Qué cambio lo rompería |
+|---|---|
+| `clase.test.tsx`, profesor en la barra | Sacar el profesor de la barra o la marca de suplente |
+| `clase.test.tsx`, menú del lápiz | Perder un ítem o mostrar "Volver a…" sin suplencia |
+| `clase.test.tsx`, cancelar con confirmación | Cancelar sin confirmar o volver a poner el botón en la página |
+| `clase.test.tsx`, error al cancelar | Cerrar el diálogo sin mostrar por qué no se canceló |
+| `clase.test.tsx`, clase cancelada sin lápiz | Mostrar acciones que la API rechaza |
+| `clase.test.tsx`, suplencia con buscador | Romper el filtro sin tildes o mandar otro id |
+| `clase.test.tsx`, lista de profesores | Ofrecer al profesor actual o perder al titular inactivo |
+| `clase.test.tsx`, sin coincidencias y Enter | Dejar una lista vacía sin mensaje o perder el atajo |
+| `clase.test.tsx`, volver al titular | Mandar otro id o el texto de suplencia |
+| `clase.test.tsx`, error al confirmar | Cerrar el diálogo sin mostrar el error |
+
+## Verificación final
+
+- `pnpm test` y `pnpm typecheck` en todo el repositorio.
+- Skill `verify` con `pnpm mirar "/clases/:clase"`.

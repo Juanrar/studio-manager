@@ -43,6 +43,7 @@ Estado de cada feature de Studio Manager. Este archivo es la fuente de verdad de
 | 39 | [Menú lateral en el teléfono](menu-lateral-en-el-telefono.md) | lista | 18 |
 | 40 | [Mostrador para anotar en la clase](mostrador-para-anotar.md) | lista | 14, 19 |
 | 41 | [Gráficos animados en el resumen de liquidaciones](graficos-del-resumen.md) | lista | 38 |
+| 42 | [Editar la clase desde un menú](editar-clase.md) | en curso | 40 |
 
 ## Grilla semanal
 
