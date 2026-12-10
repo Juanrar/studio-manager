@@ -144,11 +144,11 @@
 **Interfaces:**
 - Produce: `AsistenciaRegistrada` y `CobroEnElActo` exportados desde `@studio/shared`.
 
-- [ ] **Paso 1:** escribir los tres tests de la API de la tabla.
-- [ ] **Paso 2:** correr `pnpm --filter @studio/api exec vitest run src/modules/asistencias` y verificar que fallan porque falta `cobro`.
-- [ ] **Paso 3:** implementar.
-- [ ] **Paso 4:** correr los tests y verificar que pasan. Correr `pnpm typecheck`.
-- [ ] **Paso 5:** commit `feat(asistencias): la respuesta de anotar dice si cobró en el acto`.
+- [x] **Paso 1:** escribir los tres tests de la API de la tabla.
+- [x] **Paso 2:** correr `pnpm --filter @studio/api exec vitest run src/modules/asistencias` y verificar que fallan porque falta `cobro`.
+- [x] **Paso 3:** implementar.
+- [x] **Paso 4:** correr los tests y verificar que pasan. Correr `pnpm typecheck`.
+- [x] **Paso 5:** commit `feat(asistencias): la respuesta de anotar dice si cobró en el acto`.
 
 ### Tarea 2: La pantalla de la clase en dos columnas
 

@@ -1,4 +1,10 @@
-import { SIN_CLASES_DISPONIBLES, type Asistencia, type RegistrarAsistenciaInput } from '@studio/shared';
+import {
+  SIN_CLASES_DISPONIBLES,
+  type Asistencia,
+  type AsistenciaRegistrada,
+  type CobroEnElActo,
+  type RegistrarAsistenciaInput,
+} from '@studio/shared';
 import { db } from '../../db/client.ts';
 import { dividirEnPartes } from '../../lib/dinero.ts';
 import { NoEncontradoError, ReglaDeNegocioError } from '../../lib/errores.ts';
@@ -17,16 +23,17 @@ export async function registrarAsistencia(
   usuarioId: number,
   ahora: Date,
   hoy: FechaDia,
-): Promise<Asistencia> {
+): Promise<AsistenciaRegistrada> {
   const alumno = await obtenerAlumno(datos.alumnoId);
   const nombreCompleto = `${alumno.nombre} ${alumno.apellido}`;
 
-  const id = await db.transaction(async (tx) => {
+  const { id, cobro } = await db.transaction(async (tx) => {
     const clase = await bloquearClase(tx, claseId);
     if (clase.estado === 'cancelada') throw new ReglaDeNegocioError('La clase está cancelada');
     await verificarMesAbierto(tx, clase.profesorId, clase.fecha);
 
     let pago = await elegirPagoParaAsistencia(tx, alumno.id, clase.fecha);
+    let cobro: CobroEnElActo | null = null;
     if (pago === null) {
       if (datos.cobrar === undefined) {
         throw new ReglaDeNegocioError(
@@ -35,11 +42,12 @@ export async function registrarAsistencia(
         );
       }
       pago = await registrarPagoEn(tx, { alumnoId: alumno.id, ...datos.cobrar }, usuarioId, ahora, hoy);
+      cobro = { monto: pago.monto, medio: datos.cobrar.medio };
     }
 
     const porcentajeBp = await porcentajeVigente(tx, clase.profesorId, clase.fecha);
     try {
-      return await repo.insertar(tx, {
+      const id = await repo.insertar(tx, {
         claseId: clase.id,
         alumnoId: alumno.id,
         pagoId: pago.id,
@@ -48,6 +56,7 @@ export async function registrarAsistencia(
         registradoPor: usuarioId,
         registradoEn: ahora,
       });
+      return { id, cobro };
     } catch (error) {
       if (esViolacionUnica(error, 'asistencia_clase_alumno_uq')) {
         throw new ReglaDeNegocioError(`${nombreCompleto} ya tiene la asistencia registrada en esta clase`);
@@ -56,7 +65,7 @@ export async function registrarAsistencia(
     }
   });
 
-  return obtenerAsistencia(id);
+  return { ...(await obtenerAsistencia(id)), cobro };
 }
 
 export async function obtenerAsistencia(id: number): Promise<Asistencia> {

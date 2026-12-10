@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { MEDIOS_PAGO } from './constantes.ts';
+import { MEDIOS_PAGO, type MedioPago } from './constantes.ts';
 
 const idSchema = z.number().int().positive();
 
@@ -26,3 +26,7 @@ export type Asistencia = {
   valorClase: number;
   porcentajeBp: number;
 };
+
+export type CobroEnElActo = { monto: number; medio: MedioPago };
+
+export type AsistenciaRegistrada = Asistencia & { cobro: CobroEnElActo | null };
