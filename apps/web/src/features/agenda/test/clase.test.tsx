@@ -7,6 +7,7 @@ import {
   type Asistencia,
   type AsistenciaRegistrada,
   type Clase,
+  type Pack,
   type RegistrarAsistenciaInput,
 } from '@studio/shared';
 import { unAlumnoEnListado, unaAsistencia, unaClase, unListadoDeAlumnos, unPack, unProfesor } from '../../../../test/datos.ts';
@@ -48,6 +49,10 @@ const CON_PACK_X8: Partial<AlumnoEnListado> = {
 
 function conMartinaEnLaBusqueda(datos: Partial<AlumnoEnListado>) {
   servidor.use(http.get('/api/alumnos', () => HttpResponse.json(unListadoDeAlumnos([unAlumnoEnListado(datos)]))));
+}
+
+function conPacksALaVenta(packs: Pack[]) {
+  servidor.use(http.get('/api/packs', () => HttpResponse.json({ items: packs })));
 }
 
 function unaAsistenciaRegistrada(datos: Partial<AsistenciaRegistrada> = {}): AsistenciaRegistrada {
@@ -187,10 +192,59 @@ describe('/clases/:id', () => {
     expect(cuerpoRecibido).toEqual({ alumnoId: 10, cobrar: { packId: 3, medio: 'mercado_pago' } });
   });
 
+  it('sin un pack de una clase, el cobro elige el primer pack de la lista y "Cobrar y anotar" lo manda', async () => {
+    let cuerpoRecibido: unknown;
+    servidor.use(
+      http.post('/api/clases/50/asistencias', async ({ request }) => {
+        cuerpoRecibido = await request.json();
+        return HttpResponse.json(
+          unaAsistenciaRegistrada({ pack: 'Pack x4', cobro: { monto: 5200, medio: 'efectivo' } }),
+          { status: 201 },
+        );
+      }),
+    );
+    const { usuario } = claseDeHipHop([]);
+    conPacksALaVenta([
+      unPack({ id: 2, nombre: 'Pack x4', cantidadClases: 4, precio: 5200 }),
+      unPack({ id: 3, nombre: 'Pack x8', cantidadClases: 8, precio: 9600 }),
+    ]);
+    const panel = await panelParaAnotar();
+
+    await buscarYElegirAMartina(usuario);
+    const cobro = await within(panel).findByRole('form', { name: 'Cobrar y anotar' });
+    await within(cobro).findByRole('radio', { name: 'Pack x4' });
+    expect(within(cobro).getAllByRole('radio')).toEqual([
+      within(cobro).getByRole('radio', { name: 'Pack x4', description: '$5.200', checked: true }),
+      within(cobro).getByRole('radio', { name: 'Pack x8', description: '$9.600', checked: false }),
+    ]);
+    await usuario.click(within(cobro).getByRole('button', { name: 'Cobrar $5.200 y anotar' }));
+
+    expect(await within(panel).findByRole('status')).toHaveTextContent(
+      /^Se anotó a Martina García\. Cobro: Pack x4, \$5\.200, Efectivo\.$/,
+    );
+    expect(cuerpoRecibido).toEqual({ alumnoId: 10, cobrar: { packId: 2, medio: 'efectivo' } });
+  });
+
+  it('sin packs activos, el cobro dice "No hay packs a la venta." y no tiene botón para cobrar', async () => {
+    const { usuario } = claseDeHipHop([]);
+    conPacksALaVenta([]);
+    const panel = await panelParaAnotar();
+
+    await buscarYElegirAMartina(usuario);
+    const cobro = await within(panel).findByRole('form', { name: 'Cobrar y anotar' });
+
+    expect(await within(cobro).findByText('No hay packs a la venta.')).toBeInTheDocument();
+    expect(cobro).toHaveTextContent(/^No compró ningún pack todavía\.No hay packs a la venta\.$/);
+    expect(within(cobro).queryByRole('radio')).toBeNull();
+    expect(within(cobro).queryByRole('button')).toBeNull();
+  });
+
   it('después de cobrar y anotar no queda ningún aviso de error en la pantalla', async () => {
+    const cuerpos: RegistrarAsistenciaInput[] = [];
     servidor.use(
       http.post('/api/clases/50/asistencias', async ({ request }) => {
         const cuerpo = (await request.json()) as RegistrarAsistenciaInput;
+        cuerpos.push(cuerpo);
         if (cuerpo.cobrar === undefined) return sinClasesDisponibles();
         return HttpResponse.json(
           unaAsistenciaRegistrada({ pack: 'Clase suelta', cobro: { monto: 1500, medio: 'efectivo' } }),
@@ -211,6 +265,7 @@ describe('/clases/:id', () => {
       /^Se anotó a Martina García\. Cobro: Clase suelta, \$1\.500, Efectivo\.$/,
     );
     expect(screen.queryByRole('alert')).toBeNull();
+    expect(cuerpos).toEqual([{ alumnoId: 10 }, { alumnoId: 10, cobrar: { packId: 1, medio: 'efectivo' } }]);
   });
 
   it('si se pidió cobrar y la API no cobró porque ya tenía clases, el mensaje lo dice', async () => {
