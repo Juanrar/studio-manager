@@ -70,7 +70,9 @@ describe('BarrasConLinea', () => {
     const linea = container.querySelector('polyline');
     expect(linea).toHaveAttribute('points', '100,152 300,8 500,80');
     expect(linea).toHaveAttribute('stroke-width', '1.5');
-    expect(linea).toHaveAttribute('vector-effect', 'non-scaling-stroke');
+    expect(linea).toHaveAttribute('pathLength', '1');
+    expect(linea).toHaveClass('grafico-trazo');
+    expect(container.querySelectorAll('rect.grafico-barra')).toHaveLength(3);
     expect(container.querySelectorAll('circle')).toHaveLength(0);
   });
 

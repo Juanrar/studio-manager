@@ -58,7 +58,8 @@ function GraficoDeBarras<Dato extends DatoDeBarra>({
                 y={redondear(ALTO - MARGEN - alto)}
                 width={redondear(ranura * 0.6)}
                 height={alto}
-                className={indice === activo ? 'fill-acento' : 'fill-acento/50'}
+                style={{ animationDelay: `${indice * 20}ms` }}
+                className={`grafico-barra ${indice === activo ? 'fill-acento' : 'fill-acento/50'}`}
               />
               <rect x={redondear(ranura * indice)} y="0" width={redondear(ranura)} height={ALTO} className="fill-transparent" />
             </g>
@@ -119,8 +120,8 @@ export function BarrasConLinea({
         fill="none"
         strokeWidth="1.5"
         strokeLinejoin="round"
-        vectorEffect="non-scaling-stroke"
-        className="pointer-events-none stroke-texto"
+        pathLength={1}
+        className="grafico-trazo pointer-events-none stroke-texto"
       />
     </GraficoDeBarras>
   );
