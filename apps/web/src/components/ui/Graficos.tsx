@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
+import { porcentajeDe } from '../../lib/formato.ts';
 
 const ANCHO = 600;
 const ALTO = 160;
@@ -58,7 +59,8 @@ function GraficoDeBarras<Dato extends DatoDeBarra>({
                 y={redondear(ALTO - MARGEN - alto)}
                 width={redondear(ranura * 0.6)}
                 height={alto}
-                className={indice === activo ? 'fill-acento' : 'fill-acento/50'}
+                style={{ animationDelay: `${indice * 20}ms` }}
+                className={`grafico-barra ${indice === activo ? 'fill-acento' : 'fill-acento/50'}`}
               />
               <rect x={redondear(ranura * indice)} y="0" width={redondear(ranura)} height={ALTO} className="fill-transparent" />
             </g>
@@ -119,9 +121,86 @@ export function BarrasConLinea({
         fill="none"
         strokeWidth="1.5"
         strokeLinejoin="round"
-        vectorEffect="non-scaling-stroke"
-        className="pointer-events-none stroke-texto"
+        pathLength={1}
+        className="grafico-trazo pointer-events-none stroke-texto"
       />
     </GraficoDeBarras>
+  );
+}
+
+export type PorcionDeDona = { nombre: string; valor: number; color: string };
+
+const RADIO_DONA = 40;
+const CIRCUNFERENCIA_DONA = 2 * Math.PI * RADIO_DONA;
+
+export function Dona({
+  etiqueta,
+  porciones,
+  textoMonto,
+  textoMontoCorto,
+}: {
+  etiqueta: string;
+  porciones: readonly PorcionDeDona[];
+  textoMonto: (valor: number) => string;
+  textoMontoCorto: (valor: number) => string;
+}) {
+  const [activa, setActiva] = useState<string | null>(null);
+  const idMascara = useId();
+  const total = porciones.reduce((suma, porcion) => suma + porcion.valor, 0) || 1;
+  const elegida = porciones.find((porcion) => porcion.nombre === activa);
+  const inicios = porciones.map((_, indice) =>
+    porciones.slice(0, indice).reduce((suma, porcion) => suma + (porcion.valor / total) * CIRCUNFERENCIA_DONA, 0),
+  );
+
+  return (
+    <div className="relative mx-auto w-full max-w-56">
+      <svg viewBox="0 0 100 100" role="group" aria-label={etiqueta} className="h-auto w-full -rotate-90">
+        <defs>
+          <mask id={idMascara}>
+            <circle
+              cx="50"
+              cy="50"
+              r={RADIO_DONA}
+              fill="none"
+              stroke="white"
+              strokeWidth="20"
+              strokeDasharray={redondear(CIRCUNFERENCIA_DONA)}
+              style={{ ['--largo' as string]: redondear(CIRCUNFERENCIA_DONA) }}
+              className="grafico-barrido"
+            />
+          </mask>
+        </defs>
+        <circle cx="50" cy="50" r={RADIO_DONA} fill="none" strokeWidth="12" className="stroke-elevado" />
+        <g mask={`url(#${idMascara})`}>
+          {porciones.map((porcion, indice) => {
+            const largo = redondear(Math.max((porcion.valor / total) * CIRCUNFERENCIA_DONA, 0.01));
+            const resaltada = activa === null || activa === porcion.nombre;
+            return (
+              <circle
+                key={porcion.nombre}
+                aria-label={`${porcion.nombre}: ${textoMonto(porcion.valor)}, ${porcentajeDe(porcion.valor, total)}`}
+                cx="50"
+                cy="50"
+                r={RADIO_DONA}
+                fill="none"
+                stroke={porcion.color}
+                strokeWidth={activa === porcion.nombre ? 15 : 12}
+                strokeDasharray={`${largo} ${redondear(CIRCUNFERENCIA_DONA - largo)}`}
+                strokeDashoffset={redondear(-inicios[indice]!)}
+                opacity={resaltada ? 1 : 0.35}
+                className="grafico-porcion"
+                onMouseEnter={() => setActiva(porcion.nombre)}
+                onMouseLeave={() => setActiva(null)}
+              />
+            );
+          })}
+        </g>
+      </svg>
+      <div role="status" className="pointer-events-none absolute inset-0 grid place-content-center text-center">
+        <p className="text-xs text-apagado">{elegida ? elegida.nombre : 'Total'}</p>
+        <p className="text-xl font-semibold">{textoMontoCorto(elegida ? elegida.valor : total)}</p>
+        {elegida && <p className="text-xs text-tenue">{porcentajeDe(elegida.valor, total)}</p>}
+      </div>
+    </div>
   );
 }

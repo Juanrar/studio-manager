@@ -87,6 +87,21 @@ function fichaDeIaru(periodo: string): TableroDelProfesor {
   };
 }
 
+function porcionesDe(ingresos: HTMLElement) {
+  const dona = within(ingresos).getByRole('group', { name: 'Ingresos por medio de pago' });
+  return [...dona.querySelectorAll('circle.grafico-porcion')].map((porcion) => [
+    porcion.getAttribute('aria-label'),
+    porcion.getAttribute('stroke'),
+  ]);
+}
+
+function renglonesDe(ingresos: HTMLElement) {
+  const lista = within(ingresos).getByRole('list', { name: 'Ingresos por medio de pago' });
+  return within(lista)
+    .getAllByRole('listitem')
+    .map((renglon) => [...renglon.children].filter((parte) => !parte.hasAttribute('aria-hidden')).map((parte) => parte.textContent));
+}
+
 function indicador(nombre: string) {
   return within(screen.getByRole('group', { name: nombre }));
 }
@@ -123,12 +138,63 @@ describe('/liquidaciones', () => {
     expect(indicador('Le queda al estudio').getByText('+87%')).toBeInTheDocument();
   });
 
-  it('muestra los ingresos por medio en su panel con el total', async () => {
-    marzo();
+  it('muestra los ingresos en una dona con una porción por medio y la lista de medios debajo', async () => {
+    marzo({
+      ...TABLERO_DE_MARZO,
+      ingresosPorMedio: [
+        { medio: 'otro', cantidad: 2, total: 1500 },
+        { medio: 'transferencia', cantidad: 3, total: 5200 },
+        { medio: 'efectivo', cantidad: 4, total: 9600 },
+      ],
+    });
 
     const ingresos = await screen.findByRole('region', { name: 'Ingresos del mes' });
-    expect(within(ingresos).getByText('$6.700')).toBeInTheDocument();
-    expect(celdasDe(within(ingresos).getByRole('row', { name: /Transferencia/ }))).toEqual(['Transferencia', '1', '$5.200']);
+    expect(porcionesDe(ingresos)).toEqual([
+      ['Efectivo: $9.600, 59%', 'var(--color-serie-verde)'],
+      ['Transferencia: $5.200, 32%', 'var(--color-acento)'],
+      ['Otro: $1.500, 9%', 'var(--color-apagado)'],
+    ]);
+    expect([...within(ingresos).getByRole('status').children].map((linea) => linea.textContent)).toEqual([
+      'Total',
+      '$16,3k',
+    ]);
+    expect(renglonesDe(ingresos)).toEqual([
+      ['Efectivo · 4 pagos', '$9.600', '59%'],
+      ['Transferencia · 3 pagos', '$5.200', '32%'],
+      ['Otro · 2 pagos', '$1.500', '9%'],
+    ]);
+  });
+
+  it('un medio con un solo pago dice "1 pago"', async () => {
+    marzo({
+      ...TABLERO_DE_MARZO,
+      ingresosPorMedio: [
+        { medio: 'mercado_pago', cantidad: 1, total: 1500 },
+        { medio: 'efectivo', cantidad: 2, total: 4500 },
+      ],
+    });
+
+    const ingresos = await screen.findByRole('region', { name: 'Ingresos del mes' });
+    expect(renglonesDe(ingresos)).toEqual([
+      ['Efectivo · 2 pagos', '$4.500', '75%'],
+      ['Mercado Pago · 1 pago', '$1.500', '25%'],
+    ]);
+    expect(porcionesDe(ingresos)).toEqual([
+      ['Efectivo: $4.500, 75%', 'var(--color-serie-verde)'],
+      ['Mercado Pago: $1.500, 25%', 'var(--color-serie-ambar)'],
+    ]);
+  });
+
+  it('sin cobros en el mes lo dice y no dibuja la dona', async () => {
+    marzo({
+      ...TABLERO_DE_MARZO,
+      ingresosPorMedio: [{ medio: 'efectivo', cantidad: 0, total: 0 }],
+    });
+
+    const ingresos = await screen.findByRole('region', { name: 'Ingresos del mes' });
+    expect(within(ingresos).getByText('No hubo cobros en este mes.')).toBeInTheDocument();
+    expect(within(ingresos).queryByRole('group')).not.toBeInTheDocument();
+    expect(within(ingresos).queryByRole('list')).not.toBeInTheDocument();
   });
 
   it('muestra el ranking en el orden que manda la API, sin estado, botones ni enlaces', async () => {
