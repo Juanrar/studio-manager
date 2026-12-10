@@ -331,7 +331,7 @@ describe('/clases/:id', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('"Elegir otro alumno" vuelve a la búsqueda sin pedir nada a la API y deja el foco en el buscador', async () => {
+  it('"Elegir otro alumno" vuelve a la búsqueda sin anotar y deja el foco en el buscador', async () => {
     const pedidos: unknown[] = [];
     servidor.use(
       http.post('/api/clases/50/asistencias', async ({ request }) => {
@@ -414,7 +414,7 @@ describe('/clases/:id', () => {
     expect(buscadorDe(panel)).toHaveFocus();
   });
 
-  it('"Cobrar a Martina García" en la lista abre su ficha con el cobro y no pide nada a la API', async () => {
+  it('"Cobrar a Martina García" en la lista abre su ficha con el cobro, sin anotar', async () => {
     const pedidos: unknown[] = [];
     servidor.use(
       http.post('/api/clases/50/asistencias', async ({ request }) => {
@@ -501,7 +501,7 @@ describe('/clases/:id', () => {
 
   it('después de anotar, buscar lo mismo vuelve a pedir los alumnos y muestra la clase que se usó', async () => {
     const asistencias: Asistencia[] = [];
-    let pedidosDeAlumnos = 0;
+    let busquedasDeMart = 0;
     servidor.use(
       http.post('/api/clases/50/asistencias', () => {
         asistencias.push(unaAsistencia({ id: 901 }));
@@ -510,9 +510,9 @@ describe('/clases/:id', () => {
     );
     const { usuario } = claseDeHipHop(asistencias);
     servidor.use(
-      http.get('/api/alumnos', () => {
-        pedidosDeAlumnos += 1;
-        const clasesRestantes = pedidosDeAlumnos === 1 ? 3 : 2;
+      http.get('/api/alumnos', ({ request }) => {
+        if (new URL(request.url).searchParams.get('q') === 'mart') busquedasDeMart += 1;
+        const clasesRestantes = busquedasDeMart <= 1 ? 3 : 2;
         return HttpResponse.json(
           unListadoDeAlumnos([
             unAlumnoEnListado({
@@ -531,13 +531,13 @@ describe('/clases/:id', () => {
     );
     await usuario.click(within(panel).getByRole('button', { name: 'Anotar a Martina García' }));
     await within(panel).findByRole('status');
-    expect(pedidosDeAlumnos).toBe(2);
+    expect(busquedasDeMart).toBe(2);
 
     await usuario.type(buscadorDe(panel), 'mart');
     const martina = await within(panel).findByRole('button', { name: 'García, Martina' });
     expect(martina).toHaveAccessibleDescription('Pack x8 · quedan 2');
     expect(within(panel).getByText('En la clase')).toBeInTheDocument();
-    await waitFor(() => expect(pedidosDeAlumnos).toBe(3));
+    await waitFor(() => expect(busquedasDeMart).toBe(3));
   });
 
   it('quitar una asistencia llama a la API y la saca de la lista', async () => {

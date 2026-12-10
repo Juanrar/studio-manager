@@ -41,7 +41,7 @@
 - Después de anotar, el buscador queda vacío y con foco, para seguir con el próximo de la fila.
 
 **Resultado de la búsqueda** (tarea 4), uno por `<li>`:
-- `Avatar`, y un botón con el nombre "Apellido, Nombre". Debajo del nombre, el estado del pack en texto chico. El estado es la descripción del botón (`aria-describedby`), así el nombre accesible sigue siendo "García, Martina".
+- Un botón con el `Avatar`, el nombre "Apellido, Nombre" y, debajo del nombre, el estado del pack en texto chico. El nombre accesible sale de la línea del nombre (`aria-labelledby`) y el estado es la descripción (`aria-describedby`), así el nombre accesible sigue siendo "García, Martina".
 - A la derecha, una sola de estas tres cosas:
   - si ya está en la clase: `Insignia` verde "En la clase", y el botón del nombre deshabilitado;
   - si tiene clases: botón principal "Anotar", con `aria-label="Anotar a Martina García"`, que anota en un clic sin abrir la ficha;
@@ -209,7 +209,7 @@ Con un pack de una sola clase, el texto de `sin_clases` en la ficha es "Usó su 
 - Consume: `tieneClases` y `textoDelEstado` (tarea 3).
 
 **Notas de esta tarea (2026-12-10):**
-- El test de "quedan 2" cuenta los pedidos a `/api/alumnos` justo después de anotar: tienen que ser 2, el de la búsqueda y el de la invalidación, que llega mientras la búsqueda sigue activa. Mirar solo el texto final no alcanza: sin la invalidación, la búsqueda repetida igual pide de nuevo (el `staleTime` es 0) y termina mostrando "quedan 2". Con la invalidación quitada, el test falla con `expected 1 to be 2`. Al final del test los pedidos son 3: la búsqueda repetida pide otra vez porque el dato ya está viejo.
+- El test de "quedan 2" cuenta los pedidos a `/api/alumnos` con `q=mart` justo después de anotar. Filtra por `q` porque el buscador espera 250 ms con timers reales, y una pausa entre dos teclas manda un pedido con `q=ma`. Tienen que ser 2, el de la búsqueda y el de la invalidación, que llega mientras la búsqueda sigue activa. Mirar solo el texto final no alcanza: sin la invalidación, la búsqueda repetida igual pide de nuevo (el `staleTime` es 0) y termina mostrando "quedan 2". Con la invalidación quitada, el test falla con `expected 1 to be 2`. Al final del test los pedidos son 3: la búsqueda repetida pide otra vez porque el dato ya está viejo.
 - El botón del nombre incluye el avatar y las dos líneas, así se puede tocar todo el bloque. El nombre accesible sale de `aria-labelledby` (la línea del nombre) y la descripción de `aria-describedby` (la del estado).
 - Mientras se anota, los botones de la lista quedan deshabilitados, igual que los de la ficha.
 - Los dos e2e verifican también el estado de cada resultado con `toHaveAccessibleDescription` ("Pack x4 · quedan 4", "Sin pack"), con los datos que crea cada spec.
@@ -230,5 +230,5 @@ Con un pack de una sola clase, el texto de `sin_clases` en la ficha es "Usó su 
 
 - [ ] `pnpm test` y `pnpm typecheck` pasan.
 - [ ] `pnpm e2e` pasa.
-- [ ] Skill `verify` con `pnpm mirar /clases/:clase`, y en Chromium (`docs/entorno/e2e.md`) con los datos de ejemplo: la ficha con cobro de Tomás Díaz (sin pack), el "Anotar" directo de Martina García (Pack x8) y la pantalla angosta con el panel arriba.
+- [ ] Skill `verify` con `pnpm mirar /clases/:clase`, y en Chromium (`docs/entorno/e2e.md`) con los datos de ejemplo: la ficha con cobro de Tomás Díaz (sin pack), quitar a Martina García de la tabla y volver a anotarla con "Anotar", y la pantalla angosta con el panel arriba.
 - [ ] Bitácora del índice y nota en `docs/entorno/web.md` si apareció alguna trampa nueva.

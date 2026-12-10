@@ -191,19 +191,13 @@ function AccionDelResultado({ alumno, enLaClase, pendiente, alElegir, alAnotar }
   if (enLaClase) return <Insignia tono="verde">En la clase</Insignia>;
   if (tieneClases(alumno)) {
     return (
-      <Boton className="h-7" aria-label={`Anotar a ${nombreCompleto}`} disabled={pendiente} onClick={alAnotar}>
+      <Boton aria-label={`Anotar a ${nombreCompleto}`} disabled={pendiente} onClick={alAnotar}>
         Anotar
       </Boton>
     );
   }
   return (
-    <Boton
-      variante="secundario"
-      className="h-7"
-      aria-label={`Cobrar a ${nombreCompleto}`}
-      disabled={pendiente}
-      onClick={alElegir}
-    >
+    <Boton variante="secundario" aria-label={`Cobrar a ${nombreCompleto}`} disabled={pendiente} onClick={alElegir}>
       <Icono nombre="pesos" />
       Cobrar
     </Boton>
