@@ -1,5 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { ActualizarClaseInput, Asistencia, Clase, ClasesDelRango, RegistrarAsistenciaInput } from '@studio/shared';
+import type {
+  ActualizarClaseInput,
+  Asistencia,
+  AsistenciaRegistrada,
+  Clase,
+  ClasesDelRango,
+  RegistrarAsistenciaInput,
+} from '@studio/shared';
 import { api, conQuery } from '../../lib/api.ts';
 
 export function useAgenda(fecha: string | undefined, hoy: string) {
@@ -28,6 +35,7 @@ function useRecargarClase(claseId: number) {
       clienteQuery.invalidateQueries({ queryKey: ['clases', claseId] }),
       clienteQuery.invalidateQueries({ queryKey: ['agenda'] }),
       clienteQuery.invalidateQueries({ queryKey: ['pagos'] }),
+      clienteQuery.invalidateQueries({ queryKey: ['alumnos'] }),
     ]);
 }
 
@@ -35,7 +43,7 @@ export function useRegistrarAsistencia(claseId: number) {
   const recargar = useRecargarClase(claseId);
   return useMutation({
     mutationFn: (datos: RegistrarAsistenciaInput) =>
-      api.post<Asistencia>(`/clases/${claseId}/asistencias`, datos),
+      api.post<AsistenciaRegistrada>(`/clases/${claseId}/asistencias`, datos),
     onSuccess: recargar,
   });
 }

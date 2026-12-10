@@ -44,8 +44,10 @@ test('recepción anota a una alumna desde la grilla y no ve las liquidaciones', 
   });
 
   await test.step('anotar a la alumna con pack', async () => {
-    await page.getByRole('searchbox', { name: 'Buscar alumno para anotar' }).fill('Romero');
-    await page.getByRole('button', { name: 'Romero, Camila' }).click();
+    const panel = page.getByRole('complementary', { name: 'Anotar en Salsa' });
+    await panel.getByRole('searchbox', { name: 'Buscar alumno para anotar' }).fill('Romero');
+    await panel.getByRole('button', { name: 'Romero, Camila' }).click();
+    await panel.getByRole('button', { name: 'Anotar', exact: true }).click();
     await expect(page.getByRole('row', { name: /Romero, Camila/ })).toContainText('Pack x4');
   });
 

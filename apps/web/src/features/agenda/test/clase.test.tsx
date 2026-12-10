@@ -1,7 +1,14 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
-import { SIN_CLASES_DISPONIBLES, type Asistencia, type Clase } from '@studio/shared';
+import {
+  SIN_CLASES_DISPONIBLES,
+  type AlumnoEnListado,
+  type Asistencia,
+  type AsistenciaRegistrada,
+  type Clase,
+  type RegistrarAsistenciaInput,
+} from '@studio/shared';
 import { unAlumnoEnListado, unaAsistencia, unaClase, unListadoDeAlumnos, unPack, unProfesor } from '../../../../test/datos.ts';
 import { RECEPCION, conSesion, renderizarEn } from '../../../../test/render.tsx';
 import { servidor } from '../../../../test/servidor.ts';
@@ -32,6 +39,30 @@ function claseDeHipHop(asistencias: Asistencia[], clase: Clase = HIP_HOP_DEL_10)
     ),
   );
   return renderizarEn('/clases/50');
+}
+
+const CON_PACK_X8: Partial<AlumnoEnListado> = {
+  estadoPack: 'vigente',
+  pagoActual: { pack: 'Pack x8', cantidadClases: 8, clasesRestantes: 3, venceEl: '2026-03-31' },
+};
+
+function conMartinaEnLaBusqueda(datos: Partial<AlumnoEnListado>) {
+  servidor.use(http.get('/api/alumnos', () => HttpResponse.json(unListadoDeAlumnos([unAlumnoEnListado(datos)]))));
+}
+
+function unaAsistenciaRegistrada(datos: Partial<AsistenciaRegistrada> = {}): AsistenciaRegistrada {
+  return { ...unaAsistencia({ id: 901 }), cobro: null, ...datos };
+}
+
+function sinClasesDisponibles() {
+  return HttpResponse.json(
+    { error: 'Martina García no tiene clases disponibles para el 2026-03-10', codigo: SIN_CLASES_DISPONIBLES },
+    { status: 422 },
+  );
+}
+
+function panelParaAnotar() {
+  return screen.findByRole('complementary', { name: 'Anotar en Hip-Hop' });
 }
 
 async function buscarYElegirAMartina(usuario: ReturnType<typeof renderizarEn>['usuario']) {
@@ -77,23 +108,34 @@ describe('/clases/:id', () => {
     ]);
   });
 
-  it('anotar a un alumno buscado manda su id y lo muestra en las asistencias', async () => {
+  it('elegir a una alumna con pack abre su ficha, y "Anotar" la suma a la tabla y deja el buscador vacío y con foco', async () => {
     const asistencias: Asistencia[] = [];
     let cuerpoRecibido: unknown;
     servidor.use(
       http.post('/api/clases/50/asistencias', async ({ request }) => {
         cuerpoRecibido = await request.json();
-        asistencias.push(unaAsistencia({ id: 901, pack: 'Pack x8' }));
-        return HttpResponse.json(asistencias[0], { status: 201 });
+        asistencias.push(unaAsistencia({ id: 901 }));
+        return HttpResponse.json(unaAsistenciaRegistrada(), { status: 201 });
       }),
     );
     const { usuario } = claseDeHipHop(asistencias);
+    conMartinaEnLaBusqueda(CON_PACK_X8);
+    const panel = await panelParaAnotar();
 
     await buscarYElegirAMartina(usuario);
+    const ficha = within(panel).getByRole('region', { name: 'Martina García' });
+    expect(within(ficha).getByText('Pack x8')).toBeInTheDocument();
+    expect(within(ficha).getByText('3 de 8')).toBeInTheDocument();
+    expect(within(ficha).getByText('Vence el 31/03/2026')).toBeInTheDocument();
+    await usuario.click(within(ficha).getByRole('button', { name: 'Anotar' }));
 
     const fila = await screen.findByRole('row', { name: /García, Martina/ });
-    expect(within(fila).getByText('Pack x8')).toBeInTheDocument();
+    expect(celdasDe(fila)).toEqual(['García, Martina', 'Pack x8', 'Quitar']);
     expect(cuerpoRecibido).toEqual({ alumnoId: 10 });
+    expect(await within(panel).findByRole('status')).toHaveTextContent(/^Se anotó a Martina García con Pack x8\.$/);
+    const buscador = within(panel).getByRole('searchbox', { name: 'Buscar alumno para anotar' });
+    expect(buscador).toHaveValue('');
+    expect(buscador).toHaveFocus();
   });
 
   it('la búsqueda para anotar incluye a los alumnos dados de baja, para que puedan comprar y volver', async () => {
@@ -112,32 +154,140 @@ describe('/clases/:id', () => {
     expect(new URLSearchParams(consulta).get('incluirInactivos')).toBe('true');
   });
 
-  it('sin clases disponibles ofrece cobrar, y "Cobrar y anotar" manda el pack y el medio', async () => {
-    const cuerpos: unknown[] = [];
+  it('elegir a una alumna sin pack abre el cobro con la clase suelta elegida, y cobra el pack y el medio que se eligen', async () => {
+    let cuerpoRecibido: unknown;
     servidor.use(
       http.post('/api/clases/50/asistencias', async ({ request }) => {
-        const cuerpo = (await request.json()) as { cobrar?: unknown };
-        cuerpos.push(cuerpo);
-        if (cuerpo.cobrar === undefined) {
-          return HttpResponse.json(
-            { error: 'Martina García no tiene clases disponibles para el 2026-03-10', codigo: SIN_CLASES_DISPONIBLES },
-            { status: 422 },
-          );
-        }
-        return HttpResponse.json(unaAsistencia({ pack: 'Clase suelta' }), { status: 201 });
+        cuerpoRecibido = await request.json();
+        return HttpResponse.json(unaAsistenciaRegistrada({ cobro: { monto: 9600, medio: 'mercado_pago' } }), { status: 201 });
       }),
     );
     const { usuario } = claseDeHipHop([]);
+    const panel = await panelParaAnotar();
 
     await buscarYElegirAMartina(usuario);
-    const cobro = await screen.findByRole('form', { name: 'Cobrar y anotar' });
-    expect(within(cobro).getByText('Martina García no tiene clases disponibles para el 2026-03-10')).toBeInTheDocument();
-    await usuario.selectOptions(within(cobro).getByLabelText('Medio de pago'), 'Mercado Pago');
-    await usuario.click(within(cobro).getByRole('button', { name: 'Cobrar y anotar' }));
+    const cobro = await within(panel).findByRole('form', { name: 'Cobrar y anotar' });
+    await within(cobro).findByRole('radio', { name: 'Clase suelta' });
+    expect(within(cobro).getByText('No compró ningún pack todavía.')).toBeInTheDocument();
+    expect(within(cobro).getAllByRole('radio')).toEqual([
+      within(cobro).getByRole('radio', { name: 'Clase suelta', description: '$1.500', checked: true }),
+      within(cobro).getByRole('radio', { name: 'Pack x8', description: '$9.600', checked: false }),
+    ]);
+    expect(within(cobro).getByRole('group', { name: 'Qué compra' })).toBeInTheDocument();
+    expect(within(cobro).getByLabelText('Medio de pago')).toHaveValue('efectivo');
+    expect(within(cobro).getByRole('button', { name: 'Cobrar $1.500 y anotar' })).toBeInTheDocument();
 
-    await waitFor(() =>
-      expect(cuerpos).toEqual([{ alumnoId: 10 }, { alumnoId: 10, cobrar: { packId: 1, medio: 'mercado_pago' } }]),
+    await usuario.click(within(cobro).getByRole('radio', { name: 'Pack x8' }));
+    await usuario.selectOptions(within(cobro).getByLabelText('Medio de pago'), 'Mercado Pago');
+    await usuario.click(within(cobro).getByRole('button', { name: 'Cobrar $9.600 y anotar' }));
+
+    expect(await within(panel).findByRole('status')).toHaveTextContent(
+      /^Se anotó a Martina García\. Cobro: Pack x8, \$9\.600, Mercado Pago\.$/,
     );
+    expect(cuerpoRecibido).toEqual({ alumnoId: 10, cobrar: { packId: 3, medio: 'mercado_pago' } });
+  });
+
+  it('después de cobrar y anotar no queda ningún aviso de error en la pantalla', async () => {
+    servidor.use(
+      http.post('/api/clases/50/asistencias', async ({ request }) => {
+        const cuerpo = (await request.json()) as RegistrarAsistenciaInput;
+        if (cuerpo.cobrar === undefined) return sinClasesDisponibles();
+        return HttpResponse.json(
+          unaAsistenciaRegistrada({ pack: 'Clase suelta', cobro: { monto: 1500, medio: 'efectivo' } }),
+          { status: 201 },
+        );
+      }),
+    );
+    const { usuario } = claseDeHipHop([]);
+    conMartinaEnLaBusqueda(CON_PACK_X8);
+    const panel = await panelParaAnotar();
+
+    await buscarYElegirAMartina(usuario);
+    await usuario.click(within(panel).getByRole('button', { name: 'Anotar' }));
+    const cobro = await within(panel).findByRole('form', { name: 'Cobrar y anotar' });
+    await usuario.click(await within(cobro).findByRole('button', { name: 'Cobrar $1.500 y anotar' }));
+
+    expect(await within(panel).findByRole('status')).toHaveTextContent(
+      /^Se anotó a Martina García\. Cobro: Clase suelta, \$1\.500, Efectivo\.$/,
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('si se pidió cobrar y la API no cobró porque ya tenía clases, el mensaje lo dice', async () => {
+    servidor.use(
+      http.post('/api/clases/50/asistencias', () =>
+        HttpResponse.json(unaAsistenciaRegistrada({ pack: 'Pack x4', cobro: null }), { status: 201 }),
+      ),
+    );
+    const { usuario } = claseDeHipHop([]);
+    const panel = await panelParaAnotar();
+
+    await buscarYElegirAMartina(usuario);
+    const cobro = await within(panel).findByRole('form', { name: 'Cobrar y anotar' });
+    await usuario.click(await within(cobro).findByRole('button', { name: 'Cobrar $1.500 y anotar' }));
+
+    expect(await within(panel).findByRole('status')).toHaveTextContent(
+      /^Se anotó a Martina García con Pack x4\. No se cobró: ya tenía clases para esa fecha\.$/,
+    );
+  });
+
+  it('"Anotar" en la ficha sin clases para la fecha de la clase abre el cobro con esa fecha, sin aviso de error', async () => {
+    servidor.use(http.post('/api/clases/50/asistencias', () => sinClasesDisponibles()));
+    const { usuario } = claseDeHipHop([]);
+    conMartinaEnLaBusqueda(CON_PACK_X8);
+    const panel = await panelParaAnotar();
+
+    await buscarYElegirAMartina(usuario);
+    await usuario.click(within(panel).getByRole('button', { name: 'Anotar' }));
+
+    const cobro = await within(panel).findByRole('form', { name: 'Cobrar y anotar' });
+    expect(within(cobro).getByText('No tiene clases disponibles para el martes, 10 de marzo.')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('otro error de la API se muestra en el panel y se va al elegir otro alumno', async () => {
+    servidor.use(
+      http.post('/api/clases/50/asistencias', () =>
+        HttpResponse.json({ error: 'Martina García ya tiene la asistencia registrada en esta clase' }, { status: 422 }),
+      ),
+    );
+    const { usuario } = claseDeHipHop([]);
+    conMartinaEnLaBusqueda(CON_PACK_X8);
+    const panel = await panelParaAnotar();
+
+    await buscarYElegirAMartina(usuario);
+    await usuario.click(within(panel).getByRole('button', { name: 'Anotar' }));
+
+    expect(await within(panel).findByRole('alert')).toHaveTextContent(
+      /^Martina García ya tiene la asistencia registrada en esta clase$/,
+    );
+    expect(within(panel).getByRole('region', { name: 'Martina García' })).toBeInTheDocument();
+    await usuario.click(within(panel).getByRole('button', { name: 'Elegir otro alumno' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('"Elegir otro alumno" vuelve a la búsqueda sin pedir nada a la API y deja el foco en el buscador', async () => {
+    const pedidos: unknown[] = [];
+    servidor.use(
+      http.post('/api/clases/50/asistencias', async ({ request }) => {
+        pedidos.push(await request.json());
+        return HttpResponse.json(unaAsistenciaRegistrada(), { status: 201 });
+      }),
+    );
+    const { usuario } = claseDeHipHop([]);
+    const panel = await panelParaAnotar();
+
+    await buscarYElegirAMartina(usuario);
+    const cobro = await within(panel).findByRole('form', { name: 'Cobrar y anotar' });
+    await within(cobro).findByRole('button', { name: 'Cobrar $1.500 y anotar' });
+    await usuario.click(within(panel).getByRole('button', { name: 'Elegir otro alumno' }));
+
+    const buscador = within(panel).getByRole('searchbox', { name: 'Buscar alumno para anotar' });
+    expect(buscador).toHaveValue('mart');
+    expect(buscador).toHaveFocus();
+    expect(within(panel).getByRole('button', { name: 'García, Martina' })).toBeInTheDocument();
+    expect(within(panel).queryByRole('form', { name: 'Cobrar y anotar' })).toBeNull();
+    expect(pedidos).toEqual([]);
   });
 
   it('quitar una asistencia llama a la API y la saca de la lista', async () => {

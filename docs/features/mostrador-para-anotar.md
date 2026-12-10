@@ -57,8 +57,10 @@
 | `vencido` | no | "Pack vencido" | `text-amber-300` | "Su Pack x8 venció el 28/02/2026." |
 | `sin_pack` | no | "Sin pack" | `text-amber-300` | "No compró ningún pack todavía." |
 
+Con un pack de una sola clase, el texto de `sin_clases` en la ficha es "Usó su Clase suelta.", no "Usó las 1 clases de su Clase suelta." (tarea 3).
+
 **Ficha del alumno** (tarea 3), reemplaza al buscador dentro del panel:
-- `Avatar` grande, "Nombre Apellido" y un botón "Elegir otro alumno" que vuelve al buscador sin pedir nada a la API.
+- `Avatar` grande, "Nombre Apellido" y un botón "Elegir otro alumno" que vuelve al buscador sin pedir nada a la API. El buscador conserva lo que se había escrito y muestra los mismos resultados, por si se eligió al alumno equivocado.
 - Con clases: un recuadro con el nombre del pack, `ClasesRestantes` (de `features/alumnos/EstadoDelPack.tsx`) y "Vence el 31/03/2026". Debajo, un botón principal de ancho completo, "Anotar".
 - Sin clases: `<form aria-label="Cobrar y anotar">` con:
   - un recuadro ámbar con el texto de la tabla de estados;
@@ -107,19 +109,21 @@
 | Una clase cancelada no tiene panel ni buscador | Web | Dejar anotar en una clase cancelada |
 | La tabla muestra la cantidad de asistencias al lado del título, y el título sigue siendo "Asistencias" | Web | Meter el número dentro del `h2` y cambiar su nombre accesible |
 | Elegir a un alumno con pack abre su ficha con el pack, "3 de 8" y "Vence el 31/03/2026"; "Anotar" manda `{ alumnoId: 10 }`, la fila aparece en la tabla, el panel muestra "Se anotó a Martina García con Pack x8." y el buscador queda vacío y con foco | Web | Mandar otro id, no recargar la tabla, o perder el foco |
-| Elegir a un alumno sin pack abre el cobro con "No compró ningún pack todavía.", la clase suelta elegida y "Cobrar $1.500 y anotar"; elegir Pack x8 y Mercado Pago manda `{ alumnoId: 10, cobrar: { packId: 3, medio: 'mercado_pago' } }` y muestra "Se anotó a Martina García. Cobro: Pack x8, $9.600, Mercado Pago." | Web | Mandar el pack por defecto en vez del elegido, o armar el mensaje con lo elegido en vez de la respuesta |
+| Elegir a un alumno sin pack abre el cobro con "No compró ningún pack todavía.", la clase suelta elegida y "Cobrar $1.500 y anotar"; elegir Pack x8 y Mercado Pago manda `{ alumnoId: 10, cobrar: { packId: 3, medio: 'mercado_pago' } }` y muestra "Se anotó a Martina García. Cobro: Pack x8, $9.600, Mercado Pago." | Web | Mandar el pack por defecto en vez del elegido |
 | Después de cobrar y anotar no queda ningún `role="alert"` en la pantalla | Web | Volver al bug del cartel: mostrar el error del primer intento después del cobro |
-| Con `cobrar` y `cobro: null` en la respuesta, el mensaje dice "No se cobró: ya tenía clases para esa fecha." | Web | Anunciar un cobro que la API no hizo |
+| Con `cobrar` y `cobro: null` en la respuesta, el mensaje dice "No se cobró: ya tenía clases para esa fecha." | Web | Anunciar un cobro que la API no hizo, o armar el mensaje con lo elegido en vez de la respuesta |
 | "Anotar" en la ficha que recibe `SIN_CLASES_DISPONIBLES` abre el cobro con "No tiene clases disponibles para el martes, 10 de marzo." y sin aviso rojo | Web | Mostrar el error de la API en vez del cobro |
-| Otro error de la API (ya anotado) se muestra en el panel y se va al escribir en el buscador | Web | Tragar el error, o dejarlo pegado como el cartel de hoy |
+| Otro error de la API (ya anotado) se muestra en el panel, con la ficha abierta, y se va al tocar "Elegir otro alumno" | Web | Tragar el error, o dejarlo pegado como el cartel de hoy |
 | "Elegir otro alumno" vuelve al buscador sin pedir nada a la API | Web | Anotar o cobrar al volver |
 | La búsqueda incluye a los dados de baja (test existente, sin cambios) | Web | Que un alumno dado de baja no pueda comprar y volver |
 | Cada estado da su texto y si tiene clases: vigente, por vencer con 1 clase ("queda 1"), sin clases, vencido y sin pack | Unitario (`estado-para-anotar.test.ts`) | Ofrecer "Anotar" a un alumno sin clases, o mostrar "quedan 1" |
+| La ficha de cobro dice por qué no tiene clases: sin clases de un Pack x8, sin clases de una clase suelta ("Usó su Clase suelta."), vencido y sin pack | Unitario (`estado-para-anotar.test.ts`) | Explicar mal por qué hay que cobrar, o escribir "Usó las 1 clases" |
 | Cada resultado muestra su estado como descripción del nombre (`toHaveAccessibleDescription`) | Web | Mostrar el estado sin que lo lea un lector de pantalla, o cambiar el nombre del botón |
 | "Anotar a Martina García" en la lista anota en un clic, sin abrir la ficha | Web | Obligar a pasar por la ficha a quien tiene pack |
 | "Cobrar a Martina García" abre la ficha con el cobro y no llama a la API | Web | Anotar sin cobrar a quien no tiene clases |
 | Un alumno que ya está en la clase muestra "En la clase", sin botón de acción y con el nombre deshabilitado | Web | Ofrecer anotar dos veces al mismo alumno |
 | "Anotar" en la lista que recibe `SIN_CLASES_DISPONIBLES` abre la ficha con el cobro | Web | Perder el resguardo para clases de otro día |
+| Otro error de "Anotar" en la lista (ya anotado) se muestra en el panel y se va al escribir en el buscador | Web | Dejar el error pegado debajo del buscador |
 | Después de anotar, buscar lo mismo vuelve a pedir `/api/alumnos` y muestra "quedan 2" | Web | No invalidar `['alumnos']` y mostrar clases que ya no tiene |
 | El e2e anota a Martina con "Anotar a Martina García" y cobra la clase suelta a Joaquín desde su ficha | E2E (`flujo-principal.spec.ts`) | Romper el camino real con la API |
 | El e2e de recepción anota a Camila con "Anotar a Camila Romero" | E2E (`recepcion.spec.ts`) | Romper el camino de recepción |
@@ -179,11 +183,18 @@
 - Consume: `AsistenciaRegistrada` (tarea 1), el `<aside>` de la tarea 2.
 - Produce: `tieneClases` y `textoDelEstado`, que usa la tarea 4.
 
-- [ ] **Paso 1:** escribir el test unitario de estados y los tests web de la ficha, el cobro, los mensajes, los errores y "Elegir otro alumno". Ajustar los dos e2e.
-- [ ] **Paso 2:** correrlos y verificar que fallan.
-- [ ] **Paso 3:** implementar.
-- [ ] **Paso 4:** correr los tests web, `pnpm typecheck` y `pnpm e2e`, y verificar que pasan. Cerrar con el skill `verify`.
-- [ ] **Paso 5:** commit `feat(clases): ficha del alumno y cobro en el panel para anotar`.
+**Cambios al plan en esta tarea (2026-12-10):**
+- La fila "Otro error de la API (ya anotado) se muestra en el panel y se va al escribir en el buscador" pasó a "se va al tocar 'Elegir otro alumno'". En esta tarea la ficha reemplaza al buscador: el error solo puede salir de la ficha, y para volver al buscador hay que tocar "Elegir otro alumno", que ya limpia el error. Un error a la vista con el buscador en pantalla recién aparece con el "Anotar" directo de la tarea 4, y para eso va la fila nueva "Otro error de 'Anotar' en la lista". `MostradorDeAsistencia` ya limpia el error al escribir, así que ese test de la tarea 4 pasa desde el principio y queda como resguardo.
+- "Armar el mensaje con lo elegido en vez de la respuesta" pasó de la fila del cobro con Pack x8 a la de `cobro: null`. En la primera, lo elegido y la respuesta coinciden (Pack x8, $9.600, Mercado Pago) y el test no distingue de dónde sale el mensaje. En la de `cobro: null` se elige la clase suelta y la respuesta trae Pack x4 sin cobro, así que un mensaje armado con el formulario falla.
+- Fila nueva para `detalleSinClases`, con el caso de la clase suelta. La prueba en Chromium con los datos de ejemplo mostró "Usó las 1 clases de su Clase suelta." para Joaquín Pérez.
+- "Elegir otro alumno" conserva lo escrito en el buscador (nota en "Ficha del alumno").
+- `MostradorDeAsistencia` tiene la firma del plan. La ficha es `FichaParaAnotar({ alumno, fechaSinClases, pendiente, alVolver, alAnotar, alCobrar })`: `fechaSinClases` es la fecha de la clase cuando la API respondió `SIN_CLASES_DISPONIBLES`, y con ella la ficha muestra el cobro con "No tiene clases disponibles para el {fecha larga}.".
+
+- [x] **Paso 1:** escribir el test unitario de estados y los tests web de la ficha, el cobro, los mensajes, los errores y "Elegir otro alumno". Ajustar los dos e2e.
+- [x] **Paso 2:** correrlos y verificar que fallan.
+- [x] **Paso 3:** implementar.
+- [x] **Paso 4:** correr los tests web, `pnpm typecheck` y `pnpm e2e`, y verificar que pasan. Cerrar con el skill `verify`.
+- [x] **Paso 5:** commit `feat(clases): ficha del alumno y cobro en el panel para anotar`.
 
 ### Tarea 4: Estado del pack y acción directa en la búsqueda
 

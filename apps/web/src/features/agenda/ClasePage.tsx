@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { useParams } from 'react-router';
 import type { Clase } from '@studio/shared';
 import {
@@ -17,8 +17,8 @@ import {
 import { mensajeDeError } from '../../lib/api.ts';
 import { formatearFechaLarga } from '../../lib/formato.ts';
 import { useProfesores } from '../profesores/api.ts';
-import { AnotarAlumno } from './AnotarAlumno.tsx';
 import { useActualizarClase, useAsistencias, useQuitarAsistencia, useDetalleDeClase } from './api.ts';
+import { MostradorDeAsistencia } from './MostradorDeAsistencia.tsx';
 
 export function ClasePage() {
   const id = Number(useParams().id);
@@ -46,7 +46,7 @@ export function ClasePage() {
       <div className="flex flex-col gap-6">
         <Suplencia clase={datos} />
         <div className={`grid grid-cols-1 items-start gap-6 ${cancelada ? '' : 'lg:grid-cols-[minmax(0,1fr)_24rem]'}`}>
-          {!cancelada && <PanelParaAnotar clase={datos} />}
+          {!cancelada && <MostradorDeAsistencia clase={datos} />}
           <div className="lg:col-start-1 lg:row-start-1">
             <ListaDeAsistencias claseId={id} />
           </div>
@@ -54,21 +54,6 @@ export function ClasePage() {
         {!cancelada && <CancelarClase claseId={id} />}
       </div>
     </Pagina>
-  );
-}
-
-function PanelParaAnotar({ clase }: { clase: Clase }) {
-  const idTitulo = useId();
-  return (
-    <aside
-      aria-labelledby={idTitulo}
-      className="flex flex-col gap-3 rounded-lg border border-borde-fuerte bg-panel p-4 lg:sticky lg:top-0 lg:col-start-2 lg:row-start-1"
-    >
-      <h2 id={idTitulo} className="text-base font-semibold">
-        Anotar en {clase.estilo}
-      </h2>
-      <AnotarAlumno claseId={clase.id} />
-    </aside>
   );
 }
 
