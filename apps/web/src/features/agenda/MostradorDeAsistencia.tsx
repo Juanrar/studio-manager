@@ -1,12 +1,13 @@
 import { useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { SIN_CLASES_DISPONIBLES, type AlumnoEnListado, type AsistenciaRegistrada, type Clase } from '@studio/shared';
-import { Aviso, Entrada, enfoque } from '../../components/ui/index.tsx';
+import { Avatar, Aviso, Boton, Entrada, Icono, Insignia, enfoque } from '../../components/ui/index.tsx';
 import { ErrorDeApi, mensajeDeError } from '../../lib/api.ts';
 import { NOMBRES_MEDIO_DE_PAGO, formatearPesos } from '../../lib/formato.ts';
 import { useDemorado } from '../../lib/useDemorado.ts';
 import { useAlumnos } from '../alumnos/api.ts';
-import { useRegistrarAsistencia } from './api.ts';
+import { useAsistencias, useRegistrarAsistencia } from './api.ts';
+import { tieneClases, textoDelEstado } from './estadoParaAnotar.ts';
 import { FichaParaAnotar, type CobroElegido } from './FichaParaAnotar.tsx';
 
 const MAXIMO_DE_RESULTADOS = 5;
@@ -34,10 +35,13 @@ export function MostradorDeAsistencia({ clase }: { clase: Clase }) {
   const [elegido, setElegido] = useState<Elegido | null>(null);
   const [hecho, setHecho] = useState<string | null>(null);
   const registrar = useRegistrarAsistencia(clase.id);
+  const asistencias = useAsistencias(clase.id);
   const q = useDemorado(texto.trim());
   const buscando = q.length >= 2 && texto.trim().length >= 2;
   const resultados = useAlumnos({ q, pagina: 1, incluirInactivos: true }, { habilitado: buscando });
   const error = registrar.isError && !esSinClasesDisponibles(registrar.error) ? registrar.error : null;
+  const estaEnLaClase = (alumno: AlumnoEnListado) =>
+    asistencias.data?.some((asistencia) => asistencia.alumno.id === alumno.id) ?? false;
 
   const volverAlBuscador = (textoDelBuscador: string) => {
     flushSync(() => {
@@ -117,15 +121,14 @@ export function MostradorDeAsistencia({ clase }: { clase: Clase }) {
           {buscando && resultados.data && (
             <ul className="-mx-2 flex flex-col">
               {resultados.data.items.slice(0, MAXIMO_DE_RESULTADOS).map((alumno) => (
-                <li key={alumno.id}>
-                  <button
-                    type="button"
-                    onClick={() => elegir(alumno)}
-                    className={`flex w-full items-center rounded-md px-2 py-1.5 text-left hover:bg-resalte ${enfoque}`}
-                  >
-                    {alumno.apellido}, {alumno.nombre}
-                  </button>
-                </li>
+                <ResultadoParaAnotar
+                  key={alumno.id}
+                  alumno={alumno}
+                  enLaClase={estaEnLaClase(alumno)}
+                  pendiente={registrar.isPending}
+                  alElegir={() => elegir(alumno)}
+                  alAnotar={() => anotar(alumno)}
+                />
               ))}
               {resultados.data.items.length === 0 && <li className="px-2 text-apagado">No hay coincidencias.</li>}
             </ul>
@@ -142,5 +145,67 @@ export function MostradorDeAsistencia({ clase }: { clase: Clase }) {
         />
       )}
     </aside>
+  );
+}
+
+type PropsDelResultado = {
+  alumno: AlumnoEnListado;
+  enLaClase: boolean;
+  pendiente: boolean;
+  alElegir: () => void;
+  alAnotar: () => void;
+};
+
+function ResultadoParaAnotar(props: PropsDelResultado) {
+  const { alumno, enLaClase, pendiente, alElegir } = props;
+  const id = useId();
+  const colorDelEstado = tieneClases(alumno) ? 'text-apagado' : 'text-amber-300';
+
+  return (
+    <li className={`flex items-center gap-2 rounded-md px-2 py-1.5 ${enLaClase ? '' : 'hover:bg-resalte'}`}>
+      <button
+        type="button"
+        disabled={enLaClase || pendiente}
+        onClick={alElegir}
+        aria-labelledby={`${id}-nombre`}
+        aria-describedby={`${id}-estado`}
+        className={`flex min-w-0 flex-1 items-center gap-2 rounded-sm text-left disabled:cursor-not-allowed disabled:opacity-50 ${enfoque}`}
+      >
+        <Avatar nombre={alumno.nombre} />
+        <span className="flex min-w-0 flex-col">
+          <span id={`${id}-nombre`} className="truncate">
+            {alumno.apellido}, {alumno.nombre}
+          </span>
+          <span id={`${id}-estado`} className={`truncate text-xs ${colorDelEstado}`}>
+            {textoDelEstado(alumno)}
+          </span>
+        </span>
+      </button>
+      <AccionDelResultado {...props} />
+    </li>
+  );
+}
+
+function AccionDelResultado({ alumno, enLaClase, pendiente, alElegir, alAnotar }: PropsDelResultado) {
+  const nombreCompleto = `${alumno.nombre} ${alumno.apellido}`;
+  if (enLaClase) return <Insignia tono="verde">En la clase</Insignia>;
+  if (tieneClases(alumno)) {
+    return (
+      <Boton className="h-7" aria-label={`Anotar a ${nombreCompleto}`} disabled={pendiente} onClick={alAnotar}>
+        Anotar
+      </Boton>
+    );
+  }
+  return (
+    <Boton
+      variante="secundario"
+      className="h-7"
+      aria-label={`Cobrar a ${nombreCompleto}`}
+      disabled={pendiente}
+      onClick={alElegir}
+    >
+      <Icono nombre="pesos" />
+      Cobrar
+    </Boton>
   );
 }

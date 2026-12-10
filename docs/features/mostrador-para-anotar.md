@@ -208,11 +208,17 @@ Con un pack de una sola clase, el texto de `sin_clases` en la ficha es "Usó su 
 **Interfaces:**
 - Consume: `tieneClases` y `textoDelEstado` (tarea 3).
 
-- [ ] **Paso 1:** escribir los tests web de la tarea 4 de la tabla y ajustar los e2e.
-- [ ] **Paso 2:** correrlos y verificar que fallan.
-- [ ] **Paso 3:** implementar.
-- [ ] **Paso 4:** correr los tests web, `pnpm typecheck` y `pnpm e2e`, y verificar que pasan. Cerrar con el skill `verify`.
-- [ ] **Paso 5:** commit `feat(clases): estado del pack y anotar en un clic desde la búsqueda`.
+**Notas de esta tarea (2026-12-10):**
+- El test de "quedan 2" cuenta los pedidos a `/api/alumnos` justo después de anotar: tienen que ser 2, el de la búsqueda y el de la invalidación, que llega mientras la búsqueda sigue activa. Mirar solo el texto final no alcanza: sin la invalidación, la búsqueda repetida igual pide de nuevo (el `staleTime` es 0) y termina mostrando "quedan 2". Con la invalidación quitada, el test falla con `expected 1 to be 2`. Al final del test los pedidos son 3: la búsqueda repetida pide otra vez porque el dato ya está viejo.
+- El botón del nombre incluye el avatar y las dos líneas, así se puede tocar todo el bloque. El nombre accesible sale de `aria-labelledby` (la línea del nombre) y la descripción de `aria-describedby` (la del estado).
+- Mientras se anota, los botones de la lista quedan deshabilitados, igual que los de la ficha.
+- Los dos e2e verifican también el estado de cada resultado con `toHaveAccessibleDescription` ("Pack x4 · quedan 4", "Sin pack"), con los datos que crea cada spec.
+
+- [x] **Paso 1:** escribir los tests web de la tarea 4 de la tabla y ajustar los e2e.
+- [x] **Paso 2:** correrlos y verificar que fallan.
+- [x] **Paso 3:** implementar.
+- [x] **Paso 4:** correr los tests web, `pnpm typecheck` y `pnpm e2e`, y verificar que pasan. Cerrar con el skill `verify`.
+- [x] **Paso 5:** commit `feat(clases): estado del pack y anotar en un clic desde la búsqueda`.
 
 ## Antes de empezar
 
