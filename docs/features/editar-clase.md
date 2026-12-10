@@ -83,6 +83,11 @@ Cambios al plan, hechos al implementar:
 
 - En esta tarea, "Registrar suplencia…" y "Volver a {titular}" solo cierran el menú. Sus diálogos llegan con la tarea 2, que también saca el bloque `Suplencia`; hasta entonces el selector viejo sigue en la página y su test "una suplencia manda el profesor nuevo" sigue pasando.
 - Se agregó un test para "No" en "¿Cancelar la clase?": cierra el diálogo sin mandar nada. Sin él, un "No" que cancelara la clase no rompería ningún test.
+- Arreglos que salieron de la revisión de la tarea, en un commit aparte:
+  - Un test para el clic afuera, que el plan pedía y ningún test cubría.
+  - El clic afuera cierra el menú sin mover el foco al lápiz; Escape sí lo devuelve. Antes los dos llevaban el foco al lápiz, y el clic afuera le sacaba el foco a lo que se había tocado.
+  - Al cerrar un diálogo abierto desde el menú (por "No", "Cancelar", el fondo o al terminar bien), el foco vuelve al lápiz. Antes quedaba en `body`, porque el ítem que lo tenía ya no existe.
+  - El menú se maneja con el teclado: al abrirse, el foco va al primer ítem habilitado; las flechas arriba y abajo recorren los ítems con vuelta, y Home y End van al primero y al último. Los ítems llevan `tabIndex={-1}`.
 
 ### Tarea 2: registrar la suplencia con buscador y confirmación
 
@@ -100,6 +105,9 @@ Cambios al plan, hechos al implementar:
 | `clase.test.tsx`, profesor en la barra | Sacar el profesor de la barra o la marca de suplente |
 | `clase.test.tsx`, menú del lápiz | Perder un ítem o mostrar "Volver a…" sin suplencia |
 | `clase.test.tsx`, cancelar con confirmación | Cancelar sin confirmar o volver a poner el botón en la página |
+| `clase.test.tsx`, "No" cierra la confirmación sin cancelar la clase | Que "No" mande la cancelación o deje el foco fuera del lápiz |
+| `clase.test.tsx`, clic fuera del menú | Sacar el listener del clic afuera. No detecta un foco movido al lápiz: user-event mueve el foco a lo tocado después del `pointerdown` |
+| `clase.test.tsx`, menú con flechas, Home y End | Abrir el menú sin foco en un ítem, perder la vuelta de las flechas o que Escape no devuelva el foco al lápiz |
 | `clase.test.tsx`, error al cancelar | Cerrar el diálogo sin mostrar por qué no se canceló |
 | `clase.test.tsx`, clase cancelada sin lápiz | Mostrar acciones que la API rechaza |
 | `clase.test.tsx`, suplencia con buscador | Romper el filtro sin tildes o mandar otro id |

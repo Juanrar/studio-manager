@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import type { Clase, PersonaResumen } from '@studio/shared';
 import { Aviso, Boton, BotonIcono, Dialogo, Icono, Insignia, enfoque, type NombreIcono } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
@@ -25,14 +33,18 @@ export function ProfesorDeLaClase({ clase }: { clase: Clase }) {
   );
 }
 
-function useCerrarAlSalir(abierto: boolean, contenedor: RefObject<HTMLElement | null>, cerrar: () => void) {
+function useCerrarAlSalir(
+  abierto: boolean,
+  contenedor: RefObject<HTMLElement | null>,
+  { alEscapar, alTocarAfuera }: { alEscapar: () => void; alTocarAfuera: () => void },
+) {
   useEffect(() => {
     if (!abierto) return;
     function alTeclear(evento: KeyboardEvent) {
-      if (evento.key === 'Escape') cerrar();
+      if (evento.key === 'Escape') alEscapar();
     }
     function alTocar(evento: PointerEvent) {
-      if (!contenedor.current?.contains(evento.target as Node)) cerrar();
+      if (!contenedor.current?.contains(evento.target as Node)) alTocarAfuera();
     }
     document.addEventListener('keydown', alTeclear);
     document.addEventListener('pointerdown', alTocar);
@@ -40,7 +52,27 @@ function useCerrarAlSalir(abierto: boolean, contenedor: RefObject<HTMLElement | 
       document.removeEventListener('keydown', alTeclear);
       document.removeEventListener('pointerdown', alTocar);
     };
-  }, [abierto, contenedor, cerrar]);
+  }, [abierto, contenedor, alEscapar, alTocarAfuera]);
+}
+
+const DESTINO_CON_TECLA: Record<string, ((actual: number, cantidad: number) => number) | undefined> = {
+  ArrowDown: (actual, cantidad) => (actual + 1) % cantidad,
+  ArrowUp: (actual, cantidad) => (actual - 1 + cantidad) % cantidad,
+  Home: () => 0,
+  End: (_actual, cantidad) => cantidad - 1,
+};
+
+function itemsHabilitados(menu: HTMLElement) {
+  return [...menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')];
+}
+
+function moverEntreItems(evento: ReactKeyboardEvent<HTMLElement>) {
+  const destino = DESTINO_CON_TECLA[evento.key];
+  if (destino === undefined) return;
+  evento.preventDefault();
+  const items = itemsHabilitados(evento.currentTarget);
+  const actual = items.indexOf(document.activeElement as HTMLButtonElement);
+  items[destino(actual, items.length)]?.focus();
 }
 
 function ResumenDeLaClase({ clase }: { clase: Clase }) {
@@ -58,16 +90,27 @@ export function EditarClase({ clase }: { clase: Clase }) {
   const [paso, setPaso] = useState<Paso>('ninguno');
   const contenedor = useRef<HTMLDivElement>(null);
   const lapiz = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
 
-  const cerrarMenu = useCallback(() => {
+  const cerrarMenu = useCallback(() => setMenuAbierto(false), []);
+  const cerrarMenuYVolverAlLapiz = useCallback(() => {
     setMenuAbierto(false);
     lapiz.current?.focus();
   }, []);
-  useCerrarAlSalir(menuAbierto, contenedor, cerrarMenu);
+  useCerrarAlSalir(menuAbierto, contenedor, { alEscapar: cerrarMenuYVolverAlLapiz, alTocarAfuera: cerrarMenu });
+
+  useEffect(() => {
+    if (menuAbierto && menu.current) itemsHabilitados(menu.current)[0]?.focus();
+  }, [menuAbierto]);
 
   function abrir(siguiente: Paso) {
     setMenuAbierto(false);
     setPaso(siguiente);
+  }
+
+  function cerrarDialogo() {
+    setPaso('ninguno');
+    lapiz.current?.focus();
   }
 
   return (
@@ -82,15 +125,17 @@ export function EditarClase({ clase }: { clase: Clase }) {
       />
       {menuAbierto && (
         <div
+          ref={menu}
           role="menu"
           aria-label="Editar clase"
+          onKeyDown={moverEntreItems}
           className="absolute top-full right-0 z-10 mt-1 w-60 rounded-md border border-borde-fuerte bg-panel p-1 shadow-2xl shadow-black/60"
         >
-          <ItemDeMenu icono="profesores" alElegir={() => setMenuAbierto(false)}>
+          <ItemDeMenu icono="profesores" alElegir={cerrarMenuYVolverAlLapiz}>
             Registrar suplencia…
           </ItemDeMenu>
           {esSuplencia(clase) && (
-            <ItemDeMenu icono="historial" alElegir={() => setMenuAbierto(false)}>
+            <ItemDeMenu icono="historial" alElegir={cerrarMenuYVolverAlLapiz}>
               Volver a {nombreDe(titularDe(clase))}
             </ItemDeMenu>
           )}
@@ -100,7 +145,7 @@ export function EditarClase({ clase }: { clase: Clase }) {
           </ItemDeMenu>
         </div>
       )}
-      {paso === 'cancelar' && <ConfirmarCancelacion clase={clase} alCerrar={() => setPaso('ninguno')} />}
+      {paso === 'cancelar' && <ConfirmarCancelacion clase={clase} alCerrar={cerrarDialogo} />}
     </div>
   );
 }
@@ -145,6 +190,7 @@ function ItemDeMenu({
     <button
       type="button"
       role="menuitem"
+      tabIndex={-1}
       onClick={alElegir}
       className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left ${enfoque} ${colores}`}
     >

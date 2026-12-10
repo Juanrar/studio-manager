@@ -603,6 +603,43 @@ describe('/clases/:id', () => {
     expect(lapiz).toHaveAttribute('aria-expanded', 'false');
   });
 
+  it('un clic fuera del menú lo cierra y deja el foco donde se tocó', async () => {
+    const { usuario } = claseDeHipHop([]);
+
+    const lapiz = await screen.findByRole('button', { name: 'Editar clase' });
+    await usuario.click(lapiz);
+    expect(screen.getByRole('menu', { name: 'Editar clase' })).toBeInTheDocument();
+    const buscador = buscadorDe(await panelParaAnotar());
+    await usuario.click(buscador);
+
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(lapiz).toHaveAttribute('aria-expanded', 'false');
+    expect(buscador).toHaveFocus();
+  });
+
+  it('el menú del lápiz se recorre con las flechas, Home y End, y empieza con foco en el primer ítem', async () => {
+    const { usuario } = claseDeHipHop([], SUPLENCIA_DE_MARTA);
+
+    await usuario.click(await screen.findByRole('button', { name: 'Editar clase' }));
+    const item = (nombre: string) => screen.getByRole('menuitem', { name: nombre });
+
+    expect(item('Registrar suplencia…')).toHaveFocus();
+    await usuario.keyboard('{ArrowDown}');
+    expect(item('Volver a Lucía Fernández')).toHaveFocus();
+    await usuario.keyboard('{ArrowDown}');
+    expect(item('Cancelar clase…')).toHaveFocus();
+    await usuario.keyboard('{ArrowDown}');
+    expect(item('Registrar suplencia…')).toHaveFocus();
+    await usuario.keyboard('{ArrowUp}');
+    expect(item('Cancelar clase…')).toHaveFocus();
+    await usuario.keyboard('{Home}');
+    expect(item('Registrar suplencia…')).toHaveFocus();
+    await usuario.keyboard('{End}');
+    expect(item('Cancelar clase…')).toHaveFocus();
+    await usuario.keyboard('{Escape}');
+    expect(screen.getByRole('button', { name: 'Editar clase' })).toHaveFocus();
+  });
+
   it('con una suplencia, el menú del lápiz ofrece "Volver a Lucía Fernández"', async () => {
     const { usuario } = claseDeHipHop([], SUPLENCIA_DE_MARTA);
 
@@ -651,12 +688,14 @@ describe('/clases/:id', () => {
     );
     const { usuario } = claseDeHipHop([]);
 
-    await usuario.click(await screen.findByRole('button', { name: 'Editar clase' }));
+    const lapiz = await screen.findByRole('button', { name: 'Editar clase' });
+    await usuario.click(lapiz);
     await usuario.click(screen.getByRole('menuitem', { name: 'Cancelar clase…' }));
     await usuario.click(within(screen.getByRole('dialog', { name: '¿Cancelar la clase?' })).getByRole('button', { name: 'No' }));
 
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(pedidos).toEqual([]);
+    expect(lapiz).toHaveFocus();
   });
 
   it('un error de la API al cancelar se muestra en el diálogo, que queda abierto', async () => {
