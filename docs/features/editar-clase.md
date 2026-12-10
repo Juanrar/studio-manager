@@ -73,11 +73,16 @@ Después de la fecha y el horario, el profesor que da la clase: el ícono `profe
 
 ### Tarea 1: profesor en la barra, lápiz con su menú y cancelar con confirmación
 
-- [ ] Test: la barra muestra el profesor de la clase; con una suplencia muestra además "suplente de {titular}".
-- [ ] Test: el lápiz "Editar clase" abre un menú con "Registrar suplencia…" y "Cancelar clase…", sin "Volver a…" cuando no es suplencia; con suplencia aparece "Volver a Lucía Fernández". Escape cierra el menú.
-- [ ] Test: "Cancelar clase…" abre "¿Cancelar la clase?", y "Sí, cancelar la clase" manda `{ estado: 'cancelada' }`. La página ya no tiene un botón "Cancelar clase" fuera del menú.
-- [ ] Test: un error de la API al cancelar se muestra en el diálogo.
-- [ ] Test: una clase cancelada no tiene el lápiz.
+- [x] Test: la barra muestra el profesor de la clase; con una suplencia muestra además "suplente de {titular}".
+- [x] Test: el lápiz "Editar clase" abre un menú con "Registrar suplencia…" y "Cancelar clase…", sin "Volver a…" cuando no es suplencia; con suplencia aparece "Volver a Lucía Fernández". Escape cierra el menú.
+- [x] Test: "Cancelar clase…" abre "¿Cancelar la clase?", y "Sí, cancelar la clase" manda `{ estado: 'cancelada' }`. La página ya no tiene un botón "Cancelar clase" fuera del menú.
+- [x] Test: un error de la API al cancelar se muestra en el diálogo.
+- [x] Test: una clase cancelada no tiene el lápiz.
+
+Cambios al plan, hechos al implementar:
+
+- En esta tarea, "Registrar suplencia…" y "Volver a {titular}" solo cierran el menú. Sus diálogos llegan con la tarea 2, que también saca el bloque `Suplencia`; hasta entonces el selector viejo sigue en la página y su test "una suplencia manda el profesor nuevo" sigue pasando.
+- Se agregó un test para "No" en "¿Cancelar la clase?": cierra el diálogo sin mandar nada. Sin él, un "No" que cancelara la clase no rompería ningún test.
 
 ### Tarea 2: registrar la suplencia con buscador y confirmación
 

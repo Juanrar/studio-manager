@@ -74,6 +74,14 @@ function panelParaAnotar() {
   return screen.findByRole('complementary', { name: 'Anotar en Hip-Hop' });
 }
 
+const LUCIA = { id: 4, nombre: 'Lucía', apellido: 'Fernández' };
+const MARTA = { id: 3, nombre: 'Marta', apellido: 'Gómez' };
+const SUPLENCIA_DE_MARTA = unaClase({ profesor: MARTA, profesorTitular: LUCIA, tieneCambios: true });
+
+async function barraDeLaClase() {
+  return (await screen.findByText(/^martes, 10 de marzo/)).parentElement!;
+}
+
 type Usuario = ReturnType<typeof renderizarEn>['usuario'];
 
 function buscadorDe(panel: HTMLElement) {
@@ -558,6 +566,127 @@ describe('/clases/:id', () => {
     expect(await screen.findByText('Todavía no hay asistencias.')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Asistencias' })).toBeInTheDocument();
     expect(borrada).toBe('900');
+  });
+
+  it('la barra muestra el profesor que da la clase', async () => {
+    claseDeHipHop([]);
+
+    expect(await barraDeLaClase()).toHaveTextContent(/^martes, 10 de marzo, 19:00 a 20:30 · InicialErik Zapata$/);
+  });
+
+  it('con una suplencia, la barra muestra al suplente y "suplente de {titular}"', async () => {
+    claseDeHipHop([], SUPLENCIA_DE_MARTA);
+
+    const barra = await barraDeLaClase();
+    expect(barra).toHaveTextContent(
+      /^martes, 10 de marzo, 19:00 a 20:30 · InicialMarta Gómezsuplente de Lucía Fernández$/,
+    );
+    expect(within(barra).getByText('suplente de Lucía Fernández')).toBeInTheDocument();
+  });
+
+  it('el lápiz "Editar clase" abre un menú con suplencia y cancelar, y Escape lo cierra', async () => {
+    const { usuario } = claseDeHipHop([]);
+
+    const lapiz = await screen.findByRole('button', { name: 'Editar clase' });
+    expect(lapiz).toHaveAttribute('aria-haspopup', 'menu');
+    expect(lapiz).toHaveAttribute('aria-expanded', 'false');
+    await usuario.click(lapiz);
+
+    const menu = screen.getByRole('menu', { name: 'Editar clase' });
+    expect(lapiz).toHaveAttribute('aria-expanded', 'true');
+    expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      'Registrar suplencia…',
+      'Cancelar clase…',
+    ]);
+    await usuario.keyboard('{Escape}');
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(lapiz).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('con una suplencia, el menú del lápiz ofrece "Volver a Lucía Fernández"', async () => {
+    const { usuario } = claseDeHipHop([], SUPLENCIA_DE_MARTA);
+
+    await usuario.click(await screen.findByRole('button', { name: 'Editar clase' }));
+
+    expect(within(screen.getByRole('menu')).getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      'Registrar suplencia…',
+      'Volver a Lucía Fernández',
+      'Cancelar clase…',
+    ]);
+  });
+
+  it('"Cancelar clase…" pide confirmación y "Sí, cancelar la clase" manda el estado cancelada', async () => {
+    let cuerpoRecibido: unknown;
+    servidor.use(
+      http.patch('/api/clases/50', async ({ request }) => {
+        cuerpoRecibido = await request.json();
+        return HttpResponse.json({ ...HIP_HOP_DEL_10, estado: 'cancelada' });
+      }),
+    );
+    const { usuario } = claseDeHipHop([]);
+
+    const lapiz = await screen.findByRole('button', { name: 'Editar clase' });
+    expect(screen.queryByRole('button', { name: 'Cancelar clase' })).toBeNull();
+    await usuario.click(lapiz);
+    await usuario.click(screen.getByRole('menuitem', { name: 'Cancelar clase…' }));
+
+    expect(screen.queryByRole('menu')).toBeNull();
+    const dialogo = screen.getByRole('dialog', { name: '¿Cancelar la clase?' });
+    expect(dialogo).toHaveTextContent(/^¿Cancelar la clase\?Hip-Hop · martes, 10 de marzo, 19:00 a 20:30NoSí, cancelar la clase$/);
+    expect(within(dialogo).getAllByRole('button').map((boton) => boton.textContent)).toEqual(['No', 'Sí, cancelar la clase']);
+    expect(cuerpoRecibido).toBeUndefined();
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Sí, cancelar la clase' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(cuerpoRecibido).toEqual({ estado: 'cancelada' });
+  });
+
+  it('"No" cierra la confirmación sin cancelar la clase', async () => {
+    const pedidos: unknown[] = [];
+    servidor.use(
+      http.patch('/api/clases/50', async ({ request }) => {
+        pedidos.push(await request.json());
+        return HttpResponse.json(HIP_HOP_DEL_10);
+      }),
+    );
+    const { usuario } = claseDeHipHop([]);
+
+    await usuario.click(await screen.findByRole('button', { name: 'Editar clase' }));
+    await usuario.click(screen.getByRole('menuitem', { name: 'Cancelar clase…' }));
+    await usuario.click(within(screen.getByRole('dialog', { name: '¿Cancelar la clase?' })).getByRole('button', { name: 'No' }));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(pedidos).toEqual([]);
+  });
+
+  it('un error de la API al cancelar se muestra en el diálogo, que queda abierto', async () => {
+    servidor.use(
+      http.patch('/api/clases/50', () =>
+        HttpResponse.json({ error: 'La clase tiene asistencias registradas y no se puede cancelar' }, { status: 422 }),
+      ),
+    );
+    const { usuario } = claseDeHipHop([]);
+
+    await usuario.click(await screen.findByRole('button', { name: 'Editar clase' }));
+    await usuario.click(screen.getByRole('menuitem', { name: 'Cancelar clase…' }));
+    const dialogo = screen.getByRole('dialog', { name: '¿Cancelar la clase?' });
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Sí, cancelar la clase' }));
+
+    expect(await within(dialogo).findByRole('alert')).toHaveTextContent(
+      /^La clase tiene asistencias registradas y no se puede cancelar$/,
+    );
+    expect(screen.getByRole('dialog', { name: '¿Cancelar la clase?' })).toBe(dialogo);
+  });
+
+  it('una clase cancelada no tiene el lápiz para editarla', async () => {
+    claseDeHipHop([unaAsistencia()], unaClase({ estado: 'cancelada' }));
+
+    await screen.findByRole('row', { name: /García, Martina/ });
+
+    expect(screen.queryByRole('button', { name: 'Editar clase' })).toBeNull();
+    const encabezado = screen.getByRole('heading', { level: 1, name: 'Asistencia · Hip-Hop' }).parentElement!;
+    expect(encabezado).toHaveTextContent(/^AgendaAsistencia · Hip-Hop$/);
+    expect(within(encabezado).queryByRole('button')).toBeNull();
   });
 
   it('una suplencia manda el profesor nuevo', async () => {

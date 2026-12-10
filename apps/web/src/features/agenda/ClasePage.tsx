@@ -18,6 +18,7 @@ import { mensajeDeError } from '../../lib/api.ts';
 import { formatearFechaLarga } from '../../lib/formato.ts';
 import { useProfesores } from '../profesores/api.ts';
 import { useActualizarClase, useAsistencias, useQuitarAsistencia, useDetalleDeClase } from './api.ts';
+import { EditarClase, ProfesorDeLaClase } from './EditarClase.tsx';
 import { MostradorDeAsistencia } from './MostradorDeAsistencia.tsx';
 
 export function ClasePage() {
@@ -33,12 +34,14 @@ export function ClasePage() {
     <Pagina
       volverA={{ ruta: `/agenda?fecha=${datos.fecha}`, texto: 'Agenda' }}
       titulo={`Asistencia · ${datos.estilo}`}
+      acciones={!cancelada && <EditarClase clase={datos} />}
       barra={
         <>
           <p className="text-tenue first-letter:uppercase">
             {formatearFechaLarga(datos.fecha)}, {datos.horaInicio} a {datos.horaFin}
             {datos.nivel !== null && ` · ${datos.nivel}`}
           </p>
+          <ProfesorDeLaClase clase={datos} />
           {cancelada && <Insignia tono="rojo">Cancelada</Insignia>}
         </>
       }
@@ -51,7 +54,6 @@ export function ClasePage() {
             <ListaDeAsistencias claseId={id} />
           </div>
         </div>
-        {!cancelada && <CancelarClase claseId={id} />}
       </div>
     </Pagina>
   );
@@ -129,18 +131,6 @@ function ListaDeAsistencias({ claseId }: { claseId: number }) {
           ))}
         </Tabla>
       )}
-    </div>
-  );
-}
-
-function CancelarClase({ claseId }: { claseId: number }) {
-  const actualizar = useActualizarClase(claseId);
-  return (
-    <div className="flex flex-col items-start gap-2">
-      {actualizar.isError && <Aviso>{mensajeDeError(actualizar.error)}</Aviso>}
-      <Boton variante="peligro" disabled={actualizar.isPending} onClick={() => actualizar.mutate({ estado: 'cancelada' })}>
-        Cancelar clase
-      </Boton>
     </div>
   );
 }
