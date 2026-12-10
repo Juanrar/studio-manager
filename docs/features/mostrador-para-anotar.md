@@ -100,6 +100,7 @@
 | Test | Tipo | Qué cambio lo rompe |
 |---|---|---|
 | Sin pago válido y con `cobrar`, la respuesta completa trae `cobro: { monto: 1500, medio: 'transferencia' }` | Integración (`asistencias.test.ts`, se amplía el test existente) | No informar el cobro, o informar el monto del pack equivocado |
+| Sin pago válido y con `cobrar` del Pack x4, la respuesta completa trae `valorClase: 1300` y `cobro: { monto: 5200, medio: 'mercado_pago' }` | Integración (`asistencias.test.ts`) | Informar el valor de una clase en vez del monto del pack |
 | Con un pago válido para la fecha y con `cobrar`, usa ese pago, no crea otro y responde `cobro: null` | Integración (`asistencias.test.ts`) | Cobrar dos veces, o anunciar un cobro que no pasó |
 | Anotar sin `cobrar` responde `cobro: null` | Integración (se ajusta la respuesta completa del primer test) | Mandar `cobro` con datos de un pago viejo |
 | El panel "Anotar en Hip-Hop" tiene el buscador, la tabla queda fuera del panel y el panel va antes que la tabla en el DOM | Web (`clase.test.tsx`) | Poner el panel debajo de la tabla en el teléfono, o sacar el buscador del panel |

@@ -147,6 +147,25 @@ describe('POST /api/clases/:id/asistencias', () => {
     expect(await restantes(respuesta.json().pagoId)).toBe(0);
   });
 
+  it('sin pago válido y con cobrar un pack de varias clases, informa el monto del pack', async () => {
+    const respuesta = await registrar(clase.id, {
+      alumnoId: martina.id,
+      cobrar: { packId: packX4.id, medio: 'mercado_pago' },
+    });
+
+    expect(respuesta.statusCode).toBe(201);
+    expect(respuesta.json()).toEqual({
+      id: expect.any(Number),
+      claseId: clase.id,
+      alumno: { id: martina.id, nombre: 'Martina', apellido: 'García' },
+      pagoId: expect.any(Number),
+      pack: 'Pack x4',
+      valorClase: 1300,
+      porcentajeBp: 5000,
+      cobro: { monto: 5200, medio: 'mercado_pago' },
+    });
+  });
+
   it('con un pago válido para la fecha y con cobrar, usa ese pago sin cobrar otro', async () => {
     const pago = await pagar(packX4);
 
