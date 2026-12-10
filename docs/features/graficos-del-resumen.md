@@ -1,6 +1,6 @@
 # Gráficos animados en el resumen de liquidaciones
 
-**Estado:** en curso  
+**Estado:** lista  
 **Depende de:** solapas-de-liquidaciones  
 **Listo cuando:** `pnpm test` y `pnpm typecheck` pasan; en `/liquidaciones`, solapa Resumen, el gráfico de actividad diaria se arma con una animación y "Ingresos del mes" muestra una dona por medio de pago con la lista de medios debajo.
 
