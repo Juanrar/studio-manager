@@ -1,23 +1,9 @@
-import { useState } from 'react';
 import { useParams } from 'react-router';
-import type { Clase } from '@studio/shared';
-import {
-  Avatar,
-  Aviso,
-  Boton,
-  Campo,
-  Cargando,
-  Celda,
-  CeldaDeAcciones,
-  Insignia,
-  Pagina,
-  Selector,
-  Tabla,
-} from '../../components/ui/index.tsx';
+import { Avatar, Aviso, Boton, Cargando, Celda, CeldaDeAcciones, Insignia, Pagina, Tabla } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
 import { formatearFechaLarga } from '../../lib/formato.ts';
-import { useProfesores } from '../profesores/api.ts';
-import { useActualizarClase, useAsistencias, useQuitarAsistencia, useDetalleDeClase } from './api.ts';
+import { useAsistencias, useDetalleDeClase, useQuitarAsistencia } from './api.ts';
+import { EditarClase, ProfesorDeLaClase } from './EditarClase.tsx';
 import { MostradorDeAsistencia } from './MostradorDeAsistencia.tsx';
 
 export function ClasePage() {
@@ -33,66 +19,25 @@ export function ClasePage() {
     <Pagina
       volverA={{ ruta: `/agenda?fecha=${datos.fecha}`, texto: 'Agenda' }}
       titulo={`Asistencia · ${datos.estilo}`}
+      acciones={!cancelada && <EditarClase clase={datos} />}
       barra={
         <>
           <p className="text-tenue first-letter:uppercase">
             {formatearFechaLarga(datos.fecha)}, {datos.horaInicio} a {datos.horaFin}
             {datos.nivel !== null && ` · ${datos.nivel}`}
           </p>
+          <ProfesorDeLaClase clase={datos} />
           {cancelada && <Insignia tono="rojo">Cancelada</Insignia>}
         </>
       }
     >
-      <div className="flex flex-col gap-6">
-        <Suplencia clase={datos} />
-        <div className={`grid grid-cols-1 items-start gap-6 ${cancelada ? '' : 'lg:grid-cols-[minmax(0,1fr)_24rem]'}`}>
-          {!cancelada && <MostradorDeAsistencia clase={datos} />}
-          <div className="lg:col-start-1 lg:row-start-1">
-            <ListaDeAsistencias claseId={id} />
-          </div>
+      <div className={`grid grid-cols-1 items-start gap-6 ${cancelada ? '' : 'lg:grid-cols-[minmax(0,1fr)_24rem]'}`}>
+        {!cancelada && <MostradorDeAsistencia clase={datos} />}
+        <div className="lg:col-start-1 lg:row-start-1">
+          <ListaDeAsistencias claseId={id} />
         </div>
-        {!cancelada && <CancelarClase claseId={id} />}
       </div>
     </Pagina>
-  );
-}
-
-function Suplencia({ clase }: { clase: Clase }) {
-  const profesores = useProfesores();
-  const actualizar = useActualizarClase(clase.id);
-  const [elegido, setElegido] = useState(String(clase.profesor.id));
-  const opciones = profesores.data ?? [];
-  const incluyeActual = opciones.some((profesor) => profesor.id === clase.profesor.id);
-
-  return (
-    <div className="flex flex-wrap items-end gap-3">
-      <div className="min-w-64">
-        <Campo etiqueta="Profesor que da la clase">
-          {(id) => (
-            <Selector id={id} value={elegido} onChange={(evento) => setElegido(evento.target.value)}>
-              {!incluyeActual && (
-                <option value={clase.profesor.id}>
-                  {clase.profesor.nombre} {clase.profesor.apellido}
-                </option>
-              )}
-              {opciones.map((profesor) => (
-                <option key={profesor.id} value={profesor.id}>
-                  {profesor.nombre} {profesor.apellido}
-                </option>
-              ))}
-            </Selector>
-          )}
-        </Campo>
-      </div>
-      <Boton
-        variante="secundario"
-        disabled={elegido === String(clase.profesor.id) || actualizar.isPending}
-        onClick={() => actualizar.mutate({ profesorId: Number(elegido) })}
-      >
-        Registrar suplencia
-      </Boton>
-      {actualizar.isError && <Aviso>{mensajeDeError(actualizar.error)}</Aviso>}
-    </div>
   );
 }
 
@@ -129,18 +74,6 @@ function ListaDeAsistencias({ claseId }: { claseId: number }) {
           ))}
         </Tabla>
       )}
-    </div>
-  );
-}
-
-function CancelarClase({ claseId }: { claseId: number }) {
-  const actualizar = useActualizarClase(claseId);
-  return (
-    <div className="flex flex-col items-start gap-2">
-      {actualizar.isError && <Aviso>{mensajeDeError(actualizar.error)}</Aviso>}
-      <Boton variante="peligro" disabled={actualizar.isPending} onClick={() => actualizar.mutate({ estado: 'cancelada' })}>
-        Cancelar clase
-      </Boton>
     </div>
   );
 }

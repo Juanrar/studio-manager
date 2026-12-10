@@ -74,6 +74,27 @@ function panelParaAnotar() {
   return screen.findByRole('complementary', { name: 'Anotar en Hip-Hop' });
 }
 
+const LUCIA = { id: 4, nombre: 'Lucía', apellido: 'Fernández' };
+const MARTA = { id: 3, nombre: 'Marta', apellido: 'Gómez' };
+const SUPLENCIA_DE_MARTA = unaClase({ profesor: MARTA, profesorTitular: LUCIA, tieneCambios: true });
+
+const ERIK = { id: 1, nombre: 'Erik', apellido: 'Zapata' };
+const IARU = { id: 2, nombre: 'Iaru', apellido: 'Speroni' };
+
+function conProfesoresActivos(profesores: { id: number; nombre: string; apellido: string }[]) {
+  servidor.use(http.get('/api/profesores', () => HttpResponse.json({ items: profesores.map((profesor) => unProfesor(profesor)) })));
+}
+
+function textosDeLosBotones(contenedor: HTMLElement) {
+  return within(contenedor)
+    .getAllByRole('button')
+    .map((boton) => boton.textContent);
+}
+
+async function barraDeLaClase() {
+  return (await screen.findByText(/^martes, 10 de marzo/)).parentElement!;
+}
+
 type Usuario = ReturnType<typeof renderizarEn>['usuario'];
 
 function buscadorDe(panel: HTMLElement) {
@@ -560,20 +581,434 @@ describe('/clases/:id', () => {
     expect(borrada).toBe('900');
   });
 
-  it('una suplencia manda el profesor nuevo', async () => {
+  it('la barra muestra el profesor que da la clase', async () => {
+    claseDeHipHop([]);
+
+    expect(await barraDeLaClase()).toHaveTextContent(/^martes, 10 de marzo, 19:00 a 20:30 · InicialErik Zapata$/);
+  });
+
+  it('con una suplencia, la barra muestra al suplente y "suplente de {titular}"', async () => {
+    claseDeHipHop([], SUPLENCIA_DE_MARTA);
+
+    const barra = await barraDeLaClase();
+    expect(barra).toHaveTextContent(
+      /^martes, 10 de marzo, 19:00 a 20:30 · InicialMarta Gómezsuplente de Lucía Fernández$/,
+    );
+    expect(within(barra).getByText('suplente de Lucía Fernández')).toBeInTheDocument();
+  });
+
+  it('el lápiz "Editar clase" abre un menú con suplencia y cancelar, y Escape lo cierra', async () => {
+    const { usuario } = claseDeHipHop([]);
+
+    const lapiz = await screen.findByRole('button', { name: 'Editar clase' });
+    expect(lapiz).toHaveAttribute('aria-haspopup', 'menu');
+    expect(lapiz).toHaveAttribute('aria-expanded', 'false');
+    await usuario.click(lapiz);
+
+    const menu = screen.getByRole('menu', { name: 'Editar clase' });
+    expect(lapiz).toHaveAttribute('aria-expanded', 'true');
+    expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      'Registrar suplencia…',
+      'Cancelar clase…',
+    ]);
+    await usuario.keyboard('{Escape}');
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(lapiz).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('un clic fuera del menú lo cierra y deja el foco donde se tocó', async () => {
+    const { usuario } = claseDeHipHop([]);
+
+    const lapiz = await screen.findByRole('button', { name: 'Editar clase' });
+    await usuario.click(lapiz);
+    expect(screen.getByRole('menu', { name: 'Editar clase' })).toBeInTheDocument();
+    const buscador = buscadorDe(await panelParaAnotar());
+    await usuario.click(buscador);
+
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(lapiz).toHaveAttribute('aria-expanded', 'false');
+    expect(buscador).toHaveFocus();
+  });
+
+  it('el menú del lápiz se recorre con las flechas, Home y End, y empieza con foco en el primer ítem', async () => {
+    const { usuario } = claseDeHipHop([], SUPLENCIA_DE_MARTA);
+
+    await usuario.click(await screen.findByRole('button', { name: 'Editar clase' }));
+    const item = (nombre: string) => screen.getByRole('menuitem', { name: nombre });
+
+    expect(item('Registrar suplencia…')).toHaveFocus();
+    await usuario.keyboard('{ArrowDown}');
+    expect(item('Volver a Lucía Fernández')).toHaveFocus();
+    await usuario.keyboard('{ArrowDown}');
+    expect(item('Cancelar clase…')).toHaveFocus();
+    await usuario.keyboard('{ArrowDown}');
+    expect(item('Registrar suplencia…')).toHaveFocus();
+    await usuario.keyboard('{ArrowUp}');
+    expect(item('Cancelar clase…')).toHaveFocus();
+    await usuario.keyboard('{Home}');
+    expect(item('Registrar suplencia…')).toHaveFocus();
+    await usuario.keyboard('{End}');
+    expect(item('Cancelar clase…')).toHaveFocus();
+    await usuario.keyboard('{Escape}');
+    expect(screen.getByRole('button', { name: 'Editar clase' })).toHaveFocus();
+  });
+
+  it('con una suplencia, el menú del lápiz ofrece "Volver a Lucía Fernández"', async () => {
+    const { usuario } = claseDeHipHop([], SUPLENCIA_DE_MARTA);
+
+    await usuario.click(await screen.findByRole('button', { name: 'Editar clase' }));
+
+    expect(within(screen.getByRole('menu')).getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      'Registrar suplencia…',
+      'Volver a Lucía Fernández',
+      'Cancelar clase…',
+    ]);
+  });
+
+  it('"Cancelar clase…" pide confirmación y "Sí, cancelar la clase" manda el estado cancelada', async () => {
     let cuerpoRecibido: unknown;
     servidor.use(
       http.patch('/api/clases/50', async ({ request }) => {
         cuerpoRecibido = await request.json();
-        return HttpResponse.json({ ...HIP_HOP_DEL_10, profesor: { id: 2, nombre: 'Iaru', apellido: 'Speroni' } });
+        return HttpResponse.json({ ...HIP_HOP_DEL_10, estado: 'cancelada' });
       }),
     );
     const { usuario } = claseDeHipHop([]);
 
-    await screen.findByRole('option', { name: 'Iaru Speroni' });
-    await usuario.selectOptions(screen.getByLabelText('Profesor que da la clase'), 'Iaru Speroni');
-    await usuario.click(screen.getByRole('button', { name: 'Registrar suplencia' }));
+    const lapiz = await screen.findByRole('button', { name: 'Editar clase' });
+    expect(screen.queryByRole('button', { name: 'Cancelar clase' })).toBeNull();
+    await usuario.click(lapiz);
+    await usuario.click(screen.getByRole('menuitem', { name: 'Cancelar clase…' }));
 
-    await waitFor(() => expect(cuerpoRecibido).toEqual({ profesorId: 2 }));
+    expect(screen.queryByRole('menu')).toBeNull();
+    const dialogo = screen.getByRole('dialog', { name: '¿Cancelar la clase?' });
+    expect(dialogo).toHaveTextContent(/^¿Cancelar la clase\?Hip-Hop · martes, 10 de marzo, 19:00 a 20:30NoSí, cancelar la clase$/);
+    expect(within(dialogo).getAllByRole('button').map((boton) => boton.textContent)).toEqual(['No', 'Sí, cancelar la clase']);
+    expect(cuerpoRecibido).toBeUndefined();
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Sí, cancelar la clase' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(cuerpoRecibido).toEqual({ estado: 'cancelada' });
+  });
+
+  it('"No" cierra la confirmación sin cancelar la clase', async () => {
+    const pedidos: unknown[] = [];
+    servidor.use(
+      http.patch('/api/clases/50', async ({ request }) => {
+        pedidos.push(await request.json());
+        return HttpResponse.json(HIP_HOP_DEL_10);
+      }),
+    );
+    const { usuario } = claseDeHipHop([]);
+
+    const lapiz = await screen.findByRole('button', { name: 'Editar clase' });
+    await usuario.click(lapiz);
+    await usuario.click(screen.getByRole('menuitem', { name: 'Cancelar clase…' }));
+    await usuario.click(within(screen.getByRole('dialog', { name: '¿Cancelar la clase?' })).getByRole('button', { name: 'No' }));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(pedidos).toEqual([]);
+    expect(lapiz).toHaveFocus();
+  });
+
+  it('un error de la API al cancelar se muestra en el diálogo, que queda abierto', async () => {
+    servidor.use(
+      http.patch('/api/clases/50', () =>
+        HttpResponse.json({ error: 'La clase tiene asistencias registradas y no se puede cancelar' }, { status: 422 }),
+      ),
+    );
+    const { usuario } = claseDeHipHop([]);
+
+    await usuario.click(await screen.findByRole('button', { name: 'Editar clase' }));
+    await usuario.click(screen.getByRole('menuitem', { name: 'Cancelar clase…' }));
+    const dialogo = screen.getByRole('dialog', { name: '¿Cancelar la clase?' });
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Sí, cancelar la clase' }));
+
+    expect(await within(dialogo).findByRole('alert')).toHaveTextContent(
+      /^La clase tiene asistencias registradas y no se puede cancelar$/,
+    );
+    expect(screen.getByRole('dialog', { name: '¿Cancelar la clase?' })).toBe(dialogo);
+  });
+
+  it('una clase cancelada no tiene el lápiz para editarla', async () => {
+    claseDeHipHop([unaAsistencia()], unaClase({ estado: 'cancelada' }));
+
+    await screen.findByRole('row', { name: /García, Martina/ });
+
+    expect(screen.queryByRole('button', { name: 'Editar clase' })).toBeNull();
+    const encabezado = screen.getByRole('heading', { level: 1, name: 'Asistencia · Hip-Hop' }).parentElement!;
+    expect(encabezado).toHaveTextContent(/^AgendaAsistencia · Hip-Hop$/);
+    expect(within(encabezado).queryByRole('button')).toBeNull();
+  });
+
+  it('"Registrar suplencia…" busca sin tildes, y elegir a Marta Gómez y "Confirmar suplencia" manda su id', async () => {
+    let cuerpoRecibido: unknown;
+    servidor.use(
+      http.patch('/api/clases/50', async ({ request }) => {
+        cuerpoRecibido = await request.json();
+        return HttpResponse.json({ ...HIP_HOP_DEL_10, profesor: MARTA });
+      }),
+    );
+    const { usuario } = claseDeHipHop([]);
+    conProfesoresActivos([ERIK, MARTA, IARU]);
+
+    const lapiz = await screen.findByRole('button', { name: 'Editar clase' });
+    expect(screen.queryByLabelText('Profesor que da la clase')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Registrar suplencia' })).toBeNull();
+    await usuario.click(lapiz);
+    await usuario.click(screen.getByRole('menuitem', { name: 'Registrar suplencia…' }));
+
+    const eleccion = screen.getByRole('dialog', { name: '¿Quién da la clase?' });
+    const buscador = within(eleccion).getByRole('searchbox', { name: 'Buscar profesor' });
+    expect(buscador).toHaveFocus();
+    expect(buscador).toHaveAttribute('placeholder', 'Buscar profesor');
+    expect(eleccion).toHaveTextContent(/^¿Quién da la clase\?Hip-Hop · martes, 10 de marzo, 19:00 a 20:30/);
+    await usuario.type(buscador, 'gomez');
+    await within(eleccion).findByRole('button', { name: 'Marta Gómez' });
+    expect(textosDeLosBotones(eleccion)).toEqual(['Marta Gómez', 'Cancelar']);
+    await usuario.click(within(eleccion).getByRole('button', { name: 'Marta Gómez' }));
+
+    const confirmacion = screen.getByRole('dialog', { name: 'Confirmar cambio de profesor' });
+    expect(confirmacion).toHaveTextContent(
+      /^Confirmar cambio de profesorClaseHip-Hop, martes, 10 de marzo, 19:00Hoy figuraErik ZapataPasa a darMarta GómezLas asistencias de este día se le liquidan a Marta Gómez\. Las otras semanas siguen con Erik Zapata\.VolverConfirmar suplencia$/,
+    );
+    expect(cuerpoRecibido).toBeUndefined();
+    await usuario.click(within(confirmacion).getByRole('button', { name: 'Confirmar suplencia' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(cuerpoRecibido).toEqual({ profesorId: 3 });
+    expect(lapiz).toHaveFocus();
+  });
+
+  it('la lista de "¿Quién da la clase?" no tiene al profesor de hoy y pone primero al titular, aunque no esté entre los activos', async () => {
+    const { usuario } = claseDeHipHop([], SUPLENCIA_DE_MARTA);
+    conProfesoresActivos([ERIK, MARTA, IARU]);
+
+    await usuario.click(await screen.findByRole('button', { name: 'Editar clase' }));
+    await usuario.click(screen.getByRole('menuitem', { name: 'Registrar suplencia…' }));
+
+    const eleccion = screen.getByRole('dialog', { name: '¿Quién da la clase?' });
+    await within(eleccion).findByRole('button', { name: /Erik Zapata/ });
+    expect(textosDeLosBotones(eleccion)).toEqual(['Lucía Fernándeztitular', 'Erik Zapata', 'Iaru Speroni', 'Cancelar']);
+    const titular = within(eleccion).getByRole('button', { name: /Lucía Fernández/ });
+    expect(within(titular).getByText('titular')).toBeInTheDocument();
+  });
+
+  it('sin coincidencias, "¿Quién da la clase?" lo dice; Enter con un solo profesor lo elige, y "Volver" regresa a la lista', async () => {
+    const { usuario } = claseDeHipHop([]);
+    conProfesoresActivos([ERIK, MARTA, IARU]);
+
+    const lapiz = await screen.findByRole('button', { name: 'Editar clase' });
+    await usuario.click(lapiz);
+    await usuario.click(screen.getByRole('menuitem', { name: 'Registrar suplencia…' }));
+    const eleccion = screen.getByRole('dialog', { name: '¿Quién da la clase?' });
+    await within(eleccion).findByRole('button', { name: 'Marta Gómez' });
+    const buscador = within(eleccion).getByRole('searchbox', { name: 'Buscar profesor' });
+
+    await usuario.type(buscador, 'zzz');
+    expect(eleccion).toHaveTextContent(/^¿Quién da la clase\?Hip-Hop · martes, 10 de marzo, 19:00 a 20:30Ningún profesor coincide con "zzz"\.Cancelar$/);
+    expect(textosDeLosBotones(eleccion)).toEqual(['Cancelar']);
+
+    await usuario.clear(buscador);
+    await usuario.type(buscador, 'speroni iaru{Enter}');
+    const confirmacion = screen.getByRole('dialog', { name: 'Confirmar cambio de profesor' });
+    expect(within(confirmacion).getByText('Iaru Speroni', { selector: 'dd' })).toBeInTheDocument();
+
+    await usuario.click(within(confirmacion).getByRole('button', { name: 'Volver' }));
+    const deNuevo = screen.getByRole('dialog', { name: '¿Quién da la clase?' });
+    expect(within(deNuevo).getByRole('searchbox', { name: 'Buscar profesor' })).toHaveValue('speroni iaru');
+    await usuario.click(within(deNuevo).getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(lapiz).toHaveFocus();
+
+    await usuario.click(lapiz);
+    await usuario.click(screen.getByRole('menuitem', { name: 'Registrar suplencia…' }));
+    expect(screen.getByRole('searchbox', { name: 'Buscar profesor' })).toHaveValue('');
+  });
+
+  it('"Volver a Lucía Fernández" confirma con "Volver al titular" y manda su id; "Volver" ahí cierra', async () => {
+    let cuerpoRecibido: unknown;
+    servidor.use(
+      http.patch('/api/clases/50', async ({ request }) => {
+        cuerpoRecibido = await request.json();
+        return HttpResponse.json({ ...SUPLENCIA_DE_MARTA, profesor: LUCIA });
+      }),
+    );
+    const { usuario } = claseDeHipHop([], SUPLENCIA_DE_MARTA);
+
+    const lapiz = await screen.findByRole('button', { name: 'Editar clase' });
+    await usuario.click(lapiz);
+    await usuario.click(screen.getByRole('menuitem', { name: 'Volver a Lucía Fernández' }));
+    await usuario.click(
+      within(screen.getByRole('dialog', { name: 'Confirmar cambio de profesor' })).getByRole('button', { name: 'Volver' }),
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(lapiz).toHaveFocus();
+
+    await usuario.click(lapiz);
+    await usuario.click(screen.getByRole('menuitem', { name: 'Volver a Lucía Fernández' }));
+    const confirmacion = screen.getByRole('dialog', { name: 'Confirmar cambio de profesor' });
+    expect(confirmacion).toHaveTextContent(
+      /^Confirmar cambio de profesorClaseHip-Hop, martes, 10 de marzo, 19:00Hoy figuraMarta GómezPasa a darLucía FernándezLa clase vuelve a Lucía Fernández, y las asistencias de este día se le liquidan a Lucía Fernández\.VolverVolver al titular$/,
+    );
+    await usuario.click(within(confirmacion).getByRole('button', { name: 'Volver al titular' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(cuerpoRecibido).toEqual({ profesorId: 4 });
+  });
+
+  it('un error de la API al confirmar el cambio de profesor se muestra en la confirmación, y no queda al volver a abrirla', async () => {
+    servidor.use(
+      http.patch('/api/clases/50', () =>
+        HttpResponse.json({ error: 'El mes de la clase ya está liquidado' }, { status: 422 }),
+      ),
+    );
+    const { usuario } = claseDeHipHop([], SUPLENCIA_DE_MARTA);
+
+    const lapiz = await screen.findByRole('button', { name: 'Editar clase' });
+    await usuario.click(lapiz);
+    await usuario.click(screen.getByRole('menuitem', { name: 'Volver a Lucía Fernández' }));
+    const confirmacion = screen.getByRole('dialog', { name: 'Confirmar cambio de profesor' });
+    await usuario.click(within(confirmacion).getByRole('button', { name: 'Volver al titular' }));
+
+    expect(await within(confirmacion).findByRole('alert')).toHaveTextContent(/^El mes de la clase ya está liquidado$/);
+    expect(screen.getByRole('dialog', { name: 'Confirmar cambio de profesor' })).toBe(confirmacion);
+
+    await usuario.click(within(confirmacion).getByRole('button', { name: 'Volver' }));
+    await usuario.click(lapiz);
+    await usuario.click(screen.getByRole('menuitem', { name: 'Volver a Lucía Fernández' }));
+    expect(within(screen.getByRole('dialog', { name: 'Confirmar cambio de profesor' })).queryByRole('alert')).toBeNull();
+  });
+
+  it('mientras se guarda el cambio de profesor, "Volver" está deshabilitado y el fondo no cierra la confirmación', async () => {
+    let soltar = () => {};
+    const respuesta = new Promise<void>((resolver) => {
+      soltar = resolver;
+    });
+    servidor.use(
+      http.patch('/api/clases/50', async () => {
+        await respuesta;
+        return HttpResponse.json({ ...SUPLENCIA_DE_MARTA, profesor: LUCIA });
+      }),
+    );
+    const { usuario } = claseDeHipHop([], SUPLENCIA_DE_MARTA);
+
+    await usuario.click(await screen.findByRole('button', { name: 'Editar clase' }));
+    await usuario.click(screen.getByRole('menuitem', { name: 'Volver a Lucía Fernández' }));
+    const confirmacion = screen.getByRole('dialog', { name: 'Confirmar cambio de profesor' });
+    await usuario.click(within(confirmacion).getByRole('button', { name: 'Volver al titular' }));
+
+    await waitFor(() => expect(within(confirmacion).getByRole('button', { name: 'Volver' })).toBeDisabled());
+    expect(within(confirmacion).getByRole('button', { name: 'Volver al titular' })).toBeDisabled();
+    await usuario.click(confirmacion.parentElement!);
+    expect(screen.getByRole('dialog', { name: 'Confirmar cambio de profesor' })).toBe(confirmacion);
+
+    soltar();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('mientras se cancela la clase, "No" está deshabilitado y el fondo no cierra la confirmación', async () => {
+    let soltar = () => {};
+    const respuesta = new Promise<void>((resolver) => {
+      soltar = resolver;
+    });
+    servidor.use(
+      http.patch('/api/clases/50', async () => {
+        await respuesta;
+        return HttpResponse.json({ ...HIP_HOP_DEL_10, estado: 'cancelada' });
+      }),
+    );
+    const { usuario } = claseDeHipHop([]);
+
+    await usuario.click(await screen.findByRole('button', { name: 'Editar clase' }));
+    await usuario.click(screen.getByRole('menuitem', { name: 'Cancelar clase…' }));
+    const dialogo = screen.getByRole('dialog', { name: '¿Cancelar la clase?' });
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Sí, cancelar la clase' }));
+
+    await waitFor(() => expect(within(dialogo).getByRole('button', { name: 'No' })).toBeDisabled());
+    expect(within(dialogo).getByRole('button', { name: 'Sí, cancelar la clase' })).toBeDisabled();
+    await usuario.click(dialogo.parentElement!);
+    expect(screen.getByRole('dialog', { name: '¿Cancelar la clase?' })).toBe(dialogo);
+
+    soltar();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('"¿Quién da la clase?" muestra hasta 8 profesores, dice cuántos más hay y el buscador encuentra a los demás', async () => {
+    const apellidos = ['Acosta', 'Benítez', 'Castro', 'Duarte', 'Escobar', 'Funes', 'Giménez', 'Herrera', 'Ibarra', 'Juárez'];
+    const { usuario } = claseDeHipHop([]);
+    conProfesoresActivos([ERIK, ...apellidos.map((apellido, indice) => ({ id: 10 + indice, nombre: 'Ana', apellido }))]);
+
+    await usuario.click(await screen.findByRole('button', { name: 'Editar clase' }));
+    await usuario.click(screen.getByRole('menuitem', { name: 'Registrar suplencia…' }));
+
+    const eleccion = screen.getByRole('dialog', { name: '¿Quién da la clase?' });
+    expect(await within(eleccion).findByText('Y 2 más: buscalos por nombre.')).toBeInTheDocument();
+    expect(textosDeLosBotones(eleccion)).toEqual([
+      'Ana Acosta',
+      'Ana Benítez',
+      'Ana Castro',
+      'Ana Duarte',
+      'Ana Escobar',
+      'Ana Funes',
+      'Ana Giménez',
+      'Ana Herrera',
+      'Cancelar',
+    ]);
+
+    await usuario.type(within(eleccion).getByRole('searchbox', { name: 'Buscar profesor' }), 'juarez');
+
+    expect(textosDeLosBotones(eleccion)).toEqual(['Ana Juárez', 'Cancelar']);
+    expect(within(eleccion).queryByText(/buscalos por nombre/)).toBeNull();
+  });
+
+  it('sin otros profesores activos, "¿Quién da la clase?" dice "No hay otros profesores activos."', async () => {
+    const { usuario } = claseDeHipHop([]);
+    conProfesoresActivos([ERIK]);
+
+    await usuario.click(await screen.findByRole('button', { name: 'Editar clase' }));
+    await usuario.click(screen.getByRole('menuitem', { name: 'Registrar suplencia…' }));
+
+    const eleccion = screen.getByRole('dialog', { name: '¿Quién da la clase?' });
+    expect(await within(eleccion).findByText('No hay otros profesores activos.')).toBeInTheDocument();
+    expect(eleccion).toHaveTextContent(
+      /^¿Quién da la clase\?Hip-Hop · martes, 10 de marzo, 19:00 a 20:30No hay otros profesores activos\.Cancelar$/,
+    );
+    expect(textosDeLosBotones(eleccion)).toEqual(['Cancelar']);
+  });
+
+  it('un titular que también está entre los activos aparece una sola vez en "¿Quién da la clase?"', async () => {
+    const { usuario } = claseDeHipHop([], SUPLENCIA_DE_MARTA);
+    conProfesoresActivos([ERIK, LUCIA, MARTA, IARU]);
+
+    await usuario.click(await screen.findByRole('button', { name: 'Editar clase' }));
+    await usuario.click(screen.getByRole('menuitem', { name: 'Registrar suplencia…' }));
+
+    const eleccion = screen.getByRole('dialog', { name: '¿Quién da la clase?' });
+    await within(eleccion).findByRole('button', { name: /Erik Zapata/ });
+    expect(textosDeLosBotones(eleccion)).toEqual(['Lucía Fernándeztitular', 'Erik Zapata', 'Iaru Speroni', 'Cancelar']);
+  });
+
+  it('Enter en el buscador con dos profesores en la lista no elige a nadie', async () => {
+    const pedidos: unknown[] = [];
+    servidor.use(
+      http.patch('/api/clases/50', async ({ request }) => {
+        pedidos.push(await request.json());
+        return HttpResponse.json(HIP_HOP_DEL_10);
+      }),
+    );
+    const { usuario } = claseDeHipHop([]);
+    conProfesoresActivos([ERIK, MARTA, IARU]);
+
+    await usuario.click(await screen.findByRole('button', { name: 'Editar clase' }));
+    await usuario.click(screen.getByRole('menuitem', { name: 'Registrar suplencia…' }));
+    const eleccion = screen.getByRole('dialog', { name: '¿Quién da la clase?' });
+    await within(eleccion).findByRole('button', { name: 'Marta Gómez' });
+    await usuario.type(within(eleccion).getByRole('searchbox', { name: 'Buscar profesor' }), 'ar{Enter}');
+
+    expect(textosDeLosBotones(eleccion)).toEqual(['Marta Gómez', 'Iaru Speroni', 'Cancelar']);
+    expect(screen.getAllByRole('dialog')).toEqual([eleccion]);
+    expect(screen.queryByRole('dialog', { name: 'Confirmar cambio de profesor' })).toBeNull();
+    expect(pedidos).toEqual([]);
   });
 });
