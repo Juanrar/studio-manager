@@ -44,6 +44,7 @@ Después de la fecha y el horario, el profesor que da la clase: el ícono `profe
 - Un buscador con foco al abrir: `Entrada` con ícono `lupa`, nombre accesible "Buscar profesor" y placeholder "Buscar profesor". Filtra por nombre y apellido sin tildes ni mayúsculas, con todas las palabras en cualquier orden: "gomez marta" encuentra a Marta Gómez.
 - La lista de profesores como botones, sin el que da la clase hoy. El titular lleva `<Insignia>titular</Insignia>`. La lista son los profesores activos de `useProfesores()`, más el titular si no está entre ellos (un titular dado de baja sigue apareciendo).
 - Sin coincidencias, en lugar de la lista: `Ningún profesor coincide con "{texto}".`
+- La lista muestra hasta 8 profesores. Si hay más, debajo dice `Y {n} más: buscalos por nombre.` y el buscador encuentra al resto.
 - Sin nadie para elegir con el buscador vacío (no hay otros profesores activos ni un titular distinto del que da la clase): `No hay otros profesores activos.`
 - Enter en el buscador con un solo profesor en la lista lo elige.
 - Elegir un profesor pasa a la confirmación. "Cancelar" cierra.
@@ -114,6 +115,12 @@ Cambios al plan, hechos al implementar:
   - Dos tests más que cubren lo que ya andaba: un titular que también está entre los activos aparece una sola vez, y Enter con dos o más resultados no elige a nadie.
   - Limitación conocida: después de cancelar bien la clase, el diálogo cierra y el foco intenta volver al lápiz, pero el lápiz ya no existe porque una clase cancelada no lo muestra. El foco queda en `body`. No se cambió.
 
+### Ajuste después del cierre
+
+El estudio pidió el 2026-12-10 que "¿Quién da la clase?" muestre como mucho 8 profesores. La lista ya no tiene scroll propio (`max-h-72`): con 8 renglones entra entera, y los demás se encuentran con el buscador.
+
+- [x] Test: con 10 profesores para elegir, la lista muestra los 8 primeros y `Y 2 más: buscalos por nombre.`; escribir "juarez" muestra a Ana Juárez, que estaba oculta, y saca el aviso.
+
 ## Tests
 
 | Test | Qué cambio lo rompería |
@@ -133,6 +140,7 @@ Cambios al plan, hechos al implementar:
 | `clase.test.tsx`, error al confirmar | Cerrar el diálogo sin mostrar el error o que el error siga al reabrir |
 | `clase.test.tsx`, guardar el cambio de profesor bloquea la salida | Habilitar "Volver" o dejar que el fondo cierre la confirmación con el `PATCH` pendiente |
 | `clase.test.tsx`, cancelar la clase bloquea la salida | Habilitar "No" o dejar que el fondo cierre "¿Cancelar la clase?" con el `PATCH` pendiente |
+| `clase.test.tsx`, hasta 8 profesores | Sacar el límite, perder el aviso de los que faltan o que el buscador no llegue a los ocultos |
 | `clase.test.tsx`, sin otros profesores activos | Mostrar `Ningún profesor coincide con "".` o una lista vacía sin mensaje |
 | `clase.test.tsx`, titular entre los activos | Dejar de quitar al titular de los activos y mostrarlo dos veces |
 | `clase.test.tsx`, Enter con dos resultados | Que Enter elija al primero de la lista cuando hay más de uno |

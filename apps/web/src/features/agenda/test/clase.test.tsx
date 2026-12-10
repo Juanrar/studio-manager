@@ -934,6 +934,34 @@ describe('/clases/:id', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
+  it('"¿Quién da la clase?" muestra hasta 8 profesores, dice cuántos más hay y el buscador encuentra a los demás', async () => {
+    const apellidos = ['Acosta', 'Benítez', 'Castro', 'Duarte', 'Escobar', 'Funes', 'Giménez', 'Herrera', 'Ibarra', 'Juárez'];
+    const { usuario } = claseDeHipHop([]);
+    conProfesoresActivos([ERIK, ...apellidos.map((apellido, indice) => ({ id: 10 + indice, nombre: 'Ana', apellido }))]);
+
+    await usuario.click(await screen.findByRole('button', { name: 'Editar clase' }));
+    await usuario.click(screen.getByRole('menuitem', { name: 'Registrar suplencia…' }));
+
+    const eleccion = screen.getByRole('dialog', { name: '¿Quién da la clase?' });
+    expect(await within(eleccion).findByText('Y 2 más: buscalos por nombre.')).toBeInTheDocument();
+    expect(textosDeLosBotones(eleccion)).toEqual([
+      'Ana Acosta',
+      'Ana Benítez',
+      'Ana Castro',
+      'Ana Duarte',
+      'Ana Escobar',
+      'Ana Funes',
+      'Ana Giménez',
+      'Ana Herrera',
+      'Cancelar',
+    ]);
+
+    await usuario.type(within(eleccion).getByRole('searchbox', { name: 'Buscar profesor' }), 'juarez');
+
+    expect(textosDeLosBotones(eleccion)).toEqual(['Ana Juárez', 'Cancelar']);
+    expect(within(eleccion).queryByText(/buscalos por nombre/)).toBeNull();
+  });
+
   it('sin otros profesores activos, "¿Quién da la clase?" dice "No hay otros profesores activos."', async () => {
     const { usuario } = claseDeHipHop([]);
     conProfesoresActivos([ERIK]);

@@ -202,6 +202,8 @@ export function EditarClase({ clase }: { clase: Clase }) {
   );
 }
 
+const PROFESORES_A_LA_VISTA = 8;
+
 function candidatosPara(clase: Clase, activos: readonly PersonaResumen[]) {
   const titular = titularDe(clase);
   const otros = activos.filter((persona) => persona.id !== titular.id);
@@ -227,6 +229,8 @@ function ElegirProfesor({
     profesores.data === undefined
       ? []
       : candidatosPara(clase, profesores.data).filter((persona) => coincide(persona, busqueda));
+  const aLaVista = candidatos.slice(0, PROFESORES_A_LA_VISTA);
+  const ocultos = candidatos.length - aLaVista.length;
 
   return (
     <Dialogo titulo="¿Quién da la clase?" abierto alCerrar={alCerrar}>
@@ -255,8 +259,8 @@ function ElegirProfesor({
           </p>
         )}
         {candidatos.length > 0 && (
-          <ul className="flex max-h-72 flex-col overflow-auto rounded-md border border-borde">
-            {candidatos.map((persona) => (
+          <ul className="flex flex-col rounded-md border border-borde">
+            {aLaVista.map((persona) => (
               <li key={persona.id} className="border-b border-borde last:border-b-0">
                 <button
                   type="button"
@@ -270,6 +274,7 @@ function ElegirProfesor({
             ))}
           </ul>
         )}
+        {ocultos > 0 && <p className="text-apagado">Y {ocultos} más: buscalos por nombre.</p>}
         <div className="flex justify-end">
           <Boton variante="secundario" onClick={alCerrar}>
             Cancelar
