@@ -1,6 +1,6 @@
 # Editar la clase desde un menú
 
-**Estado:** en curso  
+**Estado:** lista  
 **Depende de:** mostrador-para-anotar  
 **Listo cuando:** `pnpm test` y `pnpm typecheck` pasan; en `/clases/:id` no hay selector de profesor ni botón "Cancelar clase" en la pantalla, y un lápiz arriba a la derecha abre un menú con "Registrar suplencia…" y "Cancelar clase…", cada una con su confirmación.
 
