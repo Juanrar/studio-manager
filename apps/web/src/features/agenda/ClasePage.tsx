@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useParams } from 'react-router';
 import type { Clase } from '@studio/shared';
 import {
+  Avatar,
   Aviso,
   Boton,
   Campo,
@@ -16,8 +17,8 @@ import {
 import { mensajeDeError } from '../../lib/api.ts';
 import { formatearFechaLarga } from '../../lib/formato.ts';
 import { useProfesores } from '../profesores/api.ts';
-import { AnotarAlumno } from './AnotarAlumno.tsx';
 import { useActualizarClase, useAsistencias, useQuitarAsistencia, useDetalleDeClase } from './api.ts';
+import { MostradorDeAsistencia } from './MostradorDeAsistencia.tsx';
 
 export function ClasePage() {
   const id = Number(useParams().id);
@@ -44,8 +45,12 @@ export function ClasePage() {
     >
       <div className="flex flex-col gap-6">
         <Suplencia clase={datos} />
-        {!cancelada && <AnotarAlumno claseId={id} />}
-        <ListaDeAsistencias claseId={id} />
+        <div className={`grid grid-cols-1 items-start gap-6 ${cancelada ? '' : 'lg:grid-cols-[minmax(0,1fr)_24rem]'}`}>
+          {!cancelada && <MostradorDeAsistencia clase={datos} />}
+          <div className="lg:col-start-1 lg:row-start-1">
+            <ListaDeAsistencias claseId={id} />
+          </div>
+        </div>
         {!cancelada && <CancelarClase claseId={id} />}
       </div>
     </Pagina>
@@ -97,7 +102,10 @@ function ListaDeAsistencias({ claseId }: { claseId: number }) {
 
   return (
     <div>
-      <h2 className="mb-2 text-base font-semibold">Asistencias</h2>
+      <div className="mb-2 flex items-baseline gap-2">
+        <h2 className="text-base font-semibold">Asistencias</h2>
+        {asistencias.data && <span className="text-apagado">{asistencias.data.length}</span>}
+      </div>
       {asistencias.isPending && <Cargando />}
       {quitar.isError && <Aviso>{mensajeDeError(quitar.error)}</Aviso>}
       {asistencias.data?.length === 0 && <p className="text-apagado">Todavía no hay asistencias.</p>}
@@ -106,7 +114,10 @@ function ListaDeAsistencias({ claseId }: { claseId: number }) {
           {asistencias.data.map((asistencia) => (
             <tr key={asistencia.id}>
               <Celda>
-                {asistencia.alumno.apellido}, {asistencia.alumno.nombre}
+                <span className="flex items-center gap-2">
+                  <Avatar nombre={asistencia.alumno.nombre} />
+                  {asistencia.alumno.apellido}, {asistencia.alumno.nombre}
+                </span>
               </Celda>
               <Celda>{asistencia.pack}</Celda>
               <CeldaDeAcciones>

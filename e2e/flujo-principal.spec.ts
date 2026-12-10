@@ -125,17 +125,22 @@ test('recepción de punta a punta: pago, asistencia, cobro en el acto y liquidac
     await page.getByRole('link', { name: /Hip-Hop/ }).click();
     await expect(page.getByRole('heading', { name: 'Asistencia · Hip-Hop' })).toBeVisible();
 
-    const buscador = page.getByRole('searchbox', { name: 'Buscar alumno para anotar' });
+    const panel = page.getByRole('complementary', { name: 'Anotar en Hip-Hop' });
+    const buscador = panel.getByRole('searchbox', { name: 'Buscar alumno para anotar' });
     await buscador.fill('García');
-    await page.getByRole('button', { name: 'García, Martina' }).click();
+    await expect(panel.getByRole('button', { name: 'García, Martina' })).toHaveAccessibleDescription('Pack x4 · quedan 4');
+    await panel.getByRole('button', { name: 'Anotar a Martina García' }).click();
     await expect(page.getByRole('row', { name: /García, Martina/ })).toContainText('Pack x4');
+    await expect(panel.getByRole('status')).toHaveText('Se anotó a Martina García con Pack x4.');
 
     await buscador.fill('Pérez');
-    await page.getByRole('button', { name: 'Pérez, Joaquín' }).click();
-    const cobro = page.getByRole('form', { name: 'Cobrar y anotar' });
-    await expect(cobro).toContainText('no tiene clases disponibles');
-    await cobro.getByRole('button', { name: 'Cobrar y anotar' }).click();
+    await expect(panel.getByRole('button', { name: 'Pérez, Joaquín' })).toHaveAccessibleDescription('Sin pack');
+    await panel.getByRole('button', { name: 'Cobrar a Joaquín Pérez' }).click();
+    const cobro = panel.getByRole('form', { name: 'Cobrar y anotar' });
+    await expect(cobro).toContainText('No compró ningún pack todavía.');
+    await cobro.getByRole('button', { name: `Cobrar ${enPesos(1500)} y anotar` }).click();
     await expect(page.getByRole('row', { name: /Pérez, Joaquín/ })).toContainText('Clase suelta');
+    await expect(panel.getByRole('status')).toHaveText(`Se anotó a Joaquín Pérez. Cobro: Clase suelta, ${enPesos(1500)}, Efectivo.`);
   });
 
   await test.step('ver el sueldo del profesor y los ingresos del mes', async () => {

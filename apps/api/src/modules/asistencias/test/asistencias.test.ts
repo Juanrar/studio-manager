@@ -15,7 +15,7 @@ import {
 import { alumno } from '../../../db/schema.ts';
 import { actualizarAlumno } from '../../alumnos/alumnos.service.ts';
 import { actualizarClase } from '../../clases/clases.service.ts';
-import { anularPago, obtenerPago, registrarPago } from '../../pagos/pagos.service.ts';
+import { anularPago, listarPagosDeAlumno, obtenerPago, registrarPago } from '../../pagos/pagos.service.ts';
 
 let base: BaseDeTest;
 let app: FastifyInstance;
@@ -97,6 +97,7 @@ describe('POST /api/clases/:id/asistencias', () => {
       pack: 'Pack x4',
       valorClase: 1300,
       porcentajeBp: 5000,
+      cobro: null,
     });
     expect(await restantes(pago.id)).toBe(3);
   });
@@ -133,8 +134,58 @@ describe('POST /api/clases/:id/asistencias', () => {
     });
 
     expect(respuesta.statusCode).toBe(201);
-    expect(respuesta.json()).toMatchObject({ pack: 'Clase suelta', valorClase: 1500 });
+    expect(respuesta.json()).toEqual({
+      id: expect.any(Number),
+      claseId: clase.id,
+      alumno: { id: martina.id, nombre: 'Martina', apellido: 'García' },
+      pagoId: expect.any(Number),
+      pack: 'Clase suelta',
+      valorClase: 1500,
+      porcentajeBp: 5000,
+      cobro: { monto: 1500, medio: 'transferencia' },
+    });
     expect(await restantes(respuesta.json().pagoId)).toBe(0);
+  });
+
+  it('sin pago válido y con cobrar un pack de varias clases, informa el monto del pack', async () => {
+    const respuesta = await registrar(clase.id, {
+      alumnoId: martina.id,
+      cobrar: { packId: packX4.id, medio: 'mercado_pago' },
+    });
+
+    expect(respuesta.statusCode).toBe(201);
+    expect(respuesta.json()).toEqual({
+      id: expect.any(Number),
+      claseId: clase.id,
+      alumno: { id: martina.id, nombre: 'Martina', apellido: 'García' },
+      pagoId: expect.any(Number),
+      pack: 'Pack x4',
+      valorClase: 1300,
+      porcentajeBp: 5000,
+      cobro: { monto: 5200, medio: 'mercado_pago' },
+    });
+  });
+
+  it('con un pago válido para la fecha y con cobrar, usa ese pago sin cobrar otro', async () => {
+    const pago = await pagar(packX4);
+
+    const respuesta = await registrar(clase.id, {
+      alumnoId: martina.id,
+      cobrar: { packId: claseSuelta.id, medio: 'efectivo' },
+    });
+
+    expect(respuesta.statusCode).toBe(201);
+    expect(respuesta.json()).toEqual({
+      id: expect.any(Number),
+      claseId: clase.id,
+      alumno: { id: martina.id, nombre: 'Martina', apellido: 'García' },
+      pagoId: pago.id,
+      pack: 'Pack x4',
+      valorClase: 1300,
+      porcentajeBp: 5000,
+      cobro: null,
+    });
+    expect((await listarPagosDeAlumno(martina.id, MARTES)).map((p) => p.id)).toEqual([pago.id]);
   });
 
   it('un alumno dado de baja que paga la clase queda activo de nuevo', async () => {
