@@ -44,6 +44,7 @@ Después de la fecha y el horario, el profesor que da la clase: el ícono `profe
 - Un buscador con foco al abrir: `Entrada` con ícono `lupa`, nombre accesible "Buscar profesor" y placeholder "Buscar profesor". Filtra por nombre y apellido sin tildes ni mayúsculas, con todas las palabras en cualquier orden: "gomez marta" encuentra a Marta Gómez.
 - La lista de profesores como botones, sin el que da la clase hoy. El titular lleva `<Insignia>titular</Insignia>`. La lista son los profesores activos de `useProfesores()`, más el titular si no está entre ellos (un titular dado de baja sigue apareciendo).
 - Sin coincidencias, en lugar de la lista: `Ningún profesor coincide con "{texto}".`
+- Sin nadie para elegir con el buscador vacío (no hay otros profesores activos ni un titular distinto del que da la clase): `No hay otros profesores activos.`
 - Enter en el buscador con un solo profesor en la lista lo elige.
 - Elegir un profesor pasa a la confirmación. "Cancelar" cierra.
 
@@ -56,11 +57,12 @@ Después de la fecha y el horario, el profesor que da la clase: el ícono `profe
   - A un suplente: "Las asistencias de este día se le liquidan a {elegido}. Las otras semanas siguen con {titular}."
   - Al titular: "La clase vuelve a {titular}, y las asistencias de este día se le liquidan a {titular}."
 - Botones "Volver" y "Confirmar suplencia" (o "Volver al titular" si el elegido es el titular). "Volver" regresa a la lista; si se llegó desde "Volver a {titular}" del menú, cierra.
+- Mientras el pedido está pendiente, "Volver" y el botón de confirmar están deshabilitados y un clic en el fondo no cierra el diálogo.
 - Confirmar manda `PATCH /api/clases/:id` con `{ profesorId }` y cierra al terminar. Un error de la API (por ejemplo, el mes ya está liquidado) se muestra con `Aviso` en este diálogo y el diálogo queda abierto.
 
 ### "¿Cancelar la clase?"
 
-`Dialogo` con título "¿Cancelar la clase?", el resumen de la clase y los botones "No" y "Sí, cancelar la clase" (variante `peligro`). Confirmar manda `{ estado: 'cancelada' }`. El error de la API ("La clase tiene asistencias registradas…") se muestra en el diálogo.
+`Dialogo` con título "¿Cancelar la clase?", el resumen de la clase y los botones "No" y "Sí, cancelar la clase" (variante `peligro`). Confirmar manda `{ estado: 'cancelada' }`. Mientras el pedido está pendiente, "No" está deshabilitado y un clic en el fondo no cierra el diálogo. El error de la API ("La clase tiene asistencias registradas…") se muestra en el diálogo.
 
 ## Arquitectura
 
@@ -106,6 +108,11 @@ Cambios al plan, hechos al implementar:
 - La confirmación se monta de nuevo cada vez que se abre, con su propia mutación: un error de la API no queda al reabrirla.
 - El renglón "Clase" de la confirmación dice "{estilo}, {fecha larga}, {inicio}", por ejemplo "Hip-Hop, martes, 10 de marzo, 19:00".
 - Los tests de los pasos cubren además lo que pidió la revisión de la tarea 1: el foco en el buscador al abrir, el foco en el lápiz al cerrar, "Volver" que regresa a la lista o cierra según de dónde se llegó, y el buscador y el error limpios al reabrir. La salida del bloque `Suplencia` se verifica en el test de la suplencia con buscador.
+- Arreglos que salieron de la revisión de la tarea, en un commit aparte:
+  - Mientras el `PATCH` está pendiente no se puede salir de la confirmación. En "Confirmar cambio de profesor", "Volver" queda deshabilitado; en "¿Cancelar la clase?", "No". En los dos, el clic en el fondo no cierra: `EditarClase.tsx` le pasa a `Dialogo` un `alCerrar` que no hace nada mientras se guarda. La API de `Dialogo` no cambió. Antes se podía cerrar el diálogo con el pedido en curso y no ver si fallaba.
+  - Con un solo profesor posible (sin otros activos y con el titular dando la clase), "¿Quién da la clase?" dice `No hay otros profesores activos.` en lugar de `Ningún profesor coincide con "".`. Un buscador con solo espacios cuenta como vacío.
+  - Dos tests más que cubren lo que ya andaba: un titular que también está entre los activos aparece una sola vez, y Enter con dos o más resultados no elige a nadie.
+  - Limitación conocida: después de cancelar bien la clase, el diálogo cierra y el foco intenta volver al lápiz, pero el lápiz ya no existe porque una clase cancelada no lo muestra. El foco queda en `body`. No se cambió.
 
 ## Tests
 
@@ -124,6 +131,11 @@ Cambios al plan, hechos al implementar:
 | `clase.test.tsx`, sin coincidencias y Enter | Dejar una lista vacía sin mensaje, perder el atajo, que "Volver" no regrese a la lista o que el buscador no se limpie al reabrir |
 | `clase.test.tsx`, volver al titular | Mandar otro id o el texto de suplencia, o que "Volver" lleve a la lista en vez de cerrar |
 | `clase.test.tsx`, error al confirmar | Cerrar el diálogo sin mostrar el error o que el error siga al reabrir |
+| `clase.test.tsx`, guardar el cambio de profesor bloquea la salida | Habilitar "Volver" o dejar que el fondo cierre la confirmación con el `PATCH` pendiente |
+| `clase.test.tsx`, cancelar la clase bloquea la salida | Habilitar "No" o dejar que el fondo cierre "¿Cancelar la clase?" con el `PATCH` pendiente |
+| `clase.test.tsx`, sin otros profesores activos | Mostrar `Ningún profesor coincide con "".` o una lista vacía sin mensaje |
+| `clase.test.tsx`, titular entre los activos | Dejar de quitar al titular de los activos y mostrarlo dos veces |
+| `clase.test.tsx`, Enter con dos resultados | Que Enter elija al primero de la lista cuando hay más de uno |
 
 ## Verificación final
 

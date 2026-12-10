@@ -250,7 +250,9 @@ function ElegirProfesor({
         {profesores.isPending && <Cargando />}
         {profesores.isError && <Aviso>{mensajeDeError(profesores.error)}</Aviso>}
         {profesores.isSuccess && candidatos.length === 0 && (
-          <p className="text-apagado">Ningún profesor coincide con "{busqueda}".</p>
+          <p className="text-apagado">
+            {busqueda.trim() === '' ? 'No hay otros profesores activos.' : `Ningún profesor coincide con "${busqueda}".`}
+          </p>
         )}
         {candidatos.length > 0 && (
           <ul className="flex max-h-72 flex-col overflow-auto rounded-md border border-borde">
@@ -278,6 +280,10 @@ function ElegirProfesor({
   );
 }
 
+function salvoMientrasGuarda(guardando: boolean, alCerrar: () => void) {
+  return guardando ? () => {} : alCerrar;
+}
+
 function ConfirmarCambioDeProfesor({
   clase,
   elegido,
@@ -294,7 +300,7 @@ function ConfirmarCambioDeProfesor({
   const vuelveAlTitular = elegido.id === titular.id;
 
   return (
-    <Dialogo titulo="Confirmar cambio de profesor" abierto alCerrar={alCerrar}>
+    <Dialogo titulo="Confirmar cambio de profesor" abierto alCerrar={salvoMientrasGuarda(actualizar.isPending, alCerrar)}>
       <div className="flex flex-col gap-4">
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-md border border-borde bg-elevado px-4 py-3">
           <dt className="text-apagado">Clase</dt>
@@ -313,7 +319,7 @@ function ConfirmarCambioDeProfesor({
         </p>
         {actualizar.isError && <Aviso>{mensajeDeError(actualizar.error)}</Aviso>}
         <div className="flex justify-end gap-2">
-          <Boton variante="secundario" onClick={alVolver}>
+          <Boton variante="secundario" disabled={actualizar.isPending} onClick={alVolver}>
             Volver
           </Boton>
           <Boton
@@ -331,12 +337,12 @@ function ConfirmarCambioDeProfesor({
 function ConfirmarCancelacion({ clase, alCerrar }: { clase: Clase; alCerrar: () => void }) {
   const actualizar = useActualizarClase(clase.id);
   return (
-    <Dialogo titulo="¿Cancelar la clase?" abierto alCerrar={alCerrar}>
+    <Dialogo titulo="¿Cancelar la clase?" abierto alCerrar={salvoMientrasGuarda(actualizar.isPending, alCerrar)}>
       <div className="flex flex-col gap-4">
         <ResumenDeLaClase clase={clase} />
         {actualizar.isError && <Aviso>{mensajeDeError(actualizar.error)}</Aviso>}
         <div className="flex justify-end gap-2">
-          <Boton variante="secundario" onClick={alCerrar}>
+          <Boton variante="secundario" disabled={actualizar.isPending} onClick={alCerrar}>
             No
           </Boton>
           <Boton
