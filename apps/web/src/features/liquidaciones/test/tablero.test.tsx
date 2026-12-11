@@ -252,6 +252,41 @@ describe('/liquidaciones', () => {
     expect(periodoPedido).toBe('2026-03');
   });
 
+  it('sin período en la dirección, el Resumen muestra el mes en curso', async () => {
+    let periodoPedido: string | null = null;
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-03-15T15:00:00Z'));
+    conSesion(ADMIN);
+    servidor.use(
+      http.get('/api/tablero', ({ request }) => {
+        periodoPedido = new URL(request.url).searchParams.get('periodo');
+        return HttpResponse.json(TABLERO_DE_MARZO);
+      }),
+    );
+    renderizarEn('/liquidaciones');
+
+    await screen.findByRole('group', { name: 'Asistencias' });
+    expect(periodoPedido).toBe('2026-03');
+    expect(screen.getByLabelText('Mes')).toHaveValue('2026-03');
+  });
+
+  it('sin período en la dirección, Liquidar muestra el mes anterior', async () => {
+    let periodoPedido: string | null = null;
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-03-15T15:00:00Z'));
+    conSesion(ADMIN);
+    servidor.use(
+      http.get('/api/tablero', ({ request }) => {
+        periodoPedido = new URL(request.url).searchParams.get('periodo');
+        return HttpResponse.json(TABLERO_DE_MARZO);
+      }),
+    );
+    renderizarEn('/liquidaciones?solapa=liquidar');
+
+    await waitFor(() => expect(periodoPedido).toBe('2026-02'));
+    expect(screen.getByLabelText('Mes')).toHaveValue('2026-02');
+  });
+
   it('marca "mes en curso" cuando el período es el mes de hoy', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-03-15T15:00:00Z'));

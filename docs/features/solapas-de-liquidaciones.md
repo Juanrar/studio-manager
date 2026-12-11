@@ -29,7 +29,7 @@
 
 `/liquidaciones?periodo=AAAA-MM&solapa=resumen|liquidar|estadisticas&profesor=ID`
 
-- `periodo` por defecto es el mes anterior, como hoy.
+- `periodo` por defecto es el mes en curso en Resumen y el mes anterior en Liquidar y Estadísticas (pedido del estudio, 2026-12-11: al entrar se quiere ver cómo va el mes; se liquida el mes cerrado).
 - `solapa` por defecto es `resumen`. Un valor desconocido también cae en `resumen`.
 - Cambiar de solapa o de mes conserva `periodo`, `solapa` y `profesor`.
 - Elegir un profesor escribe `profesor` con `replace`, para que "atrás" del navegador no recorra cada clic de la lista.
@@ -124,6 +124,7 @@ La fila de la clase lleva "{n} alumno(s)" en la columna Alumno y la parte del pr
 | Una clase de un alumno dice "1 alumno" | Unitario | Escribir "1 alumnos" |
 | Las solapas cambian `solapa` en la dirección y conservan `periodo` y `profesor`; cambiar el mes conserva la solapa | Web (`tablero.test.tsx`) | Perder al profesor elegido al pasar de Liquidar a Estadísticas |
 | `solapa` desconocida muestra Resumen | Web | Mostrar una pantalla vacía |
+| Sin `periodo`, Resumen pide el mes en curso y Liquidar el mes anterior | Web | Volver a un solo período por defecto para todas las solapas |
 | El ranking no tiene estado, botones ni enlaces | Web | Volver a liquidar desde el ranking |
 | El estado de los alumnos muestra el total y los cuatro números, con vencidos y sin clases juntos en "Sin renovar" | Web | Perder un estado al agrupar |
 | El buscador encuentra sin tildes ni mayúsculas y con apellido primero ("zapata erik"); sin coincidencias muestra el aviso | Web (`liquidar.test.tsx`) | Comparar con tildes, o exigir el orden nombre apellido |

@@ -27,6 +27,11 @@ function solapaDe(valor: string | null): IdSolapa {
   return SOLAPAS.find((solapa) => solapa.id === valor)?.id ?? 'resumen';
 }
 
+function periodoPorDefecto(solapa: IdSolapa): string {
+  const hoy = hoyEnEstudio();
+  return periodoDe(solapa === 'resumen' ? hoy : sumarMeses(hoy, -1));
+}
+
 function profesorDe(valor: string | null): number | null {
   const id = Number(valor);
   return valor !== null && Number.isInteger(id) && id > 0 ? id : null;
@@ -34,8 +39,8 @@ function profesorDe(valor: string | null): number | null {
 
 export function LiquidacionesPage() {
   const [parametros, setParametros] = useSearchParams();
-  const periodo = parametros.get('periodo') ?? periodoDe(sumarMeses(hoyEnEstudio(), -1));
   const solapa = solapaDe(parametros.get('solapa'));
+  const periodo = parametros.get('periodo') ?? periodoPorDefecto(solapa);
   const profesorId = profesorDe(parametros.get('profesor'));
   const tablero = useTablero(periodo);
   const esMesEnCurso = periodo === periodoDe(hoyEnEstudio());
