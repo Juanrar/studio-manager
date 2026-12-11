@@ -1,6 +1,6 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   SIN_CLASES_DISPONIBLES,
   type AlumnoEnListado,
@@ -168,7 +168,7 @@ describe('/clases/:id', () => {
     const fila = await screen.findByRole('row', { name: /García, Martina/ });
     expect(celdasDe(fila)).toEqual(['García, Martina', 'Pack x8', 'Quitar']);
     expect(cuerpoRecibido).toEqual({ alumnoId: 10 });
-    expect(await within(panel).findByRole('status')).toHaveTextContent(/^Se anotó a Martina García con Pack x8\.$/);
+    expect(await within(panel).findByRole('status')).toHaveTextContent(/^Se anotó a Martina García$/);
     const buscador = within(panel).getByRole('searchbox', { name: 'Buscar alumno para anotar' });
     expect(buscador).toHaveValue('');
     expect(buscador).toHaveFocus();
@@ -217,9 +217,7 @@ describe('/clases/:id', () => {
     await usuario.selectOptions(within(cobro).getByLabelText('Medio de pago'), 'Mercado Pago');
     await usuario.click(within(cobro).getByRole('button', { name: 'Cobrar $9.600 y anotar' }));
 
-    expect(await within(panel).findByRole('status')).toHaveTextContent(
-      /^Se anotó a Martina García\. Cobro: Pack x8, \$9\.600, Mercado Pago\.$/,
-    );
+    expect(await within(panel).findByRole('status')).toHaveTextContent(/^Se anotó a Martina García$/);
     expect(cuerpoRecibido).toEqual({ alumnoId: 10, cobrar: { packId: 3, medio: 'mercado_pago' } });
   });
 
@@ -250,9 +248,7 @@ describe('/clases/:id', () => {
     ]);
     await usuario.click(within(cobro).getByRole('button', { name: 'Cobrar $5.200 y anotar' }));
 
-    expect(await within(panel).findByRole('status')).toHaveTextContent(
-      /^Se anotó a Martina García\. Cobro: Pack x4, \$5\.200, Efectivo\.$/,
-    );
+    expect(await within(panel).findByRole('status')).toHaveTextContent(/^Se anotó a Martina García$/);
     expect(cuerpoRecibido).toEqual({ alumnoId: 10, cobrar: { packId: 2, medio: 'efectivo' } });
   });
 
@@ -292,9 +288,7 @@ describe('/clases/:id', () => {
     const cobro = await within(panel).findByRole('form', { name: 'Cobrar y anotar' });
     await usuario.click(await within(cobro).findByRole('button', { name: 'Cobrar $1.500 y anotar' }));
 
-    expect(await within(panel).findByRole('status')).toHaveTextContent(
-      /^Se anotó a Martina García\. Cobro: Clase suelta, \$1\.500, Efectivo\.$/,
-    );
+    expect(await within(panel).findByRole('status')).toHaveTextContent(/^Se anotó a Martina García$/);
     expect(screen.queryByRole('alert')).toBeNull();
     expect(cuerpos).toEqual([{ alumnoId: 10 }, { alumnoId: 10, cobrar: { packId: 1, medio: 'efectivo' } }]);
   });
@@ -312,9 +306,8 @@ describe('/clases/:id', () => {
     const cobro = await within(panel).findByRole('form', { name: 'Cobrar y anotar' });
     await usuario.click(await within(cobro).findByRole('button', { name: 'Cobrar $1.500 y anotar' }));
 
-    expect(await within(panel).findByRole('status')).toHaveTextContent(
-      /^Se anotó a Martina García con Pack x4\. No se cobró: ya tenía clases para esa fecha\.$/,
-    );
+    expect(await within(panel).findByRole('status')).toHaveTextContent(/^Se anotó a Martina García, no se cobró$/);
+    expect(within(panel).getByRole('status')).toHaveAccessibleDescription('Ya tenía clases para esa fecha');
   });
 
   it('"Anotar" en la ficha sin clases para la fecha de la clase abre el cobro con esa fecha, sin aviso de error', async () => {
@@ -427,12 +420,55 @@ describe('/clases/:id', () => {
     await usuario.type(buscadorDe(panel), 'mart');
     await usuario.click(await within(panel).findByRole('button', { name: 'Anotar a Martina García' }));
 
-    expect(await within(panel).findByRole('status')).toHaveTextContent(/^Se anotó a Martina García con Pack x8\.$/);
+    expect(await within(panel).findByRole('status')).toHaveTextContent(/^Se anotó a Martina García$/);
     expect(cuerpoRecibido).toEqual({ alumnoId: 10 });
     expect(celdasDe(screen.getByRole('row', { name: /García, Martina/ }))).toEqual(['García, Martina', 'Pack x8', 'Quitar']);
     expect(within(panel).queryByRole('region')).toBeNull();
     expect(buscadorDe(panel)).toHaveValue('');
     expect(buscadorDe(panel)).toHaveFocus();
+  });
+
+  describe('el aviso de anotado', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    async function anotarAMartinaDesdeLaLista() {
+      servidor.use(
+        http.post('/api/clases/50/asistencias', () => HttpResponse.json(unaAsistenciaRegistrada(), { status: 201 })),
+      );
+      const { usuario } = claseDeHipHop([]);
+      conMartinaEnLaBusqueda(CON_PACK_X8);
+      const panel = await panelParaAnotar();
+      await usuario.type(buscadorDe(panel), 'mart');
+      await usuario.click(await within(panel).findByRole('button', { name: 'Anotar a Martina García' }));
+      const aviso = await within(panel).findByRole('status');
+      return { usuario, panel, aviso };
+    }
+
+    it('se va solo a los 4 segundos', async () => {
+      const { panel } = await anotarAMartinaDesdeLaLista();
+
+      act(() => vi.advanceTimersByTime(3900));
+      expect(within(panel).getByRole('status')).toHaveTextContent(/^Se anotó a Martina García$/);
+      act(() => vi.advanceTimersByTime(500));
+      expect(within(panel).queryByRole('status')).toBeNull();
+    });
+
+    it('no se va mientras el mouse está encima, y se va al rato de sacarlo', async () => {
+      const { usuario, panel, aviso } = await anotarAMartinaDesdeLaLista();
+
+      await usuario.hover(aviso);
+      act(() => vi.advanceTimersByTime(10_000));
+      expect(within(panel).getByRole('status')).toHaveTextContent(/^Se anotó a Martina García$/);
+      await usuario.unhover(aviso);
+      act(() => vi.advanceTimersByTime(2000));
+      expect(within(panel).queryByRole('status')).toBeNull();
+    });
   });
 
   it('"Cobrar a Martina García" en la lista abre su ficha con el cobro, sin anotar', async () => {

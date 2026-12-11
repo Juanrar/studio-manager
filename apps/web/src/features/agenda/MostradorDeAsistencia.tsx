@@ -3,10 +3,10 @@ import { flushSync } from 'react-dom';
 import { SIN_CLASES_DISPONIBLES, type AlumnoEnListado, type AsistenciaRegistrada, type Clase } from '@studio/shared';
 import { Avatar, Aviso, Boton, Entrada, Icono, Insignia, enfoque } from '../../components/ui/index.tsx';
 import { ErrorDeApi, mensajeDeError } from '../../lib/api.ts';
-import { NOMBRES_MEDIO_DE_PAGO, formatearPesos } from '../../lib/formato.ts';
 import { useDemorado } from '../../lib/useDemorado.ts';
 import { useAlumnos } from '../alumnos/api.ts';
 import { useAsistencias, useRegistrarAsistencia } from './api.ts';
+import { AvisoDeAnotado, type Anotado } from './AvisoDeAnotado.tsx';
 import { tieneClases, textoDelEstado } from './estadoParaAnotar.ts';
 import { FichaParaAnotar, type CobroElegido } from './FichaParaAnotar.tsx';
 
@@ -18,14 +18,12 @@ function esSinClasesDisponibles(error: unknown): boolean {
   return error instanceof ErrorDeApi && error.codigo === SIN_CLASES_DISPONIBLES;
 }
 
-function mensajeDeAnotado(asistencia: AsistenciaRegistrada, pidioCobrar: boolean): string {
-  const alumno = `${asistencia.alumno.nombre} ${asistencia.alumno.apellido}`;
-  if (asistencia.cobro !== null) {
-    const { monto, medio } = asistencia.cobro;
-    return `Se anotó a ${alumno}. Cobro: ${asistencia.pack}, ${formatearPesos(monto)}, ${NOMBRES_MEDIO_DE_PAGO[medio] ?? medio}.`;
-  }
-  const anotado = `Se anotó a ${alumno} con ${asistencia.pack}.`;
-  return pidioCobrar ? `${anotado} No se cobró: ya tenía clases para esa fecha.` : anotado;
+function anotadoDe(asistencia: AsistenciaRegistrada, pidioCobrar: boolean, numero: number): Anotado {
+  return {
+    numero,
+    alumno: `${asistencia.alumno.nombre} ${asistencia.alumno.apellido}`,
+    sinCobrar: pidioCobrar && asistencia.cobro === null,
+  };
 }
 
 export function MostradorDeAsistencia({ clase }: { clase: Clase }) {
@@ -33,7 +31,7 @@ export function MostradorDeAsistencia({ clase }: { clase: Clase }) {
   const buscador = useRef<HTMLInputElement>(null);
   const [texto, setTexto] = useState('');
   const [elegido, setElegido] = useState<Elegido | null>(null);
-  const [hecho, setHecho] = useState<string | null>(null);
+  const [hecho, setHecho] = useState<Anotado | null>(null);
   const registrar = useRegistrarAsistencia(clase.id);
   const asistencias = useAsistencias(clase.id);
   const q = useDemorado(texto.trim());
@@ -76,7 +74,7 @@ export function MostradorDeAsistencia({ clase }: { clase: Clase }) {
       { alumnoId: alumno.id },
       {
         onSuccess: (asistencia) => {
-          setHecho(mensajeDeAnotado(asistencia, false));
+          setHecho(anotadoDe(asistencia, false, (hecho?.numero ?? 0) + 1));
           volverAlBuscador('');
         },
         onError: (errorDeAnotar) => {
@@ -91,7 +89,7 @@ export function MostradorDeAsistencia({ clase }: { clase: Clase }) {
       { alumnoId: alumno.id, cobrar: cobro },
       {
         onSuccess: (asistencia) => {
-          setHecho(mensajeDeAnotado(asistencia, true));
+          setHecho(anotadoDe(asistencia, true, (hecho?.numero ?? 0) + 1));
           volverAlBuscador('');
         },
       },
@@ -103,13 +101,15 @@ export function MostradorDeAsistencia({ clase }: { clase: Clase }) {
       aria-labelledby={idTitulo}
       className="flex flex-col gap-3 rounded-lg border border-borde-fuerte bg-panel p-4 lg:sticky lg:top-0 lg:col-start-2 lg:row-start-1"
     >
-      <h2 id={idTitulo} className="text-base font-semibold">
-        Anotar en {clase.estilo}
-      </h2>
+      <div className="flex min-h-6 min-w-0 items-center gap-2">
+        <h2 id={idTitulo} className="shrink-0 text-base font-semibold">
+          Anotar en {clase.estilo}
+        </h2>
+        {hecho !== null && <AvisoDeAnotado key={hecho.numero} anotado={hecho} alTerminar={() => setHecho(null)} />}
+      </div>
       {error !== null && <Aviso>{mensajeDeError(error)}</Aviso>}
       {elegido === null ? (
         <>
-          {hecho !== null && <Aviso tipo="exito">{hecho}</Aviso>}
           <Entrada
             ref={buscador}
             type="search"
