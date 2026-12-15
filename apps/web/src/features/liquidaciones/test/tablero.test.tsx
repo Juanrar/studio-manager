@@ -287,6 +287,33 @@ describe('/liquidaciones', () => {
     expect(screen.getByLabelText('Mes')).toHaveValue('2026-02');
   });
 
+  it.each(['2026', '', '2026-13', '0020-11'])(
+    'con periodo=%s en la dirección, muestra el mes por defecto y el menú',
+    async (periodoMalFormado) => {
+      const periodosPedidos: (string | null)[] = [];
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-03-15T15:00:00Z'));
+      conSesion(ADMIN);
+      servidor.use(
+        http.get('/api/tablero', ({ request }) => {
+          periodosPedidos.push(new URL(request.url).searchParams.get('periodo'));
+          return HttpResponse.json(TABLERO_DE_MARZO);
+        }),
+      );
+      renderizarEn(`/liquidaciones?periodo=${periodoMalFormado}`);
+
+      await screen.findByRole('group', { name: 'Asistencias' });
+      expect(periodosPedidos).toEqual(['2026-03']);
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Liquidaciones de marzo de 2026mes en curso');
+      expect(screen.getByLabelText('Mes')).toHaveValue('2026-03');
+      expect(
+        within(screen.getByRole('navigation', { name: 'Menú' }))
+          .getAllByRole('link')
+          .map((enlace) => enlace.textContent),
+      ).toEqual(['Agenda', 'Grilla', 'Alumnos', 'Asistente', 'Packs', 'Profesores', 'Horarios', 'Usuarios', 'Liquidaciones']);
+    },
+  );
+
   it('marca "mes en curso" cuando el período es el mes de hoy', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-03-15T15:00:00Z'));
@@ -343,6 +370,34 @@ describe('/liquidaciones', () => {
 
     await waitFor(() => expect(router.state.location.search).toBe('?periodo=2026-02&solapa=liquidar&profesor=2'));
     await waitFor(() => expect(periodosDelProfesor).toEqual(['2026-03', '2026-02']));
+  });
+
+  it('los valores que manda el selector al tipear el año no cambian la dirección ni piden el tablero', async () => {
+    const periodosPedidos: (string | null)[] = [];
+    conSesion(ADMIN);
+    servidor.use(
+      http.get('/api/tablero', ({ request }) => {
+        periodosPedidos.push(new URL(request.url).searchParams.get('periodo'));
+        return HttpResponse.json(TABLERO_DE_MARZO);
+      }),
+    );
+    const { router } = renderizarEn('/liquidaciones?periodo=2026-03');
+    await screen.findByRole('group', { name: 'Asistencias' });
+    const selector = screen.getByLabelText('Mes');
+
+    for (const valor of ['0002-11', '0020-11', '0202-11']) {
+      fireEvent.change(selector, { target: { value: valor } });
+      expect(router.state.location.search).toBe('?periodo=2026-03');
+      expect(selector).toHaveValue(valor);
+    }
+    expect(periodosPedidos).toEqual(['2026-03']);
+
+    fireEvent.change(selector, { target: { value: '2025-11' } });
+
+    await waitFor(() => expect(router.state.location.search).toBe('?periodo=2025-11'));
+    expect(router.state.historyAction).toBe('REPLACE');
+    await waitFor(() => expect(periodosPedidos).toEqual(['2026-03', '2025-11']));
+    expect(selector).toHaveValue('2025-11');
   });
 
   it('una solapa desconocida muestra Resumen', async () => {

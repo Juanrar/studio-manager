@@ -1,4 +1,5 @@
 import { Navigate, type RouteObject } from 'react-router';
+import { ErrorDePantalla } from './components/ErrorDePantalla.tsx';
 import { AgendaPage } from './features/agenda/AgendaPage.tsx';
 import { ClasePage } from './features/agenda/ClasePage.tsx';
 import { AlumnosPage } from './features/alumnos/AlumnosPage.tsx';
@@ -21,22 +22,27 @@ export const rutas: RouteObject[] = [
     path: '/',
     element: <RequiereSesion />,
     children: [
-      { index: true, element: <Navigate to="/agenda" replace /> },
-      { path: 'agenda', element: <AgendaPage /> },
-      { path: 'clases/:id', element: <ClasePage /> },
-      { path: 'alumnos', element: <AlumnosPage />, children: [{ path: ':id', element: <FichaAlumnoPage /> }] },
-      { path: 'asistente', element: <AsistentePage /> },
-      { path: 'grilla', element: <GrillaPage /> },
       {
-        element: <SoloAdmin />,
+        errorElement: <ErrorDePantalla />,
         children: [
-          { path: 'packs', element: <PacksPage /> },
-          { path: 'profesores', element: <ProfesoresPage /> },
-          { path: 'profesores/:id', element: <FichaProfesorPage /> },
-          { path: 'horarios', element: <HorariosPage /> },
-          { path: 'usuarios', element: <UsuariosPage /> },
-          { path: 'liquidaciones', element: <LiquidacionesPage /> },
-          { path: 'liquidaciones/:profesorId', element: <FichaLiquidacionPage /> },
+          { index: true, element: <Navigate to="/agenda" replace /> },
+          { path: 'agenda', element: <AgendaPage /> },
+          { path: 'clases/:id', element: <ClasePage /> },
+          { path: 'alumnos', element: <AlumnosPage />, children: [{ path: ':id', element: <FichaAlumnoPage /> }] },
+          { path: 'asistente', element: <AsistentePage /> },
+          { path: 'grilla', element: <GrillaPage /> },
+          {
+            element: <SoloAdmin />,
+            children: [
+              { path: 'packs', element: <PacksPage /> },
+              { path: 'profesores', element: <ProfesoresPage /> },
+              { path: 'profesores/:id', element: <FichaProfesorPage /> },
+              { path: 'horarios', element: <HorariosPage /> },
+              { path: 'usuarios', element: <UsuariosPage /> },
+              { path: 'liquidaciones', element: <LiquidacionesPage /> },
+              { path: 'liquidaciones/:profesorId', element: <FichaLiquidacionPage /> },
+            ],
+          },
         ],
       },
     ],

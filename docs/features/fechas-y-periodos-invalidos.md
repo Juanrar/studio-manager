@@ -53,9 +53,15 @@ En Firefox de escritorio, `type="month"` es un campo de texto, y editar el mes p
 
 Después del arreglo, un `periodo` que no pasa `periodoSchema` cuenta como ausente, y cada solapa muestra el mes que muestra hoy sin `periodo`. El selector pasa a la dirección solo los valores que pasan el esquema, con `replace`.
 
-- [ ] Test: con `?periodo=2026`, `?periodo=`, `?periodo=2026-13` y `?periodo=0020-11`, Liquidaciones muestra el mes por defecto y el menú sigue a la vista.
-- [ ] Test: los valores intermedios del selector (`0002-11`, `0020-11` y `0202-11`) no cambian la dirección ni piden el tablero. `2025-11` cambia la dirección sin sumar una entrada al historial.
-- [ ] Test: una pantalla que lanza al renderizar muestra el aviso de error dentro del layout, con el menú.
+- [x] Test: con `?periodo=2026`, `?periodo=`, `?periodo=2026-13` y `?periodo=0020-11`, Liquidaciones muestra el mes por defecto y el menú sigue a la vista.
+- [x] Test: los valores intermedios del selector (`0002-11`, `0020-11` y `0202-11`) no cambian la dirección ni piden el tablero. `2025-11` cambia la dirección sin sumar una entrada al historial.
+- [x] Test: una pantalla que lanza al renderizar muestra el aviso de error dentro del layout, con el menú.
+
+Notas de la ejecución (2026-12-15):
+
+- El plan decía solo filtrar el valor del selector antes de pasarlo a la dirección. Con eso, el campo controlado por `periodo` vuelve al mes anterior después de cada valor intermedio: React repone el `value` cuando el estado no cambia, y en Chrome eso borra el año a medio tipear. El test lo mostró con el campo en `2026-03` después de `0002-11`. Por eso el selector es `SelectorDeMes` (en `LiquidacionesPage.tsx`): guarda lo que se escribe, pasa a la dirección solo lo que pasa `periodoSchema` y vuelve a tomar el período cuando la dirección cambia por otro lado, por ejemplo con el enlace del menú.
+- El `errorElement` está en una ruta sin `path` que envuelve a todas las pantallas, hija de la ruta de `RequiereSesion`. Así el aviso se dibuja en el `Outlet` del layout y el menú queda a la vista. Un error del propio layout o de `RequiereSesion` sigue cayendo en la pantalla por defecto de React Router. El aviso es `ErrorDePantalla` (`components/ErrorDePantalla.tsx`): `Pagina` con el título "No se pudo mostrar esta pantalla" y un `Aviso` de error. Elegir otra pantalla en el menú lo saca.
+- `FichaLiquidacionPage` pasa `periodo` sin validar, pero solo redirige a Liquidaciones, que ahora lo valida.
 
 ### Tarea 3: un año 0100 o 9999 en la grilla tira la app (G6)
 
@@ -84,8 +90,8 @@ Después del arreglo, una `fecha` que no pasa `fechaDiaSchema` cuenta como ausen
 | `modules/tablero/test/tablero.test.ts`, `tableroDelMes` sin rechazos sueltos | Volver a calcular `mesAnteriorDe` adentro del arreglo de `Promise.all` |
 | `modules/liquidaciones/test/liquidaciones.test.ts`, período `0100-01` en liquidaciones y en ingresos | Rechazar solo los años 0000 a 0099 |
 | `features/liquidaciones/test/tablero.test.tsx`, `periodo` mal formado | Volver a pasar `periodo` sin validar a `formatearPeriodo` |
-| `features/liquidaciones/test/tablero.test.tsx`, valores intermedios del selector | Pasar a la dirección cualquier valor no vacío, o pasarlo sin `replace` |
-| `apps/web/src/test/rutas.test.tsx`, error de render | Sacar el `errorElement` |
+| `features/liquidaciones/test/tablero.test.tsx`, valores intermedios del selector | Pasar a la dirección cualquier valor no vacío, pasarlo sin `replace`, o controlar el campo solo con el período de la dirección, que borra el año a medio tipear |
+| `apps/web/src/test/rutas.test.tsx`, error de render | Sacar el `errorElement`, o ponerlo en la ruta de `RequiereSesion`, que reemplaza el layout y saca el menú |
 | `features/grilla/test/grilla-vistas.test.tsx`, años 0100 y 9999 | Volver a filtrar `?fecha=` solo con `esFechaDia` |
 | `features/agenda/test/agenda.test.tsx`, fecha inválida | Volver a mandar a la API la fecha sin validar |
 
