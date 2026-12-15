@@ -27,18 +27,20 @@ const ULTIMO_ANIO = 2200;
 
 export const MENSAJE_DE_ANIO_FUERA_DE_RANGO = `El año tiene que estar entre ${PRIMER_ANIO} y ${ULTIMO_ANIO}`;
 
-function tieneAnioFueraDeRango(valor: string): boolean {
-  const anio = /^\d{4}/.exec(valor)?.[0];
-  return anio !== undefined && (Number(anio) < PRIMER_ANIO || Number(anio) > ULTIMO_ANIO);
+export function tieneFormatoConAnioFueraDeRango(valor: string, formato: RegExp): boolean {
+  const anio = Number(valor.slice(0, 4));
+  return formato.test(valor) && (anio < PRIMER_ANIO || anio > ULTIMO_ANIO);
 }
 
-export const sinAnioFueraDeRango = (valor: string): boolean => !tieneAnioFueraDeRango(valor);
+const FORMATO_DE_FECHA = /^\d{4}-\d{2}-\d{2}$/;
+
+const fechaFueraDeRango = (valor: string): boolean => tieneFormatoConAnioFueraDeRango(valor, FORMATO_DE_FECHA);
 
 export const fechaDiaSchema = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, 'La fecha tiene que tener el formato AAAA-MM-DD')
-  .refine(esFechaDia, 'La fecha no existe')
-  .refine(sinAnioFueraDeRango, MENSAJE_DE_ANIO_FUERA_DE_RANGO);
+  .regex(FORMATO_DE_FECHA, 'La fecha tiene que tener el formato AAAA-MM-DD')
+  .refine((valor) => fechaFueraDeRango(valor) || esFechaDia(valor), 'La fecha no existe')
+  .refine((valor) => !fechaFueraDeRango(valor), MENSAJE_DE_ANIO_FUERA_DE_RANGO);
 
 const vacioANull = <T>(valor: T | '' | null | undefined): T | null | undefined =>
   valor === '' ? null : valor;

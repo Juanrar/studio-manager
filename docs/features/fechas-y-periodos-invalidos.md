@@ -43,7 +43,7 @@ Notas de la ejecución (2026-12-15):
 
 - El test de `GET /api/pagos/ingresos?periodo=0100-01` quedó en `liquidaciones.test.ts` y no en `pagos.test.ts`, porque los tests de ingresos ya viven en ese archivo.
 - Antes del arreglo, `0100-01` respondía 200 con un mes vacío, no 500. El 500 y la caída del proceso eran de los años 0000 a 0099, donde `Date.UTC` convierte el año en 1900 a 1999 y `esFechaDia` rechaza la fecha.
-- El rango vive en `comun.ts`: `sinAnioFueraDeRango` y `MENSAJE_DE_ANIO_FUERA_DE_RANGO`, que usan `fechaDiaSchema` y `periodoSchema`. Solo mira un año de cuatro dígitos al principio, para que un formato inválido siga dando solo los mensajes de formato. Los demás esquemas de fechas de `packages/shared` (`clases.ts`, `horarios.ts`, `pagos.ts`, `profesores.ts`) usan `fechaDiaSchema`, así que heredan el rango.
+- El rango vive en `comun.ts`: `tieneFormatoConAnioFueraDeRango` y `MENSAJE_DE_ANIO_FUERA_DE_RANGO`, que usan `fechaDiaSchema` y `periodoSchema`. Solo mira el año de un valor que ya tiene el formato del esquema, para que un formato inválido no sume el mensaje del rango. En `fechaDiaSchema`, una fecha con el año fuera de rango no da además "La fecha no existe": `0050-01-01` da un solo mensaje. La revisión de la tarea encontró los mensajes repetidos y se arreglaron en un commit aparte. Los demás esquemas de fechas de `packages/shared` (`clases.ts`, `horarios.ts`, `pagos.ts`, `profesores.ts`) usan `fechaDiaSchema`, así que heredan el rango.
 
 ### Tarea 2: un período mal formado en la dirección tira la app (L1)
 
@@ -78,6 +78,7 @@ Después del arreglo, una `fecha` que no pasa `fechaDiaSchema` cuenta como ausen
 | Test | Qué cambio lo rompería |
 |---|---|
 | `packages/shared/src/test/fechas.test.ts`, rango de `periodoSchema` y `fechaDiaSchema` | Sacar el rango, o dejar entrar los años 0000 a 0099 |
+| `packages/shared/src/test/fechas.test.ts`, un solo mensaje por error | Mirar el año de un valor sin el formato del esquema, o controlar que la fecha existe aunque el año esté fuera de rango |
 | `modules/tablero/test/tablero.test.ts`, período `0099-12` | Volver a aceptar los años 0000 a 0099 en `periodoSchema` |
 | `modules/tablero/test/tablero.test.ts`, período `1900-01` | Controlar el rango adentro de las cuentas con días, que rompería el mes anterior |
 | `modules/tablero/test/tablero.test.ts`, `tableroDelMes` sin rechazos sueltos | Volver a calcular `mesAnteriorDe` adentro del arreglo de `Promise.all` |

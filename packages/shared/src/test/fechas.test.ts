@@ -172,6 +172,21 @@ describe('fechaDiaSchema', () => {
     ]);
   });
 
+  it.each(['0050-01-01', '2201-02-30'])('con %s da solo el mensaje del rango, no el de la fecha que no existe', (fecha) => {
+    const resultado = fechaDiaSchema.safeParse(fecha);
+    expect(resultado.error?.issues.map((issue) => issue.message)).toEqual([
+      'El año tiene que estar entre 1900 y 2200',
+    ]);
+  });
+
+  it('con un formato inválido no suma el mensaje del rango', () => {
+    const resultado = fechaDiaSchema.safeParse('12345-01-01');
+    expect(resultado.error?.issues.map((issue) => issue.message)).toEqual([
+      'La fecha tiene que tener el formato AAAA-MM-DD',
+      'La fecha no existe',
+    ]);
+  });
+
   it.each(['1900-01-01', '2200-12-31'])('acepta %s, en el borde del rango', (fecha) => {
     expect(fechaDiaSchema.safeParse(fecha)).toEqual({ success: true, data: fecha });
   });
@@ -183,6 +198,13 @@ describe('periodoSchema', () => {
     expect(resultado.success).toBe(false);
     expect(resultado.error?.issues.map((issue) => issue.message)).toEqual([
       'El año tiene que estar entre 1900 y 2200',
+    ]);
+  });
+
+  it.each(['0050-13', '2201-1'])('con %s da solo el mensaje del formato', (periodo) => {
+    const resultado = periodoSchema.safeParse(periodo);
+    expect(resultado.error?.issues.map((issue) => issue.message)).toEqual([
+      'El período tiene que tener el formato AAAA-MM',
     ]);
   });
 

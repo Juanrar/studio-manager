@@ -1,11 +1,13 @@
 import { z } from 'zod';
-import { MENSAJE_DE_ANIO_FUERA_DE_RANGO, sinAnioFueraDeRango, type PersonaResumen } from './comun.ts';
+import { MENSAJE_DE_ANIO_FUERA_DE_RANGO, tieneFormatoConAnioFueraDeRango, type PersonaResumen } from './comun.ts';
 import type { MedioPago } from './constantes.ts';
+
+const FORMATO_DE_PERIODO = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 export const periodoSchema = z
   .string()
-  .regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'El período tiene que tener el formato AAAA-MM')
-  .refine(sinAnioFueraDeRango, MENSAJE_DE_ANIO_FUERA_DE_RANGO);
+  .regex(FORMATO_DE_PERIODO, 'El período tiene que tener el formato AAAA-MM')
+  .refine((valor) => !tieneFormatoConAnioFueraDeRango(valor, FORMATO_DE_PERIODO), MENSAJE_DE_ANIO_FUERA_DE_RANGO);
 
 export const periodoQuerySchema = z.object({ periodo: periodoSchema });
 
