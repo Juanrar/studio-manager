@@ -1,6 +1,6 @@
 # Fechas y períodos inválidos
 
-**Estado:** en curso  
+**Estado:** lista  
 **Depende de:** verificacion-de-agentes  
 **Listo cuando:** `pnpm test` y `pnpm typecheck` pasan; un período o una fecha con un año fuera de rango responde 400 en la API y cuenta como ausente en la dirección de una pantalla; ninguno termina el proceso de la API ni reemplaza la app por la pantalla de error de React Router.
 
