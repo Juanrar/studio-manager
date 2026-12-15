@@ -2,7 +2,7 @@ import { useCallback, useRef, useState, type PointerEvent } from 'react';
 import { useSearchParams } from 'react-router';
 import {
   diaSemanaIso,
-  esFechaDia,
+  fechaDiaSchema,
   hoyEnEstudio,
   lunesDe,
   primerDiaDelMes,
@@ -113,6 +113,11 @@ function comoHorario(datos: ActualizarClaseInput): ActualizarHorarioInput {
   return fecha === undefined ? resto : { ...resto, diaSemana: diaSemanaIso(fecha) };
 }
 
+function fechaValida(valor: string | null): string | null {
+  const resultado = fechaDiaSchema.safeParse(valor);
+  return resultado.success ? resultado.data : null;
+}
+
 function anterioresDe(clase: Clase, datos: ActualizarClaseInput): ActualizarClaseInput {
   const actuales: ActualizarClaseInput = {
     fecha: clase.fecha,
@@ -132,8 +137,7 @@ export function GrillaPage() {
   const puedeEditar = useSesion().data?.rol === 'admin';
   const pedida = parametros.get('vista');
   const vista: Vista = pedida === 'dia' || pedida === 'mes' ? pedida : 'semana';
-  const fechaPedida = parametros.get('fecha');
-  const fecha = fechaPedida !== null && esFechaDia(fechaPedida) ? fechaPedida : hoy;
+  const fecha = fechaValida(parametros.get('fecha')) ?? hoy;
   const periodo = periodoDe(vista, fecha);
   const { fechas } = periodo;
   const clases = useClasesDelRango(periodo.desde, periodo.hasta);

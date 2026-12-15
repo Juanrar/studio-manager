@@ -131,4 +131,36 @@ describe('/grilla: vistas de día y de mes', () => {
       '?desde=2026-03-10&hasta=2026-03-10',
     ]);
   });
+
+  it.each(['/grilla?fecha=0100-01-01', '/grilla?fecha=9999-12-31'])(
+    'con un año fuera de rango en la dirección, %s muestra la semana de hoy',
+    async (ruta) => {
+      const pedidos = grillaCon([DEL_JUEVES]);
+      renderizarEn(ruta);
+
+      await screen.findByRole('button', { name: /^Ballet, 10:00 a 11:00/ });
+
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Marzo 2026');
+      expect(screen.getByText('9 – 15 mar')).toBeInTheDocument();
+      expect(screen.getByText('Esta semana')).toBeInTheDocument();
+      expect(screen.getByRole('navigation', { name: 'Menú' })).toBeInTheDocument();
+      expect(pedidos).toEqual(['?desde=2026-03-09&hasta=2026-03-15']);
+    },
+  );
+
+  it.each(['/grilla?vista=mes&fecha=0100-01-15', '/grilla?vista=mes&fecha=9999-12-31'])(
+    'con un año fuera de rango en la dirección, %s muestra el mes de hoy',
+    async (ruta) => {
+      const pedidos = grillaCon([DEL_JUEVES]);
+      renderizarEn(ruta);
+
+      await screen.findByRole('button', { name: 'Jueves 12, 1 clase' });
+
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Marzo 2026');
+      expect(screen.getByText('Marzo')).toBeInTheDocument();
+      expect(screen.getByText('Este mes')).toBeInTheDocument();
+      expect(screen.getByRole('navigation', { name: 'Menú' })).toBeInTheDocument();
+      expect(pedidos).toEqual(['?desde=2026-02-23&hasta=2026-04-05']);
+    },
+  );
 });

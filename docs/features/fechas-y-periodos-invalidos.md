@@ -69,7 +69,13 @@ Hoy `GrillaPage.tsx:135-136` filtra `?fecha=` con `esFechaDia`, que acepta `0100
 
 Después del arreglo, la grilla lee `?fecha=` con `fechaDiaSchema`, y una fecha fuera de rango cae en hoy, igual que `2026-02-30`.
 
-- [ ] Test: `/grilla?fecha=0100-01-01`, `/grilla?vista=mes&fecha=0100-01-15`, `/grilla?fecha=9999-12-31` y `/grilla?vista=mes&fecha=9999-12-31` muestran el período de hoy y piden sus clases.
+- [x] Test: `/grilla?fecha=0100-01-01`, `/grilla?vista=mes&fecha=0100-01-15`, `/grilla?fecha=9999-12-31` y `/grilla?vista=mes&fecha=9999-12-31` muestran el período de hoy y piden sus clases.
+
+Notas de la ejecución (2026-12-15):
+
+- `fechaValida` (en `GrillaPage.tsx`) lee `?fecha=` con `fechaDiaSchema.safeParse`, igual que `periodoValido` en Liquidaciones. La grilla no lee otras fechas de la dirección ni del estado de navegación.
+- Al cambiar de vista, la grilla copia `?fecha=` tal cual a la dirección nueva. Con una fecha inválida no rompe nada, porque la vista nueva la vuelve a leer con `fechaValida` y cae en hoy.
+- Una fecha válida cerca del borde arma un período que sale del rango: `/grilla?fecha=2200-12-31` pide la semana del `2200-12-29` al `2201-01-04`, y la API responde 400 a `hasta`. La pantalla muestra el aviso "Datos inválidos" con el menú y las flechas, sin tirar la app. Pasa lo mismo con `/grilla?vista=mes&fecha=2200-12-01`. No se arregló: solo se llega escribiendo la dirección a mano.
 
 ### Tarea 4: una fecha inválida en la agenda deja la pantalla sin salida (W3)
 
