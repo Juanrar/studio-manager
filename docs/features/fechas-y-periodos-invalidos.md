@@ -74,8 +74,8 @@ Después del arreglo, la grilla lee `?fecha=` con `fechaDiaSchema`, y una fecha 
 Notas de la ejecución (2026-12-15):
 
 - `fechaValida` (en `GrillaPage.tsx`) lee `?fecha=` con `fechaDiaSchema.safeParse`, igual que `periodoValido` en Liquidaciones. La grilla no lee otras fechas de la dirección ni del estado de navegación.
-- Al cambiar de vista, la grilla copia `?fecha=` tal cual a la dirección nueva. Con una fecha inválida no rompe nada, porque la vista nueva la vuelve a leer con `fechaValida` y cae en hoy.
-- Una fecha válida cerca del borde arma un período que sale del rango: `/grilla?fecha=2200-12-31` pide la semana del `2200-12-29` al `2201-01-04`, y la API responde 400 a `hasta`. La pantalla muestra el aviso "Datos inválidos" con el menú y las flechas, sin tirar la app. Pasa lo mismo con `/grilla?vista=mes&fecha=2200-12-01`. No se arregló: solo se llega escribiendo la dirección a mano.
+- Al cambiar de vista, la grilla copiaba `?fecha=` tal cual a la dirección nueva, también una fecha inválida que la pantalla no mostraba. Ahora copia solo una fecha que pasa `fechaValida`. Lo encontró la revisión de la tarea y se arregló en un commit aparte.
+- Una fecha válida cerca del borde arma un período que sale del rango: `/grilla?fecha=2200-12-31` pide la semana del `2200-12-29` al `2201-01-04`, y la API responde 400 a `hasta`. La pantalla muestra el aviso "Datos inválidos" con el menú, las flechas y "Volver a esta semana", sin tirar la app. Pasa lo mismo con `/grilla?vista=mes&fecha=2200-12-01`. En ese caso la flecha siguiente sigue activa, porque `ultimoPeriodo` sale de las clases que no llegaron, y lleva a `?fecha=2201-01-05`, que cae en hoy. La flecha anterior desde `1900-01-01` hace lo mismo hacia 1899. No se arregló: solo se llega escribiendo la dirección a mano, y con datos de la API la flecha siguiente se apaga en el horizonte. Si hiciera falta, se acotan `periodo.desde` y `periodo.hasta` a `1900-01-01` y `2200-12-31` antes de pedir las clases.
 
 ### Tarea 4: una fecha inválida en la agenda deja la pantalla sin salida (W3)
 
@@ -101,6 +101,7 @@ Después del arreglo, una `fecha` que no pasa `fechaDiaSchema` cuenta como ausen
 | `features/liquidaciones/test/tablero.test.tsx`, la dirección cambia de mes sin pasar por el selector | Sacar de `SelectorDeMes` la comparación con el período mostrado |
 | `apps/web/src/test/rutas.test.tsx`, error de render | Sacar el `errorElement`, o ponerlo en la ruta de `RequiereSesion`, que reemplaza el layout y saca el menú |
 | `features/grilla/test/grilla-vistas.test.tsx`, años 0100 y 9999 | Volver a filtrar `?fecha=` solo con `esFechaDia` |
+| `features/grilla/test/grilla-vistas.test.tsx`, cambiar de vista con un año fuera de rango | Volver a copiar `?fecha=` sin validar al cambiar de vista |
 | `features/agenda/test/agenda.test.tsx`, fecha inválida | Volver a mandar a la API la fecha sin validar |
 
 ## Verificación final

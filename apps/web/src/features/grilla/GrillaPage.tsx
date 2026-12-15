@@ -345,7 +345,7 @@ export function GrillaPage() {
                 aria-pressed={vista === opcion.id}
                 onClick={() => {
                   setEditor(null);
-                  ir({ vista: opcion.id, fecha: parametros.get('fecha') ?? undefined });
+                  ir({ vista: opcion.id, fecha: fechaValida(parametros.get('fecha')) ?? undefined });
                 }}
                 className={`h-7 rounded-md px-3.5 font-medium ${
                   vista === opcion.id ? 'bg-resalte text-texto shadow-sm shadow-black/40' : 'text-apagado hover:text-texto'

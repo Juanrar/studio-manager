@@ -163,4 +163,15 @@ describe('/grilla: vistas de día y de mes', () => {
       expect(pedidos).toEqual(['?desde=2026-02-23&hasta=2026-04-05']);
     },
   );
+
+  it('cambiar de vista con un año fuera de rango en la dirección no lo copia a la dirección nueva', async () => {
+    grillaCon([DEL_JUEVES]);
+    const { usuario, router } = renderizarEn('/grilla?fecha=0100-01-01');
+    await screen.findByRole('button', { name: /^Ballet, 10:00 a 11:00/ });
+
+    await usuario.click(screen.getByRole('button', { name: 'Mes' }));
+
+    await screen.findByRole('button', { name: 'Jueves 12, 1 clase' });
+    expect(router.state.location.search).toBe('?vista=mes');
+  });
 });
