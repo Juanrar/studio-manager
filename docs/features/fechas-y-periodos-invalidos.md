@@ -83,7 +83,12 @@ Hoy `/agenda?fecha=2026-02-30` pide `GET /api/clases?desde=2026-02-30&hasta=2026
 
 Después del arreglo, una `fecha` que no pasa `fechaDiaSchema` cuenta como ausente y la agenda muestra hoy.
 
-- [ ] Test: `/agenda?fecha=2026-02-30`, `/agenda?fecha=hola` y `/agenda?fecha=0099-12-31` muestran hoy, con "Hoy" y las flechas, y no piden la fecha inválida.
+- [x] Test: `/agenda?fecha=2026-02-30`, `/agenda?fecha=hola` y `/agenda?fecha=0099-12-31` muestran hoy, con "Hoy" y las flechas, y no piden la fecha inválida.
+
+Notas de la ejecución (2026-12-15):
+
+- `fechaValida` (en `AgendaPage.tsx`) lee `?fecha=` con `fechaDiaSchema.safeParse`, igual que la de la grilla. Quedó una copia en cada pantalla en lugar de moverla a `lib/`: son tres líneas y la de la agenda devuelve `undefined`, que es lo que espera `useAgenda`.
+- La agenda no copia `?fecha=` a otra dirección. Las flechas parten de `desde` de la respuesta de la API, "Hoy" borra el parámetro y el enlace "Agenda" de `/clases/:id` usa la fecha de la clase.
 
 ## Tests
 

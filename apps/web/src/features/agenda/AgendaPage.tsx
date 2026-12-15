@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, type RefObject } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { horaEnEstudio, hoyEnEstudio, sumarDias, type Clase } from '@studio/shared';
+import { fechaDiaSchema, horaEnEstudio, hoyEnEstudio, sumarDias, type Clase } from '@studio/shared';
 import {
   Aviso,
   Avatar,
@@ -20,7 +20,7 @@ import { agruparPorHora, type GrupoDeClases } from './grupos.ts';
 
 export function AgendaPage() {
   const [parametros, setParametros] = useSearchParams();
-  const fecha = parametros.get('fecha') ?? undefined;
+  const fecha = fechaValida(parametros.get('fecha'));
   const ahora = useAhora();
   const agenda = useAgenda(fecha, hoyEnEstudio(ahora));
   const irA = (nueva: string | undefined) => setParametros(nueva === undefined ? {} : { fecha: nueva });
@@ -63,6 +63,11 @@ export function AgendaPage() {
       )}
     </Pagina>
   );
+}
+
+function fechaValida(valor: string | null): string | undefined {
+  const resultado = fechaDiaSchema.safeParse(valor);
+  return resultado.success ? resultado.data : undefined;
 }
 
 function renglonesDelDia(grupos: GrupoDeClases[], hora: string | null, referenciaDeLinea: RefObject<HTMLLIElement | null>) {

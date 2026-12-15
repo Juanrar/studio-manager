@@ -184,6 +184,26 @@ describe('/agenda', () => {
     expect(pedidos).toEqual(['']);
   });
 
+  it.each(['2026-02-30', 'hola', '0099-12-31'])(
+    'con la fecha inválida %s muestra hoy con sus flechas y no la pide a la API',
+    async (fecha) => {
+      const pedidos = agendaQueDevuelve({
+        desde: '2026-03-11',
+        hasta: '2026-03-11',
+        finDelHorizonte: '2026-05-03',
+        items: [],
+      });
+      renderizarEn(`/agenda?fecha=${fecha}`);
+
+      expect(await screen.findByText('miércoles, 11 de marzo')).toBeInTheDocument();
+      expect(screen.getByText('No hay clases este día.')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Día anterior' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Hoy' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Día siguiente' })).toBeInTheDocument();
+      expect(pedidos).toEqual(['']);
+    },
+  );
+
   it('una fecha después del horizonte avisa que la grilla de ese día todavía no está armada', async () => {
     agendaQueDevuelve({ desde: '2026-06-10', hasta: '2026-06-10', finDelHorizonte: '2026-05-03', items: [] });
     renderizarEn('/agenda?fecha=2026-06-10');
