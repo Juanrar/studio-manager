@@ -1,0 +1,74 @@
+# Formularios y diálogos
+
+**Estado:** pendiente  
+**Depende de:** verificacion-de-agentes  
+**Listo cuando:** `pnpm test` y `pnpm typecheck` pasan; un arrastre que termina en el fondo no cierra un `Dialogo`; el error de un diálogo no queda después de cancelar; Horarios muestra al titular al editar; WhatsApp no arma números sin código de área.
+
+> **Para el agente:** leé primero [CLAUDE.md](../../CLAUDE.md) y [el índice de features](index.md). Trabajá una tarea por vez y marcá cada checkbox recién cuando su verificación pasa.
+
+**Origen:** la revisión de errores del 2026-12-14 (ver la bitácora del índice). Cada tarea arregla un error que un test de reproducción confirmó. El código entre paréntesis (W2, W6, L10, G3, L9) es el de esa revisión.
+
+## Para qué
+
+Errores chicos de los formularios que hacen perder lo escrito, dejan avisos viejos o muestran un dato falso.
+
+## Tareas
+
+### Tarea 1: `Dialogo` se cierra con un arrastre que termina en el fondo (W2)
+
+Hoy `Dialogo` (`apps/web/src/components/ui/index.tsx:204-212`) cierra con cualquier clic en el fondo. Seleccionar el texto de un campo con el mouse y soltar afuera manda el clic al fondo y cierra el diálogo. `Dialogo` devuelve `null` al cerrarse, así que se pierde el formulario: alta o edición de alumno, pago, motivo de anulación o formularios de administración. Un arrastre que empieza en el fondo y termina adentro también cierra. `Ventana` ya lo resolvió en la feature 32: cierra solo si el puntero bajó y subió en el fondo.
+
+- [ ] Test: seleccionar el texto de un campo y soltar en el fondo no cierra el diálogo ni borra lo escrito.
+- [ ] Test: un arrastre del fondo hacia adentro tampoco cierra.
+- [ ] Test: un clic que empieza y termina en el fondo sigue cerrando.
+
+### Tarea 2: el error de "Editar alumno" queda después de cancelar (W6)
+
+Hoy el error de "Editar alumno", por ejemplo "Ya existe un alumno con ese DNI", queda en la pestaña Datos arriba de Contacto después de "Cancelar" (`apps/web/src/features/alumnos/DatosDelAlumno.tsx:148-152`). Con el diálogo abierto, el mismo aviso aparece dos veces, y un lector de pantalla lo anuncia dos veces.
+
+Después del arreglo, el diálogo usa su propia mutación, como `EditarUsuarioForm` en Usuarios, así su error vive y muere con el diálogo.
+
+- [ ] Test: después de "Cancelar", Datos no muestra el error de un cambio que no se guardó.
+- [ ] Test: con el diálogo abierto, el error aparece una sola vez.
+
+### Tarea 3: el error de una edición queda arriba de la tabla en Packs y Horarios (L10)
+
+Hoy, en Packs, el error de una edición queda arriba de la tabla después de cancelar el diálogo, y con el diálogo abierto aparece dos veces (`PacksPage.tsx:45` y `:80`). Horarios tiene el mismo patrón: `actualizar` (`HorariosPage.tsx:30`) se usa para "Dar de baja" (`:75`) y para el diálogo (`:96`), y su error se muestra arriba de la tabla (`:49`).
+
+Después del arreglo, cada diálogo usa su propia mutación, como en la tarea 2.
+
+- [ ] Test: en Packs, después de cancelar el diálogo, el error no queda arriba de la tabla, y con el diálogo abierto aparece una sola vez.
+- [ ] Test: en Horarios, lo mismo.
+
+### Tarea 4: Horarios muestra "Elegí un profesor" al editar (G3)
+
+Hoy, si `/api/profesores` no está en caché, "Editar" en Horarios (`HorariosPage.tsx:116-168`) abre con "Profesor titular" en "Elegí un profesor". Pasa en la primera edición después de cargar la página, o después de 5 minutos sin usar esa consulta. React Hook Form asigna el valor al `<select>` antes de que existan las opciones, y cuando llegan se elige la primera. Guardar sin tocarlo conserva al titular, porque el formulario guarda el valor aparte del `<select>`.
+
+- [ ] Test: al abrir "Editar" antes de que lleguen los profesores, cuando llegan "Profesor titular" muestra a Erik Zapata, y Guardar sin tocarlo manda `profesorId: 1`.
+
+### Tarea 5: WhatsApp con un celular sin código de área (L9)
+
+Hoy `apps/web/src/lib/whatsapp.ts:6` y `:16` arman `https://wa.me/5491555550000` para "15 5555-0000", "15-5555-0000", "0 15 5555 0000" y "+54 15 5555-0000". Ese número no existe, porque los códigos de área argentinos empiezan con 11, 2 o 3.
+
+Después del arreglo, un número sin código de área no tiene enlace, y el botón queda deshabilitado, como con un teléfono vacío.
+
+- [ ] Test: los cuatro números de arriba dan `null`, y "11 15 5555-0000" y "11 5555-0000" siguen dando `https://wa.me/5491155550000`.
+
+## Tests
+
+| Test | Qué cambio lo rompería |
+|---|---|
+| `components/ui/test/dialogo.test.tsx`, soltar en el fondo | Volver a cerrar con cualquier clic en el fondo |
+| `components/ui/test/dialogo.test.tsx`, arrastre del fondo hacia adentro | Mirar solo dónde termina el puntero |
+| `components/ui/test/dialogo.test.tsx`, clic en el fondo | Dejar de cerrar con el fondo |
+| `features/alumnos/test/ficha.test.tsx`, error después de cancelar | Volver a compartir la mutación entre el diálogo y la pestaña |
+| `features/alumnos/test/ficha.test.tsx`, error una sola vez | Mostrar el error también afuera del diálogo |
+| `features/packs/test/packs.test.tsx`, error después de cancelar | Lo mismo, en Packs |
+| `features/horarios/test/horarios.test.tsx`, error después de cancelar | Lo mismo, en Horarios |
+| `features/horarios/test/horarios.test.tsx`, titular al editar | Asignar el profesor antes de que existan las opciones |
+| `lib/test/whatsapp.test.ts`, celular sin código de área | Volver a armar el enlace sin mirar el código de área |
+
+## Verificación final
+
+- `pnpm test` y `pnpm typecheck` en todo el repositorio.
+- Skill `verify` con `pnpm mirar "/alumnos/:alumno" /packs /horarios --rol admin`.

@@ -1,0 +1,94 @@
+# Edición en la grilla
+
+**Estado:** pendiente  
+**Depende de:** verificacion-de-agentes  
+**Listo cuando:** `pnpm test` y `pnpm typecheck` pasan; "Aplicar a todas las semanas" manda al horario solo lo que se cambió; el editor valida las horas tipeadas; dos cambios seguidos muestran el resultado de cada uno; Escape en la lista de horas cierra solo la lista; tocar la franja de estirar abre el editor junto a su clase.
+
+> **Para el agente:** leé primero [CLAUDE.md](../../CLAUDE.md) y [el índice de features](index.md). Trabajá una tarea por vez y marcá cada checkbox recién cuando su verificación pasa.
+
+**Origen:** la revisión de errores del 2026-12-14 (ver la bitácora del índice). Cada tarea arregla un error que un test de reproducción confirmó. El código entre paréntesis (C11, G2, G4, L4, G5) es el de esa revisión.
+
+## Para qué
+
+El editor de la grilla es donde el admin cambia clases y horarios. Cinco errores hacen que guarde algo distinto de lo que el admin ve, o que pierda lo que cargó. El peor: "Aplicar a todas las semanas" manda el formulario entero al horario. Lo que esa semana tenía distinto (un suplente, un estilo, un día) pasa a todas las semanas siguientes, y esas clases se le liquidan al suplente.
+
+## Qué se decidió
+
+- "Aplicar a todas las semanas" manda al horario solo los campos que el admin cambió en esa edición, más `desde`. Lo que la clase tenía distinto del horario antes de abrir el editor no viaja. Estirar manda solo `horaFin`. Arrastrar manda el día y las horas.
+- Una hora tipeada se acepta como `H:MM`, `HH:MM`, `H` o `HH`, y queda como `HH:MM`: "9:00" pasa a "09:00" y "19" a "19:00". Cualquier otra cosa marca el campo con "Escribí la hora como 19:00", y no se manda nada. Las horas se comparan como minutos, no como texto.
+
+## Qué no se hace
+
+- Mostrar en el aviso de la página los `detalles` de un 400.
+
+## Tareas
+
+### Tarea 1: "Aplicar a todas las semanas" manda el borrador entero (C11)
+
+Hoy `comoHorario` (`apps/web/src/features/grilla/GrillaPage.tsx:111-114`) arma el `PATCH /api/horarios/:id` con todo el borrador del editor (`:262-263` y `:438`). `alSoltar` (`:308`) manda además `fecha` y `horaInicio` al estirar, y `comoHorario` convierte la fecha en `diaSemana`. Tres casos confirmados:
+
+- Con Iaru de suplente en la clase, cambiar la hora de fin y aplicar a todas deja a Iaru de titular del horario. Las clases desde el 24 pasan a ella, con su porcentaje.
+- En una clase con un estilo propio de esa semana, lo mismo renombra el horario.
+- En una clase movida al miércoles solo esa semana, estirarla y aplicar a todas lleva todo el horario al miércoles, aunque el aviso dice "Hip-Hop ahora termina 21:00".
+
+`Clase` no trae el estilo, el nivel ni el día del horario, así que la web solo puede arreglarlo mandando lo que el admin cambió.
+
+- [ ] Test: en una clase con suplente, cambiar la hora de fin y aplicar a todas manda `{ horaFin: '21:00', desde }`, sin `profesorId`.
+- [ ] Test: en una clase con un estilo propio de esa semana, lo mismo manda `{ horaFin: '21:00', desde }`, sin `estilo`.
+- [ ] Test: en una clase movida al miércoles solo esa semana, estirarla hasta las 21:00 y aplicar a todas manda `{ horaFin: '21:00', desde }`, sin `diaSemana`.
+- [ ] Test: arrastrar una clase al jueves a las 20:00 y aplicar a todas manda `diaSemana`, `horaInicio` y `horaFin`.
+- [ ] El test de `grilla-edicion.test.tsx:90`, que fija el borrador entero sobre una clase sin cambios propios, pasa a esperar solo lo cambiado.
+
+### Tarea 2: el editor acepta horas tipeadas sin formato (G2)
+
+Hoy `EditorDeClase.tsx:51-52` compara las horas como texto y no valida su formato. Tipear "9:00" a "10:00" da "La hora de fin tiene que ser posterior a la de inicio". Tipear "19" a "20" pasa la comparación: el editor se cierra, la API responde 400 "Datos inválidos" y se pierde lo cargado. En "Nueva clase" pasa lo mismo.
+
+- [ ] Test: en `SelectorDeHora`, "9:00", "19" y "9" quedan como "09:00", "19:00" y "09:00" al salir del campo y con Enter; "25:00", "9:7" y "hola" marcan el error.
+- [ ] Test: en el editor de una clase, tipear "9:00" a "10:00" guarda con `horaInicio: '09:00'` y `horaFin: '10:00'`.
+- [ ] Test: tipear "19" a "20", en una clase y en "Nueva clase", manda `19:00` y `20:00`. Con "hola" el editor queda abierto con el error y no sale ningún pedido.
+- [ ] Salen los comentarios `//` de `EditorDeClase.tsx:39` y `:41` y de `grilla-edicion.test.tsx:127`, que `CLAUDE.md` no permite.
+
+### Tarea 3: dos cambios seguidos pierden el error del primero (G4)
+
+Hoy `GrillaPage.tsx:168-189` pasa los avisos y los errores en las opciones de cada `mutate`. En TanStack Query 5, un `mutate` nuevo del mismo `useMutation` descarta las opciones del anterior. Si se mueve Salsa y enseguida Jazz, y Salsa responde 422, no aparece ningún error, y el aviso que queda es el de Jazz.
+
+Hay dos efectos más. El `onError` restaura la copia de la grilla tomada antes de los dos cambios, así que Jazz vuelve un momento a su lugar viejo. Y la recarga del `onSettled` de Jazz borra el cambio optimista de Salsa mientras su pedido sigue pendiente.
+
+Después del arreglo, el aviso o el error de cada cambio se muestra aunque haya otro después. Un error deshace solo la clase que falló. La grilla se recarga cuando no queda ningún cambio pendiente.
+
+- [ ] Test, con respuestas que el test libera a mano en lugar de demoras: mover Salsa y después Jazz, con 422 para Salsa, muestra "No se puede mover", y Jazz no vuelve a su lugar viejo mientras se recarga.
+- [ ] Test: con los dos cambios bien, Salsa no vuelve a su lugar viejo antes de que responda su pedido.
+
+### Tarea 4: Escape en la lista de horas cierra el editor (L4)
+
+Hoy `SelectorDeHora.tsx:161-163` no corta la propagación de Escape, y el `Flotante` de la grilla escucha Escape en `window`. Con la lista de horas abierta, Escape cierra el editor entero y se pierde lo cargado. `BuscadorDeOpciones` sí corta la propagación, y "Termina" usa el mismo selector.
+
+- [ ] Test: con la lista de "Termina" abierta, Escape cierra solo la lista, y el editor sigue abierto con el estilo cambiado.
+
+### Tarea 5: la franja de estirar abre el editor en otro lugar (G5)
+
+Hoy el editor toma su posición de una referencia que solo actualiza `alApretarClase` (`GrillaPage.tsx:153`), y la franja de estirar corta el evento antes de que llegue (`:327`). Tocar la franja sin arrastrar abre el editor en la esquina de la pantalla, o junto a la última clase tocada. El editor edita la clase correcta.
+
+- [ ] Test: con la grilla recién cargada, tocar la franja de estirar de Salsa abre su editor junto a Salsa.
+- [ ] Test: después de tocar Jazz, tocar la franja de Salsa abre su editor junto a Salsa.
+
+## Tests
+
+| Test | Qué cambio lo rompería |
+|---|---|
+| `features/grilla/test/grilla-edicion.test.tsx`, aplicar a todas con suplente | Volver a mandar el borrador entero |
+| `features/grilla/test/grilla-edicion.test.tsx`, aplicar a todas con estilo propio | Lo mismo, con el estilo |
+| `features/grilla/test/grilla-edicion.test.tsx`, estirar una clase movida | Volver a mandar `fecha` y `horaInicio` al estirar |
+| `features/grilla/test/grilla-edicion.test.tsx`, arrastrar y aplicar a todas | Dejar de mandar lo que el arrastre sí cambió |
+| `components/ui/test/selector-de-hora.test.tsx`, horas tipeadas | Sacar la normalización o aceptar horas sin formato |
+| `features/grilla/test/grilla-edicion.test.tsx`, "9:00" a "10:00" | Volver a comparar las horas como texto |
+| `features/grilla/test/grilla-edicion.test.tsx`, "19" a "20" y "hola" | Mandar horas sin validar, o cerrar el editor antes de validar |
+| `features/grilla/test/grilla-edicion.test.tsx`, dos cambios con un 422 | Volver a pasar los avisos en las opciones de `mutate`, o restaurar la grilla entera |
+| `features/grilla/test/grilla-edicion.test.tsx`, dos cambios bien | Recargar la grilla con un cambio todavía pendiente |
+| `features/grilla/test/grilla-edicion.test.tsx`, Escape en la lista de horas | Sacar el corte de la propagación en `SelectorDeHora` |
+| `features/grilla/test/grilla-edicion.test.tsx`, tocar la franja de estirar | Volver a tomar la posición solo en `alApretarClase` |
+
+## Verificación final
+
+- `pnpm test` y `pnpm typecheck` en todo el repositorio.
+- Skill `verify` con `pnpm mirar /grilla --rol admin`.

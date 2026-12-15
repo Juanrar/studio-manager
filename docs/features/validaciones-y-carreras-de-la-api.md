@@ -1,0 +1,91 @@
+# Validaciones y carreras de la API
+
+**Estado:** pendiente  
+**Depende de:** verificacion-de-agentes  
+**Listo cuando:** `pnpm test` y `pnpm typecheck` pasan; ningún valor fuera de tope ni un DNI repetido da 500; la búsqueda encuentra `%` y `_`; dos compras del mismo alumno no terminan en deadlock; la baja automática no da de baja a quien está comprando.
+
+> **Para el agente:** leé primero [CLAUDE.md](../../CLAUDE.md) y [el índice de features](index.md). Trabajá una tarea por vez y marcá cada checkbox recién cuando su verificación pasa.
+
+**Origen:** la revisión de errores del 2026-12-14 (ver la bitácora del índice). Cada tarea arregla un error que un test de reproducción confirmó. El código entre paréntesis (C5, C6, C8, C14, C16) es el de esa revisión.
+
+## Para qué
+
+Son errores de severidad baja. Algunos valores dan 500 en lugar de un error claro, una búsqueda no encuentra lo que debería, y dos carreras poco probables terminan en un 500 o en una baja equivocada.
+
+## Qué se decidió
+
+Los topes son decisiones por defecto y se pueden cambiar:
+
+- Los ids van de 1 a `Number.MAX_SAFE_INTEGER`.
+- `pagina` va de 1 a 100.000.
+- `cantidadClases` de un pack va de 1 a 1000.
+- `precio` va hasta 1.000.000.000 pesos. Con ese tope, el valor de una clase por 10.000 puntos básicos sigue siendo un entero seguro, y `aplicarPorcentaje` no falla.
+
+## Tareas
+
+### Tarea 1: `patronContiene` no escapa `%` ni `_` (C5)
+
+Hoy `patronContiene` (`apps/api/src/lib/postgres.ts:14-16`) cambia cada `%` y cada `_` por el texto literal `${caracter}`, porque la barra del template escapa el `$`. Cualquier búsqueda con `%` o `_` no encuentra nada.
+
+- [ ] Test: `patronContiene('50%_')` da `%50\%\_%`.
+- [ ] Test: `q=Ana_Paula` encuentra a "Ana_Paula Gómez" y no a "AnaXPaula Gómez", y `q=50%` encuentra a "Promo 50% Becada".
+
+### Tarea 2: editar un profesor con un DNI repetido responde 500 (C6)
+
+Hoy `actualizarProfesor` (`apps/api/src/modules/profesores/profesores.service.ts:53-61`) no traduce la violación del índice único del DNI. La web manda el DNI en cada edición (`ProfesorForm.tsx:79-94`), así que el formulario muestra "Error interno del servidor" sin marcar el campo. El alta sí responde 422 "Ya existe un profesor con ese DNI".
+
+- [ ] Test: un `PATCH` con el DNI de otro profesor responde 422 "Ya existe un profesor con ese DNI" y no cambia nada.
+
+### Tarea 3: valores sin tope dan 500 (C8)
+
+Hoy no hay topes, y estos casos responden 500:
+
+- Un pack con 3.000.000.000 clases.
+- `GET /api/alumnos/99999999999999999999`, por el error `22003` de Postgres. `idParamSchema` lo usan todas las rutas con `:id`.
+- Un pack con precio 1e19.
+
+Un pack con precio 1e16 se guarda (201), y después cada asistencia de un pago de ese pack responde 500. `pagina` tampoco tiene máximo. El formulario de packs usa el mismo esquema, así que esos valores llegan también desde la pantalla.
+
+- [ ] Test: un pack con 1001 clases, con precio 1.000.000.001 o con precio 1e19 responde 400 con el campo. Con 1000 clases y precio 1.000.000.000 responde 201.
+- [ ] Test: el id 99999999999999999999 y `pagina=100001` responden 400.
+- [ ] Test: el formulario de packs marca el precio y la cantidad fuera de tope.
+
+### Tarea 4: dos compras simultáneas del mismo alumno terminan en deadlock (C14)
+
+Hoy `registrarPagoEn` (`apps/api/src/modules/pagos/pagos.service.ts:33` y `:43`) inserta el pago, y la clave foránea toma `FOR KEY SHARE` sobre el alumno. Después `reactivarPorCompra` pide `FOR UPDATE` sobre el alumno (`alumnos.repository.ts:39`). Dos compras del mismo alumno a la vez, o un cobro en el acto y una compra, se esperan en ciclo. Postgres mata a una con `40P01` y la API responde 500 un segundo después.
+
+Después del arreglo, las dos compras van una después de la otra. Por ejemplo, bloqueando al alumno antes de insertar el pago, o pidiendo `for no key update`, que no choca con `FOR KEY SHARE`.
+
+El test no usa esperas fijas. El de la revisión frenaba las dos compras después de su `INSERT` con una tercera transacción que tomaba `FOR KEY SHARE` sobre el alumno.
+
+- [ ] Test: dos compras del mismo alumno que se cruzan terminan las dos bien (201 y 201).
+
+### Tarea 5: la baja automática da de baja a quien está comprando (C16)
+
+Hoy `apps/api/src/modules/alumnos/baja-automatica.service.ts:8-35` lee los candidatos y sus compras, y después hace el `UPDATE`. Si en el medio recepción le cobra un pack a uno de ellos, el `UPDATE` espera el bloqueo de la compra, vuelve a mirar solo `activo = true` y lo da de baja igual. El alumno desaparece del listado por defecto y cuenta como baja hasta su próxima compra.
+
+Después del arreglo, la baja bloquea a cada candidato (`for update`) y vuelve a mirar sus compras después del bloqueo, en la misma transacción.
+
+El test no usa esperas fijas. Una transacción del test deja la compra sin confirmar, y confirma recién cuando `pg_stat_activity` muestra a la baja esperando un `Lock`.
+
+- [ ] Test: la tarea elige a Juan, recepción le cobra un pack antes de que la tarea lo dé de baja, y Juan queda activo.
+- [ ] Test: sin una compra en el medio, Juan sigue saliendo de baja.
+
+## Tests
+
+| Test | Qué cambio lo rompería |
+|---|---|
+| `apps/api/src/lib/test/postgres.test.ts`, escape de `%` y `_` | Volver a escribir `\${caracter}` |
+| `modules/alumnos/test/alumnos.test.ts`, búsqueda con `_` y `%` | Dejar de escapar, o escapar mal |
+| `modules/profesores/test/profesores.test.ts`, DNI repetido al editar | Dejar de traducir la violación única en el `PATCH` |
+| `modules/packs/test/packs.test.ts`, topes del pack | Sacar el máximo de `cantidadClases` o de `precioSchema` |
+| `modules/alumnos/test/alumnos.test.ts`, id y página fuera de tope | Sacar el máximo de `idParamSchema` o de `pagina` |
+| `features/packs/test/packs.test.tsx`, topes en el formulario | Usar en la web un esquema distinto del de la API |
+| `modules/pagos/test/pagos.service.test.ts`, dos compras cruzadas | Volver a pedir `FOR UPDATE` sobre el alumno después del `INSERT` |
+| `modules/alumnos/test/baja-automatica.service.test.ts`, compra durante la baja | Hacer el `UPDATE` sin bloquear y volver a mirar las compras |
+| `modules/alumnos/test/baja-automatica.service.test.ts`, sin compra | Que el bloqueo deje de dar de baja a quien corresponde |
+
+## Verificación final
+
+- `pnpm test` y `pnpm typecheck` en todo el repositorio.
+- Skill `verify` con `pnpm mirar /alumnos /packs --rol admin`.

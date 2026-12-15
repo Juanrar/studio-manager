@@ -1,0 +1,75 @@
+# Agenda y mostrador
+
+**Estado:** pendiente  
+**Depende de:** verificacion-de-agentes  
+**Listo cuando:** `pnpm test` y `pnpm typecheck` pasan; el mostrador no ofrece anotar sobre resultados viejos; los errores de carga se ven; las clases únicas no ofrecen suplencia; la agenda sin fecha muestra el día que dice.
+
+> **Para el agente:** leé primero [CLAUDE.md](../../CLAUDE.md) y [el índice de features](index.md). Trabajá una tarea por vez y marcá cada checkbox recién cuando su verificación pasa.
+
+**Origen:** la revisión de errores del 2026-12-14 (ver la bitácora del índice). Cada tarea arregla un error que un test de reproducción, o la lectura del código en W4, confirmó. El código entre paréntesis (W5, W8, W7, W4) es el de esa revisión.
+
+## Para qué
+
+La agenda es la pantalla que recepción usa todo el día. Un clic rápido en el mostrador puede anotar al alumno equivocado, algunas fallas de carga no se ven, y una clase única ofrece una suplencia que el estudio no usa.
+
+## Qué se decidió
+
+- En las clases únicas no hay suplencia (estudio, 2026-12-15). Si el profesor de una clase única no viene, la clase se cancela. La agenda no ofrece "Registrar suplencia…" en una clase única, y la API responde 403 si recepción le cambia el profesor. El admin sigue corrigiendo el profesor de una clase única desde la grilla.
+
+## Tareas
+
+### Tarea 1: el mostrador ofrece "Anotar" sobre la búsqueda anterior (W5)
+
+Hoy `apps/web/src/features/agenda/MostradorDeAsistencia.tsx:37-39` usa `keepPreviousData`. Mientras se escribe "sofi" sobre los resultados de "mart", la lista sigue mostrando a Martín con "Anotar" habilitado. Un clic rápido anota a Martín, le descuenta una clase y se la suma a la liquidación del profesor. La ventana va desde la segunda letra hasta que llega la respuesta nueva: 250 ms de demora más lo que tarda el pedido. Además, al borrar por debajo de 2 letras y volver a escribir, la consulta vuelve a pedir el texto viejo.
+
+Después del arreglo, mientras la lista no corresponde a lo escrito, no hay ningún botón "Anotar" habilitado.
+
+- [ ] Test: apenas se escribe "sofi" sobre los resultados de "mart", no hay botón para anotar a Martín.
+- [ ] Test: pasada la demora, mientras viaja el pedido de "sofi", tampoco.
+- [ ] Test: cuando llega la respuesta de "sofi", Sofía tiene "Anotar".
+
+### Tarea 2: errores de carga que no se muestran (W8)
+
+Hoy hay tres cargas que fallan sin aviso:
+
+- Si falla `GET /api/clases/:id/asistencias` (`ClasePage.tsx:45-57`), queda solo el título "Asistencias". El mostrador comparte esa consulta y ofrece "Anotar" a Martina aunque ya esté en la clase. La API frena el duplicado, pero si se eligió cobrar, el cobro se revierte con el error.
+- Si falla la búsqueda del mostrador, no aparece nada, ni siquiera "No hay coincidencias.".
+- Si fallan los packs en "Registrar pago" (`apps/web/src/features/pagos/PagosDelAlumno.tsx:105`), el selector queda en "Elegí un pack" sin aviso. `FichaParaAnotar.tsx:121` sí muestra el error de esa misma consulta.
+
+- [ ] Test: con la lista de asistencias caída, la pantalla lo avisa y el mostrador no ofrece "Anotar".
+- [ ] Test: con la búsqueda caída, el mostrador lo avisa.
+- [ ] Test: con los packs caídos, "Registrar pago" lo avisa.
+
+### Tarea 3: suplencia en una clase única (W7)
+
+Hoy el menú de la clase (`apps/web/src/features/agenda/EditarClase.tsx:166-168`) ofrece "Registrar suplencia…" también en una clase única, y la confirmación dice "Las otras semanas siguen con Lucía Fernández", aunque no hay otras semanas. Después de confirmar no queda registro del profesor original. `PATCH /api/clases/:id` deja que recepción cambie el profesor de cualquier clase.
+
+- [ ] Test: en una clase única, el menú ofrece solo "Cancelar clase…".
+- [ ] Test: recepción recibe 403 al cambiar el profesor de una clase única, y el admin recibe 200.
+
+### Tarea 4: la agenda sin fecha puede mostrar el día anterior (W4)
+
+Hoy la agenda sin `fecha` (`AgendaPage.tsx:23-28`) guarda los datos bajo la clave del día de la PC, pero pide sin `desde`, y la API responde con el día de su propio reloj (`apps/api/src/app.ts:44`). Si el reloj de la PC va adelantado y el tic de `useAhora` (cada 60 s) cae entre la medianoche de la PC y la del servidor, la clave de hoy recibe el día anterior. "Hoy" no lo arregla, porque deja la misma dirección. Con `refetchOnWindowFocus: false`, nada lo refresca hasta la medianoche siguiente. El test "sin fecha, al pasar la medianoche…" (`agenda.test.tsx:111-124`) arma este caso, pero no mira lo que se muestra.
+
+Después del arreglo, la agenda pide siempre el día que muestra.
+
+- [ ] Test: al pasar la medianoche sin `fecha`, el pedido lleva `desde` y `hasta` con el día nuevo, y la barra muestra ese día.
+
+## Tests
+
+| Test | Qué cambio lo rompería |
+|---|---|
+| `features/agenda/test/clase.test.tsx`, "sofi" sobre "mart" | Volver a habilitar "Anotar" sobre la lista anterior |
+| `features/agenda/test/clase.test.tsx`, pedido de "sofi" en viaje | Habilitar "Anotar" cuando vence la demora y no cuando llega la respuesta |
+| `features/agenda/test/clase.test.tsx`, respuesta de "sofi" | Dejar los botones deshabilitados para siempre |
+| `features/agenda/test/clase.test.tsx`, asistencias caídas | No mostrar el error, o volver a ofrecer "Anotar" |
+| `features/agenda/test/clase.test.tsx`, búsqueda caída | No mostrar el error de la búsqueda |
+| `features/pagos/test/pagos.test.tsx`, packs caídos | No mostrar el error de los packs |
+| `features/agenda/test/clase.test.tsx`, menú de una clase única | Volver a ofrecer "Registrar suplencia…" en una clase única |
+| `modules/clases/test/clases.test.ts`, profesor de una clase única | Dejar que recepción cambie el profesor de una clase única |
+| `features/agenda/test/agenda.test.tsx`, medianoche sin fecha | Volver a pedir sin `desde` |
+
+## Verificación final
+
+- `pnpm test` y `pnpm typecheck` en todo el repositorio.
+- Skill `verify` con `pnpm mirar /agenda "/clases/:clase" "/alumnos/:alumno"`.

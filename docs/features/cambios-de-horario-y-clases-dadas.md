@@ -1,0 +1,130 @@
+# Cambios de horario y clases ya dadas
+
+**Estado:** pendiente  
+**Depende de:** verificacion-de-agentes  
+**Listo cuando:** `pnpm test` y `pnpm typecheck` pasan; cambiar o dar de baja un horario no toca una clase que ya empezó; cada clase recuerda a su titular; un titular dado de baja no traba su clase ni su horario; la baja de un horario no compite con la tarea de cada hora ni con una asistencia; un horario nuevo no crea clases en días que ya pasaron.
+
+> **Para el agente:** leé primero [CLAUDE.md](../../CLAUDE.md) y [el índice de features](index.md). Trabajá una tarea por vez y marcá cada checkbox recién cuando su verificación pasa.
+
+**Origen:** la revisión de errores del 2026-12-14 (ver la bitácora del índice). Cada tarea arregla un error que un test de reproducción confirmó. El código entre paréntesis (C10, C22, C12, C13, C9) es el de esa revisión.
+
+## Para qué
+
+Un cambio de horario reescribe clases que ya se dieron. Si a la noche se cambia el titular de un horario que tuvo clase ese día, la clase y sus asistencias pasan al titular nuevo. Erik pierde $650 de marzo y Lucía cobra $520 por una clase que no dio. Los otros cuatro errores salen del mismo código, el que pasa los cambios de un horario a sus clases.
+
+## Qué se decidió
+
+- Una clase que ya empezó no cambia (estudio, 2026-12-15). Las clases que ya se dieron se le pagan al profesor que las dio. Un cambio de día, hora, estilo, nivel o titular, o la baja del horario, rige desde la primera clase que todavía no empezó. Una clase empezó si su fecha es anterior a hoy, o si es hoy y su `horaInicio` ya pasó en la zona del estudio.
+- La baja de un horario conserva las clases que ya empezaron y borra las demás (estudio, 2026-12-15). Si una clase que todavía no empezó tiene alumnos anotados, la baja se sigue rechazando con el mensaje que nombra la fecha.
+- Un horario nuevo no crea clases antes de hoy. Sale de la respuesta del estudio sobre porcentajes (2026-12-15): el porcentaje inicial de un profesor rige desde el día de su alta, así que no puede tener clases antes. Vale al crear un horario, al reactivarlo y en el alta de profesor desde el asistente. El `vigente_desde` del horario sigue siendo el lunes de la semana. Cambia la regla de `clases-por-adelantado.md` que genera la semana actual "incluidos los días que ya pasaron".
+- Cada clase guarda su titular en `clase.profesor_titular_id`. Se copia del horario al generar la clase, y se actualiza cuando el horario cambia de titular, solo en las clases que siguen al horario desde el corte. En una clase única queda en `null`, como hoy. Una clase es una suplencia si su profesor es distinto de su titular.
+- Para las clases que ya existen, la migración copia el titular actual de su horario, que es lo que se muestra hoy. No hay de dónde sacar el titular que tenía una clase antes de un cambio.
+
+## Qué no se hace
+
+- El conteo de suplencias del tablero sigue con el titular actual del horario, como decide `tablero-de-liquidaciones.md`. Pasarlo a `clase.profesor_titular_id` es otra decisión.
+- El punto ámbar ("Cambio solo de esta semana") de una clase anterior a un cambio de estilo, hora o día con `desde` futuro sigue comparando con el horario actual. Esta feature arregla solo la comparación del profesor.
+- Borrar las clases de días pasados que un horario nuevo creó antes de este arreglo.
+
+## Tareas
+
+### Tarea 1: un cambio de horario sin `desde` cambia la clase de hoy ya dada (C10)
+
+Hoy `actualizarHorario` (`apps/api/src/modules/horarios/horarios.service.ts:24-47`) usa hoy como corte sin mirar la hora (`:28`). `seguirAlHorario` (`apps/api/src/modules/clases/clases.service.ts:108-131`) y `quitarClasesDesde` (`:133-145`) toman las clases desde ese día. La pantalla Horarios y la ficha del profesor mandan el `PATCH` sin `desde`. El martes 10 a las 22, con Martina anotada en la clase de las 19 que dio Erik, pasa esto:
+
+- Pasar el horario al jueves mueve la clase del 10 al 12, con la asistencia de Martina adentro.
+- Cambiar el titular a Lucía le pasa la clase del 10 y la asistencia, con el porcentaje de Lucía. El detalle de marzo de Erik queda vacío.
+- Dar de baja el horario responde 422 "El horario de Hip-Hop tiene alumnos anotados el 2026-03-10. Quitalos antes de darlo de baja". Si recepción hace caso y quita a Martina, ella recupera la clase en su pack y Erik la pierde.
+
+Después del arreglo, `actualizarHorario` recibe el momento actual (`app.reloj()`), y la propagación y la baja dejan afuera las clases que ya empezaron. Una clase que con el cambio quedaría en un momento que ya pasó no se mueve, como hoy pasa con un día anterior a hoy (`clases.service.ts:120`).
+
+- [ ] Test: el martes 10 a las 22, pasar el horario al jueves deja la clase del 10 en el 10 con la asistencia de Martina, y pasa al jueves las clases desde el 17.
+- [ ] Test: el martes 10 a las 22, cambiar el titular a Lucía deja la clase del 10 con Erik y la asistencia con 5000 bp. El detalle de marzo de Erik trae `{ fecha: '2026-03-10', asistentes: 1, monto: 650 }` y el de Lucía no trae esa clase.
+- [ ] Test: el martes 10 a las 22, dar de baja el horario responde 200, conserva la clase del 10 con la asistencia y borra las clases desde el 17.
+- [ ] Test: el martes 10 a las 12, pasar el horario al jueves sigue moviendo la clase de las 19 al 12 con su asistencia, como pide `clases-por-adelantado.md`.
+- [ ] Test: el martes 10 a las 22, cambiar la hora de inicio del horario no cambia la de la clase del 10.
+- [ ] La regla 3 de `docs/estructura de base de datos.md`, que dice "desde hoy", dice desde la primera clase que no empezó.
+
+### Tarea 2: cada clase recuerda a su titular (C22)
+
+Hoy `profesorTitular` sale del titular actual del horario (`apps/api/src/modules/clases/clases.repository.ts:57`). Si el horario pasa de Erik a Lucía desde el 24, las clases del 3 y del 17, que Erik dio como titular, salen como "suplente de Lucía", y la del 17 además con el punto ámbar. "Volver a Lucía" en la del 17 responde 200 y le liquida ese día a Lucía. `editar-clase.md` arma "suplente de" y "Volver a" con ese dato.
+
+Después del arreglo, `profesorTitular` sale de `clase.profesor_titular_id` (columna nueva, con su migración), y la comparación del profesor en `difiereDeSuHorario` usa ese titular.
+
+- [ ] Test: una clase generada guarda el titular de su horario, y una clase única guarda `null`.
+- [ ] Test: con el horario pasado de Erik a Lucía desde el 24, las clases del 3 y del 17 vuelven con `profesorTitular` Erik y sin cambios propios, y las del 24 en adelante con Lucía.
+- [ ] Test: con Iaru de suplente en la clase del 17, volver al titular manda la clase a Erik, y el detalle de marzo de Lucía no trae el 17.
+
+### Tarea 3: con el titular dado de baja no se puede volver a él ni editar el horario (C12)
+
+Hoy Erik está dado de baja y sigue de titular de su horario. Con eso pasa lo siguiente:
+
+- Recepción pone a Iaru por error, y "Volver a Erik" responde 422 "El profesor Erik Zapata está dado de baja", porque `actualizarClase` verifica que el profesor nuevo esté activo (`clases.service.ts:51`).
+- "Aplicar a todas" de la grilla y "Editar" de Horarios responden el mismo 422. `actualizarFila` (`horarios.service.ts:80`) verifica el profesor aunque no cambie, y Horarios manda `profesorId` siempre.
+
+`editar-clase.md` pide que el titular dado de baja siga en la lista, así que la web lo ofrece y la API lo rechaza. Hoy se destraba reactivando a Erik, volviendo a él y dándolo de baja otra vez.
+
+Después del arreglo, volver una clase a su titular (el de la tarea 2) no pide que esté activo, y `actualizarFila` verifica el profesor solo si cambia.
+
+- [ ] Test: con Erik dado de baja, poner a Iaru y después volver a Erik responde 200, con `profesor` y `profesorTitular` Erik y sin cambios propios.
+- [ ] Test: con Erik dado de baja, un `PATCH` del horario con el `profesorId` de Erik y otra hora de fin responde 200.
+- [ ] Test: asignarle a una clase un profesor dado de baja que no es su titular sigue respondiendo 422.
+
+### Tarea 4: la baja de un horario compite con la tarea de cada hora y con una asistencia (C13)
+
+Hoy pasan dos cosas:
+
+- `generarClases` (`horarios.service.ts:49-58`) lee los horarios activos y después inserta sus clases. Si en el medio se da de baja un horario, sus clases vuelven y la agenda las muestra. Una segunda baja responde 200 y no las borra, porque `actualizarHorario` solo borra si el horario estaba activo (`horarios.service.ts:36`).
+- `quitarClasesDesde` (`clases.service.ts:133-145`) cuenta las asistencias sin bloquear las clases y después borra. Si en el medio se registra una asistencia, el borrado falla por la clave foránea (`23503`) y la API responde 500. `registrarAsistencia` sí bloquea la clase.
+
+Después del arreglo:
+
+- `generarClases` bloquea cada horario (`for share`) y vuelve a mirar que siga activo antes de insertar sus clases. La baja lo bloquea con `for update`.
+- Dar de baja un horario que ya está inactivo borra igual sus clases que no empezaron y no tienen asistencias.
+- `quitarClasesDesde` bloquea las clases antes de contar sus asistencias.
+
+Los tests de carreras no usan esperas fijas. Una transacción del test toma el bloqueo, como explica `docs/entorno/tests-api.md` en "Errores y concurrencia", y el test espera a que `pg_stat_activity` muestre la consulta de la app esperando un `Lock` antes de seguir.
+
+- [ ] Test: un horario dado de baja mientras `generarClases` esperaba su bloqueo no vuelve a tener clases.
+- [ ] Test: dar de baja un horario inactivo que tiene clases futuras sin asistencias responde 200 y las borra.
+- [ ] Test: una asistencia registrada mientras la baja esperaba hace que la baja responda 422 con el mensaje de anotados, no 500, y no borra nada.
+
+### Tarea 5: un horario nuevo crea clases en días que ya pasaron (C9)
+
+Hoy un horario nuevo rige desde el lunes de la semana (`horarios.service.ts:72`), y `generarClases` crea su clase de cada semana desde ese lunes. Un profesor dado de alta el miércoles 11 con un horario de los martes queda con una clase el martes 10, pero su porcentaje rige desde el 11. Anotar a alguien o registrar una suplencia en esa clase responde 422 "El profesor no tiene un porcentaje vigente el 2026-03-10", y el tablero la cuenta como dictada. Pasa igual con el alta desde el asistente (`apps/api/src/modules/asistente/alta-de-profesor.service.ts:16-18`) y al reactivar un horario (`horarios.service.ts:41`).
+
+Después del arreglo, `generarClases` no crea clases con fecha anterior a hoy.
+
+- [ ] Test: el miércoles 11, crear un horario de los martes no crea la clase del 10. La primera es la del 17.
+- [ ] Test: el miércoles 11, crear un horario de los miércoles crea la clase del 11.
+- [ ] Test: el miércoles 11, reactivar un horario de los martes no crea la clase del 10.
+- [ ] Test: el miércoles 11, el alta desde el asistente de un profesor con un horario de los martes no crea la clase del 10.
+- [ ] `clases-por-adelantado.md` dice que la semana actual se genera desde hoy, no "incluidos los días que ya pasaron".
+
+## Tests
+
+| Test | Qué cambio lo rompería |
+|---|---|
+| `modules/horarios/test/propagacion.test.ts`, cambio de día a la noche | Volver a usar hoy como corte sin mirar la hora |
+| `modules/horarios/test/propagacion.test.ts`, cambio de titular a la noche | Lo mismo, en el titular y el porcentaje de la asistencia |
+| `modules/horarios/test/horarios.test.ts`, baja a la noche | Volver a contar como anotados a los de una clase que ya empezó |
+| `modules/horarios/test/propagacion.test.ts`, cambio de día antes de la clase | Cortar en el día siguiente en lugar de en la primera clase que no empezó |
+| `modules/horarios/test/propagacion.test.ts`, cambio de hora a la noche | Dejar afuera del corte solo el día y el titular |
+| `modules/clases/test/clases.test.ts`, titular guardado al generar | No copiar el titular a la clase, o copiarlo en una clase única |
+| `modules/clases/test/clases.test.ts`, titular después del cambio | Volver a leer el titular del horario |
+| `modules/clases/test/clases.test.ts`, volver al titular de la clase | Que "Volver a" use el titular del horario |
+| `modules/clases/test/clases.test.ts`, volver a un titular dado de baja | Volver a pedir que el titular esté activo |
+| `modules/horarios/test/horarios.test.ts`, editar con el titular dado de baja | Volver a verificar el profesor aunque no cambie |
+| `modules/clases/test/clases.test.ts`, profesor dado de baja que no es titular | Dejar de verificar el profesor nuevo |
+| `modules/horarios/test/horarios.test.ts`, baja durante la generación | Sacar el bloqueo de `generarClases` o la segunda lectura de `activo` |
+| `modules/horarios/test/horarios.test.ts`, segunda baja | Volver a borrar solo si el horario estaba activo |
+| `modules/horarios/test/horarios.test.ts`, asistencia durante la baja | Contar las asistencias sin bloquear las clases |
+| `modules/horarios/test/horarios.test.ts`, horario nuevo un miércoles | Volver a generar desde el lunes |
+| `modules/horarios/test/horarios.test.ts`, horario del mismo día | Cortar en mañana en lugar de en hoy |
+| `modules/horarios/test/horarios.test.ts`, reactivar un miércoles | Generar desde el lunes al reactivar |
+| `modules/asistente/test/alta-de-profesor.test.ts`, alta un miércoles | Que el alta genere las clases por otro camino |
+
+## Verificación final
+
+- `pnpm test` y `pnpm typecheck` en todo el repositorio.
+- Skill `verify` con `pnpm mirar /agenda "/clases/:clase" /grilla --rol admin`. Las clases muestran a su titular y ninguna aparece como suplencia sin serlo.

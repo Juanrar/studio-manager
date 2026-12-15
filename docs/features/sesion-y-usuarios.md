@@ -1,0 +1,110 @@
+# Sesión y usuarios
+
+**Estado:** pendiente  
+**Depende de:** verificacion-de-agentes  
+**Listo cuando:** `pnpm test` y `pnpm typecheck` pasan; un 401 lleva al login; el sistema no puede quedar sin un admin activo; un cambio de contraseña o una baja no dejan viva la sesión de un login en curso; el README publica la app con `NODE_ENV=production`.
+
+> **Para el agente:** leé primero [CLAUDE.md](../../CLAUDE.md) y [el índice de features](index.md). Trabajá una tarea por vez y marcá cada checkbox recién cuando su verificación pasa.
+
+**Origen:** la revisión de errores del 2026-12-14 (ver la bitácora del índice). Cada tarea arregla un error que un test de reproducción, o la lectura del código en C21, confirmó. El código entre paréntesis (L2, L3, C19, C21) es el de esa revisión.
+
+## Para qué
+
+Hay cuatro errores en la sesión y los usuarios:
+
+- La app no reacciona cuando la sesión se cierra.
+- Un admin puede dejar al estudio sin administración.
+- Un login en curso sobrevive a revocar una clave.
+- La producción que describe el README deja la cookie de sesión sin `Secure`.
+
+## Qué se decidió
+
+- La app se publica con HTTPS (estudio, 2026-12-15). En producción corre con `NODE_ENV=production`, y así la cookie de sesión sale con `Secure`.
+- Recepción no crea ni edita profesores, ni les cambia el porcentaje (estudio, 2026-12-15). Ya es así en la web (`rutas.tsx`, dentro de `SoloAdmin`), en la API (`profesores.routes.ts`) y en el asistente (`herramientas.ts`). Esta feature no lo cambia.
+- Siempre queda un admin activo. La API rechaza con 422 un cambio de rol o una baja que dejaría al sistema sin admins activos. También cubre la autodesactivación del último admin, que estaba anotada como pendiente.
+- Queda una decisión pendiente del estudio, en la tarea 5: si la API deja de mandarle a recepción el porcentaje, el DNI y el alias de los profesores.
+
+## Qué no se hace
+
+- Un límite de intentos de login. Sigue pendiente.
+- Proteger el caso de dos admins que se quitan el rol el uno al otro en el mismo instante.
+
+## Tareas
+
+### Tarea 1: un 401 no lleva al login (L2)
+
+Hoy `apps/web/src/lib/api.ts:29-36` convierte cualquier error en una excepción, y la sesión (`['sesion']`, en `features/auth/api.ts:14` y `:18`) tiene `staleTime: Infinity` y no se vuelve a pedir. La sesión vence a los 7 días sin renovarse, y la API cierra todas las sesiones de un usuario cuando cambia su contraseña. En los dos casos, cada pantalla muestra "Tenés que iniciar sesión" con el menú a la vista, hasta que alguien recarga la página.
+
+Después del arreglo, un 401 de cualquier pedido, salvo el del login, pone `['sesion']` en `null`, y `RequiereSesion` lleva a `/login`. `LoginPage` manda a `/agenda` si `['sesion']` tiene datos, así que hay que vaciarla, no alcanza con navegar.
+
+- [ ] Test: con la sesión vencida, un 401 de `/api/packs` lleva a `/login`.
+- [ ] Test: el admin cambia su propia contraseña en Usuarios, y la app lleva a `/login`.
+- [ ] Test: un 401 del login con la clave equivocada muestra el error en el formulario y no navega.
+
+### Tarea 2: el admin puede quitarse el rol de administración (L3)
+
+Hoy "Editar" en la fila propia de Usuarios ofrece el selector de rol (`UsuariosPage.tsx:43` y `:51`), y la API lo acepta (`usuarios.service.ts:36`). Si el único admin se pasa a recepción, el sistema queda sin admins, la misma sesión recibe 403 y solo se arregla corriendo `usuario:admin` en el servidor. `frontend-administracion.md:36` ya esconde "Desactivar" en la fila propia por el mismo motivo, pero el selector de rol abre el mismo hueco. Además, después de editar el propio nombre, el menú lateral sigue mostrando el viejo.
+
+Después del arreglo, la API rechaza con 422 un cambio de rol o una baja que dejaría cero admins activos. La web no ofrece cambiar el propio rol, y después de editar al propio usuario vuelve a pedir `['sesion']`.
+
+- [ ] Test: el único admin que se pasa a recepción recibe 422 y sigue siendo admin.
+- [ ] Test: el único admin no puede darse de baja (422). Con dos admins, uno puede pasar al otro a recepción.
+- [ ] Test: "Editar" en la fila propia no ofrece el rol.
+- [ ] Test: después de cambiarse el nombre, el menú lateral muestra el nombre nuevo.
+
+### Tarea 3: un login en curso sobrevive a un cambio de contraseña (C19)
+
+Hoy el login (`apps/api/src/modules/auth/auth.service.ts:20-32`) lee al usuario, verifica la clave con `scrypt` (entre 139 y 149 ms) y después crea la sesión. Si en el medio el admin le cambia la contraseña, `actualizarUsuario` borra las sesiones del usuario antes de que el login inserte la suya, y esa sesión nueva dura 7 días. Es justo el caso de revocar una clave filtrada. Sin límite de intentos, quien repite el login casi siempre tiene uno en curso. Con una baja, la sesión nace inservible pero revive si se reactiva al usuario.
+
+Después del arreglo, el login crea la sesión en una transacción que bloquea la fila del usuario (`for share`) y vuelve a mirar que la clave guardada sea la que verificó y que el usuario siga activo. El cambio de contraseña y la baja actualizan al usuario y borran sus sesiones en una misma transacción.
+
+Los tests no usan esperas fijas. Una transacción del test hace el cambio, como explica `docs/entorno/tests-api.md` en "Errores y concurrencia", y confirma recién cuando `pg_stat_activity` muestra al login esperando un `Lock`.
+
+- [ ] Test: un login cuya clave cambió mientras verificaba responde 401 y no deja ninguna sesión.
+- [ ] Test: un login de un usuario dado de baja mientras verificaba responde 401, y reactivarlo no hace válida ninguna sesión vieja.
+
+### Tarea 4: la producción del README deja la cookie sin `Secure` (C21)
+
+Hoy el README copia `.env.example`, que trae `NODE_ENV=development` y un `SESSION_SECRET` de ejemplo de 36 caracteres, que pasa el `min(32)` de `config.ts`. La sección "Producción" (`README.md:33-42`) no nombra `NODE_ENV`, y `autenticacion.ts:40` pone `secure` solo con `production`. Siguiendo el README, la cookie `sid` sale sin `Secure` y firmada con el secreto del repositorio. `docs/arquitectura backend.md:113` promete `Secure`.
+
+Después del arreglo, la sección "Producción" del README pide `NODE_ENV=production`, un `SESSION_SECRET` propio (con el comando para generarlo) y HTTPS adelante de la API. La API no arranca en producción con el secreto de `.env.example`.
+
+- [ ] Test: con `NODE_ENV=production` y el secreto de `.env.example`, cargar la configuración falla con un mensaje que lo dice.
+- [ ] Test: con la app en producción, la cookie `sid` del login sale con `Secure`.
+- [ ] La sección "Producción" del README explica lo de arriba.
+
+### Tarea 5: lo que la API le manda a recepción de los profesores (decisión pendiente)
+
+Antes de empezar esta tarea hay que confirmar la decisión con el estudio.
+
+Hoy `GET /api/profesores` y `GET /api/profesores/:id` le devuelven a recepción el porcentaje, el DNI y el alias de cada profesor, y `GET /api/clases/:id/asistencias` le devuelve el `porcentajeBp` de cada asistencia. Ninguna pantalla de recepción los muestra, pero se ven con las herramientas de desarrollo del navegador. `docs/arquitectura backend.md` y el control 11 de `REVIEW.md` dicen que los porcentajes son solo del admin, y `profesores.md` se los manda a los dos roles.
+
+Lo recomendado es que, para recepción, los profesores traigan solo lo que usan sus pantallas (`id`, `nombre`, `apellido` y `activo`), y que las asistencias no traigan `porcentajeBp`.
+
+- [ ] La decisión del estudio queda anotada acá y en `profesores.md`.
+- [ ] Test: recepción recibe los profesores sin porcentaje, DNI ni alias, y el admin los recibe completos.
+- [ ] Test: recepción recibe las asistencias de una clase sin `porcentajeBp`.
+
+## Tests
+
+| Test | Qué cambio lo rompería |
+|---|---|
+| `features/auth/test/auth.test.tsx`, 401 con la sesión vencida | Dejar de vaciar `['sesion']` ante un 401 |
+| `features/auth/test/auth.test.tsx`, cambio de la propia contraseña | Lo mismo, después de editar al propio usuario |
+| `features/auth/test/auth.test.tsx`, clave equivocada | Tratar el 401 del login como una sesión vencida |
+| `modules/usuarios/test/usuarios.test.ts`, último admin a recepción | Sacar el control de admins activos |
+| `modules/usuarios/test/usuarios.test.ts`, baja del último admin | Controlar solo el cambio de rol |
+| `features/usuarios/test/usuarios.test.tsx`, fila propia sin rol | Volver a ofrecer el rol en la fila propia |
+| `features/usuarios/test/usuarios.test.tsx`, nombre en el menú | No volver a pedir `['sesion']` después de editar al propio usuario |
+| `modules/auth/test/auth.test.ts`, clave cambiada durante el login | Crear la sesión sin bloquear al usuario ni volver a mirar la clave |
+| `modules/auth/test/auth.test.ts`, baja durante el login | No volver a mirar si el usuario sigue activo |
+| `apps/api/src/test/app.test.ts`, secreto de ejemplo en producción | Sacar el control del secreto |
+| `modules/auth/test/auth.test.ts`, cookie con `Secure` en producción | Sacar `secure` de las opciones de la cookie |
+| `modules/profesores/test/profesores.test.ts`, profesores para recepción | Volver a mandarle a recepción los datos completos |
+| `modules/asistencias/test/asistencias.test.ts`, asistencias para recepción | Volver a mandarle a recepción el porcentaje |
+
+## Verificación final
+
+- `pnpm test` y `pnpm typecheck` en todo el repositorio.
+- `pnpm e2e`, porque cambian el login y la sesión.
+- Skill `verify` con `pnpm mirar /usuarios --rol admin`.

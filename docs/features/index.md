@@ -79,6 +79,23 @@ Refactors que no cambian lo que hace el sistema. Salen de la revisión de arquit
 |---|---|---|---|
 | 39 | [Verificación de los agentes](verificacion-de-agentes.md) | en curso | 17 |
 
+## Arreglos de la revisión del 2026-12-14
+
+Salen de la revisión de errores con subagentes del 2026-12-14: 42 errores confirmados, agrupados por área y numerados por gravedad, de la más alta a la más baja. Cada error es una tarea, con su subagente, su revisión y su commit. Las decisiones que tomó el estudio el 2026-12-15 están en cada feature. Empiezan cuando se cierre la 39.
+
+| # | Feature | Estado | Depende de |
+|---|---|---|---|
+| 43 | [Fechas y períodos inválidos](fechas-y-periodos-invalidos.md) | pendiente | 39 |
+| 44 | [Cambios de horario y clases ya dadas](cambios-de-horario-y-clases-dadas.md) | pendiente | 39 |
+| 45 | [Porcentaje según la fecha de la clase](porcentaje-segun-la-fecha-de-la-clase.md) | pendiente | 44 |
+| 46 | [Edición en la grilla](edicion-en-la-grilla.md) | pendiente | 39 |
+| 47 | [Sesión y usuarios](sesion-y-usuarios.md) | pendiente | 39 |
+| 48 | [Cierre y tablero de liquidaciones](cierre-y-tablero-de-liquidaciones.md) | pendiente | 39 |
+| 49 | [Agenda y mostrador](agenda-y-mostrador.md) | pendiente | 39 |
+| 50 | [Reglas de pagos y asistencias](reglas-de-pagos-y-asistencias.md) | pendiente | 39 |
+| 51 | [Formularios y diálogos](formularios-y-dialogos.md) | pendiente | 39 |
+| 52 | [Validaciones y carreras de la API](validaciones-y-carreras-de-la-api.md) | pendiente | 39 |
+
 ## Bitácora
 
 Una línea por sesión, la más reciente arriba. Sirve para retomar el trabajo sin releer todo el repositorio.
@@ -87,6 +104,7 @@ Una línea por sesión, la más reciente arriba. Sirve para retomar el trabajo s
 
 | Fecha | Feature | Qué pasó |
 |---|---|---|
+| 2026-12-15 | 43 a 52. Arreglos de la revisión | Planificadas, sin código. Ocho subagentes revisaron la app por área sobre `5b812e8`, y siete verificaron cada hallazgo con un test de reproducción en un worktree aparte, sin tocar main. Quedaron 42 errores confirmados y ninguno refutado. `pnpm test` y `pnpm typecheck` pasaban, así que ningún test los cubría. El estudio decidió el 2026-12-15 los siete casos dudosos: el porcentaje rige desde el día en que se carga y vale según la fecha de la clase; anular el pago que reactivó a un alumno deshace la reactivación; cada mes lista solo a los profesores que ya existían; en las clases únicas no hay suplencia; una clase que ya empezó no cambia con un cambio de horario; la app se publica con HTTPS; recepción no crea ni edita profesores, que ya era así. Queda pendiente qué datos de los profesores le manda la API a recepción (tarea 5 de la 47). Los tests de reproducción no se commitearon. Se encontró además que el índice usa dos veces el número 39 |
 | 2026-12-11 | 38. Liquidaciones en solapas | Pedido del estudio, hecho en la sesión principal sin subagente porque era un cambio chico. Sin `periodo` en la dirección, Resumen muestra el mes en curso; Liquidar y Estadísticas siguen en el mes anterior. Web 2 tests nuevos |
 | 2026-12-10 | 42. Editar la clase desde un menú | Lista, a pedido del estudio: la suplencia se registraba demasiado fácil con el selector arriba de la tabla. Se probaron cuatro variantes en la rama `prototipo/editar-clase` (commit `b878558`, no se mergea) y el estudio eligió la C, con el lápiz en lugar de los tres puntos y un buscador de profesores. `/clases/:id` muestra el profesor en la barra, con "suplente de {titular}" si corresponde, y un lápiz "Editar clase" con un menú: "Registrar suplencia…" (lista con buscador sin tildes y confirmación que dice a quién se liquida el día), "Volver a {titular}" y "Cancelar clase…" con confirmación. Salieron el selector y el botón rojo de la pantalla. La API no cambió; sus errores (clase con asistencias, mes liquidado) se muestran en la confirmación. Un subagente por tarea y revisión después de cada una. Las revisiones sumaron foco y flechas en el menú, bloquear "Volver" y "No" mientras se guarda, y "No hay otros profesores activos.". Limitación: después de cancelar la clase el lápiz desaparece y el foco queda en `body`. Hooks 27, shared 34, API 261, web 310 |
 | 2026-12-10 | 41. Gráficos animados en el resumen de liquidaciones | Lista, a pedido del estudio, después de un prototipo con tres variantes en la rama `prototipo/graficos-del-resumen` (queda guardada, no se mergea). Ganó la A. El estudio probó una curva suave para la actividad diaria y prefirió la línea recta de siempre, con animación: las barras crecen una tras otra y la línea se dibuja después. "Ingresos del mes" pasó de tabla a una dona (`Dona` en `components/ui/Graficos.tsx`) con la lista de medios debajo; sin cobros dice "No hubo cobros en este mes.". Con `prefers-reduced-motion` no hay animación. La tarea 1 se hizo en la sesión principal; las tareas 2 y 3, con un subagente cada una y revisión después. La revisión de la tarea 2 encontró que el plan pedía colores que `main` no tenía: se sumaron `--color-serie-verde` y `--color-serie-ambar`. `porcentajeDe` quedó en `lib/formato.ts` y devuelve `NaN%` con total 0; nadie la llama así. Intl en Node escribe `$16,3 K`; `formatearPesosCortos` lo deja en `$16,3k`, igual que Chromium. Shared 34, API 259, web 272 |

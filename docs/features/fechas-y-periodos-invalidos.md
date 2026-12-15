@@ -1,0 +1,88 @@
+# Fechas y períodos inválidos
+
+**Estado:** pendiente  
+**Depende de:** verificacion-de-agentes  
+**Listo cuando:** `pnpm test` y `pnpm typecheck` pasan; un período o una fecha con un año fuera de rango responde 400 en la API y cuenta como ausente en la dirección de una pantalla; ninguno termina el proceso de la API ni reemplaza la app por la pantalla de error de React Router.
+
+> **Para el agente:** leé primero [CLAUDE.md](../../CLAUDE.md) y [el índice de features](index.md). Trabajá una tarea por vez y marcá cada checkbox recién cuando su verificación pasa.
+
+**Origen:** la revisión de errores del 2026-12-14 (ver la bitácora del índice). Cada tarea arregla un error que un test de reproducción confirmó. El código entre paréntesis (C18, L1, G6, W3) es el de esa revisión.
+
+## Para qué
+
+Un año raro en un período o en una fecha rompe la app entera. El peor caso: al tipear el año en el selector de mes de Liquidaciones, Chrome y Edge mandan `0002-11`, `0020-11` y `0202-11` antes del valor final. `GET /api/tablero?periodo=0020-11` termina el proceso de la API. Ese proceso también sirve la web, así que el estudio se queda sin sistema hasta que alguien lo reinicie.
+
+## Qué se decidió
+
+- Las fechas y los períodos que entran por la API o por la dirección de una pantalla tienen años de 1900 a 2200. Es el rango que ya recorren los tests de propiedades de `fechas.ts`.
+- El rango se controla en la entrada (`fechaDiaSchema`, `periodoSchema` y la lectura de la dirección), no en las cuentas con días. `sumarDias`, `sumarMeses` y `lunesDe` siguen funcionando un poco afuera del rango. Por ejemplo, el mes anterior a `1900-01` es `1899-12` y se tiene que poder calcular.
+- Una fecha o un período inválido en la dirección cuenta como ausente, y la pantalla muestra su valor por defecto. Es lo que ya hace la grilla con `2026-02-30`.
+- Las rutas tienen un `errorElement`. Un error de render que se escape muestra un aviso dentro del layout, con el menú, en lugar de la pantalla "Unexpected Application Error!".
+
+## Qué no se hace
+
+- Un manejador global de `unhandledRejection` en `server.ts`. Taparía errores en lugar de arreglarlos.
+- Mostrar en el aviso "Datos inválidos" qué campo falló. `mensajeDeError` no muestra los `detalles`, y cambiarlo es otro trabajo.
+
+## Tareas
+
+### Tarea 1: un período con año de 0000 a 0099 termina el proceso de la API (C18)
+
+Hoy `periodoSchema` (`packages/shared/src/liquidaciones.ts:5-7`) acepta los años 0000 a 0099, y `fechaDiaSchema` (`packages/shared/src/comun.ts:25`) acepta `0100-01-01`. Con esos valores, liquidaciones, ingresos y la ficha del tablero responden 500.
+
+El resumen del tablero es peor. `tableroDelMes` (`apps/api/src/modules/tablero/tablero.service.ts:100-106`) arranca `datosDelMes(periodo, hoy)`, que falla. Después, mientras se arma el arreglo de `Promise.all`, `mesAnteriorDe(periodo)` lanza de forma sincrónica. Nadie maneja el rechazo de la primera promesa y Node 22 termina el proceso.
+
+- [ ] Test: `periodoSchema` rechaza `0000-01`, `0099-12`, `1899-12` y `2201-01`, y acepta `1900-01` y `2200-12`.
+- [ ] Test: `fechaDiaSchema` rechaza `0100-01-01`, `1899-12-31` y `2201-01-01`, y acepta `1900-01-01` y `2200-12-31`.
+- [ ] Test: `GET /api/tablero?periodo=0099-12` responde 400 con `periodo` entre los campos.
+- [ ] Test: `GET /api/tablero?periodo=1900-01` responde 200. Su mes anterior, `1899-12`, se calcula sin lanzar.
+- [ ] Test: `GET /api/liquidaciones?periodo=0100-01` y `GET /api/pagos/ingresos?periodo=0100-01` responden 400.
+- [ ] Test: llamado directo con `0099-12`, `tableroDelMes` rechaza y no deja un rechazo sin manejar. Si queda uno, Vitest marca la corrida como fallida.
+
+### Tarea 2: un período mal formado en la dirección tira la app (L1)
+
+Hoy `LiquidacionesPage.tsx:43` lee `periodo` de la dirección sin validarlo, y `formatearPeriodo` (`apps/web/src/lib/formato.ts:99-105`) lanza `RangeError: Invalid time value` con `?periodo=2026` o `?periodo=`. `rutas.tsx` no tiene `errorElement`, así que React Router reemplaza toda la app, menú incluido, por "Unexpected Application Error!".
+
+En Firefox de escritorio, `type="month"` es un campo de texto, y editar el mes pasa por valores como `2026`. Otros valores muestran un mes que nadie eligió: con `2026-13` el título dice "enero de 2026". Además, cada tecla del selector suma una entrada al historial.
+
+Después del arreglo, un `periodo` que no pasa `periodoSchema` cuenta como ausente, y cada solapa muestra el mes que muestra hoy sin `periodo`. El selector pasa a la dirección solo los valores que pasan el esquema, con `replace`.
+
+- [ ] Test: con `?periodo=2026`, `?periodo=`, `?periodo=2026-13` y `?periodo=0020-11`, Liquidaciones muestra el mes por defecto y el menú sigue a la vista.
+- [ ] Test: los valores intermedios del selector (`0002-11`, `0020-11` y `0202-11`) no cambian la dirección ni piden el tablero. `2025-11` cambia la dirección sin sumar una entrada al historial.
+- [ ] Test: una pantalla que lanza al renderizar muestra el aviso de error dentro del layout, con el menú.
+
+### Tarea 3: un año 0100 o 9999 en la grilla tira la app (G6)
+
+Hoy `GrillaPage.tsx:135-136` filtra `?fecha=` con `esFechaDia`, que acepta `0100-01-01` y `9999-12-31`. Después `periodoDe` (`GrillaPage.tsx:54`) calcula la semana o el mes, arma `0099-12-28` o `10000-01-01`, y esas fechas lanzan "Fecha inválida" durante el render.
+
+Después del arreglo, la grilla lee `?fecha=` con `fechaDiaSchema`, y una fecha fuera de rango cae en hoy, igual que `2026-02-30`.
+
+- [ ] Test: `/grilla?fecha=0100-01-01`, `/grilla?vista=mes&fecha=0100-01-15`, `/grilla?fecha=9999-12-31` y `/grilla?vista=mes&fecha=9999-12-31` muestran el período de hoy y piden sus clases.
+
+### Tarea 4: una fecha inválida en la agenda deja la pantalla sin salida (W3)
+
+Hoy `/agenda?fecha=2026-02-30` pide `GET /api/clases?desde=2026-02-30&hasta=2026-02-30`, recibe 400 y muestra "Datos inválidos" sin "Hoy" ni las flechas (`AgendaPage.tsx:23-27`). Pasa lo mismo con `?fecha=hola` y con `?fecha=0099-12-31`. Solo se sale con el enlace "Agenda" del menú, que en el teléfono está detrás de "Abrir menú".
+
+Después del arreglo, una `fecha` que no pasa `fechaDiaSchema` cuenta como ausente y la agenda muestra hoy.
+
+- [ ] Test: `/agenda?fecha=2026-02-30`, `/agenda?fecha=hola` y `/agenda?fecha=0099-12-31` muestran hoy, con "Hoy" y las flechas, y no piden la fecha inválida.
+
+## Tests
+
+| Test | Qué cambio lo rompería |
+|---|---|
+| `packages/shared/src/test/fechas.test.ts`, rango de `periodoSchema` y `fechaDiaSchema` | Sacar el rango, o dejar entrar los años 0000 a 0099 |
+| `modules/tablero/test/tablero.test.ts`, período `0099-12` | Volver a aceptar los años 0000 a 0099 en `periodoSchema` |
+| `modules/tablero/test/tablero.test.ts`, período `1900-01` | Controlar el rango adentro de las cuentas con días, que rompería el mes anterior |
+| `modules/tablero/test/tablero.test.ts`, `tableroDelMes` sin rechazos sueltos | Volver a calcular `mesAnteriorDe` adentro del arreglo de `Promise.all` |
+| `modules/liquidaciones/test/liquidaciones.test.ts` y `modules/pagos/test/pagos.test.ts`, período `0100-01` | Rechazar solo los años 0000 a 0099 |
+| `features/liquidaciones/test/tablero.test.tsx`, `periodo` mal formado | Volver a pasar `periodo` sin validar a `formatearPeriodo` |
+| `features/liquidaciones/test/tablero.test.tsx`, valores intermedios del selector | Pasar a la dirección cualquier valor no vacío, o pasarlo sin `replace` |
+| `apps/web/src/test/rutas.test.tsx`, error de render | Sacar el `errorElement` |
+| `features/grilla/test/grilla-vistas.test.tsx`, años 0100 y 9999 | Volver a filtrar `?fecha=` solo con `esFechaDia` |
+| `features/agenda/test/agenda.test.tsx`, fecha inválida | Volver a mandar a la API la fecha sin validar |
+
+## Verificación final
+
+- `pnpm test` y `pnpm typecheck` en todo el repositorio.
+- Skill `verify` con `pnpm mirar "/liquidaciones?periodo=2026" "/grilla?fecha=0100-01-01" "/agenda?fecha=2026-02-30" --rol admin`. Las tres capturas muestran la pantalla con el menú y el valor por defecto.

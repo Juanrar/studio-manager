@@ -1,0 +1,72 @@
+# Reglas de pagos y asistencias
+
+**Estado:** pendiente  
+**Depende de:** verificacion-de-agentes  
+**Listo cuando:** `pnpm test` y `pnpm typecheck` pasan; ninguna asistencia queda en un pago que vence antes de su clase; anotar dos veces responde "ya tiene la asistencia registrada"; anular el pago que reactivó a un alumno lo deja inactivo.
+
+> **Para el agente:** leé primero [CLAUDE.md](../../CLAUDE.md) y [el índice de features](index.md). Trabajá una tarea por vez y marcá cada checkbox recién cuando su verificación pasa.
+
+**Origen:** la revisión de errores del 2026-12-14 (ver la bitácora del índice). Cada tarea arregla un error que un test de reproducción confirmó. El código entre paréntesis (C1, C3, C4, C7) es el de esa revisión.
+
+## Para qué
+
+Un pago y sus asistencias siguen reglas que hoy se pueden saltear por algunos caminos. Un cobro en el acto puede dejar una clase en un pack vencido, y anular un pago deja de baja a medias.
+
+## Qué se decidió
+
+- Anular el pago que reactivó a un alumno deshace la reactivación (estudio, 2026-12-15). El alumno vuelve a inactivo, con un cambio de estado a nombre de quien anuló. Si después de la reactivación compró otro pago que no está anulado, sigue activo.
+- Una asistencia cae dentro de la vigencia de su pago. La regla ya existe: un pago vence un mes después de la compra, y mover una clase a una fecha posterior al vencimiento de sus packs se rechaza. Cobrar en el acto para una clase posterior al vencimiento del pack nuevo, o extender un vencimiento a una fecha anterior a una clase ya anotada, también se rechazan con 422.
+
+## Tareas
+
+### Tarea 1: el cobro en el acto crea un pago que vence antes de la clase (C1)
+
+Hoy, con el reloj el 10 de marzo, cobrar en el acto para la clase del 14 de abril crea un Pack x4 que vence el 10 de abril (`apps/api/src/modules/pagos/pagos.service.ts:40`, `venceEl: sumarUnMes(hoy)`), y anota a Martina en él (`apps/api/src/modules/asistencias/asistencias.service.ts:35-58`). La ficha muestra el pack vencido mientras la actividad la muestra anotada. Esa asistencia además traba mover la clase hacia adelante y cambiar el día de todo el horario. Recepción llega desde la agenda, que avanza hasta el fin del mes siguiente.
+
+Después del arreglo, si la clase es posterior al vencimiento que tendría el pack, el cobro en el acto responde 422 "La clase es el 2026-04-14 y el pack vencería el 2026-04-10", y no crea ni el pago ni la asistencia. La web muestra el error en el formulario de cobro.
+
+- [ ] Test: el cobro para la clase del 14 de abril responde 422 y no deja pago ni asistencia.
+- [ ] Test: el cobro para la clase del 10 de abril, el día del vencimiento, responde 201.
+- [ ] Test: el 422 se ve en el formulario de cobro de la clase.
+
+### Tarea 2: extender el vencimiento acepta una fecha anterior a una clase anotada (C3)
+
+Hoy `PATCH /api/pagos/:id/vencimiento` (`pagos.service.ts:60-69`) acepta cualquier fecha posterior a la compra, también una anterior a una clase ya anotada con ese pago. La web no usa esta ruta. Solo llega un admin que llama a la API.
+
+- [ ] Test: con Martina anotada el 31 de marzo con ese pago, pasar el vencimiento al 20 de marzo responde 422 y no lo cambia.
+- [ ] Test: pasarlo al 31 de marzo responde 200.
+
+### Tarea 3: anotar otra vez a quien gastó su última clase en esa misma clase (C4)
+
+Hoy `registrarAsistencia` (`asistencias.service.ts:35-43`) busca un pago con clases antes de mirar si el alumno ya está en la clase. Si Martina gastó su última clase justo en esa clase, anotarla de nuevo responde 422 con `codigo: 'SIN_CLASES_DISPONIBLES'`, y la web abre el cobro. Al cobrar, la API responde que ya está anotada y revierte todo. Pasa con la lista desactualizada, por ejemplo con dos recepcionistas.
+
+- [ ] Test: anotarla de nuevo responde 422 "Martina García ya tiene la asistencia registrada en esta clase", sin `codigo`.
+
+### Tarea 4: anular el pago que reactivó al alumno (C7)
+
+Hoy `reactivarPorCompra` (`apps/api/src/modules/alumnos/alumnos.service.ts:51-56`) activa al alumno y registra el cambio de estado, pero nada une ese cambio con el pago. Si se anula el pago, el alumno sigue activo, y la baja automática recién lo vuelve a dar de baja a los 2 meses de la reactivación.
+
+Después del arreglo, el pago guarda si reactivó al alumno (columna nueva, con su migración). Anular ese pago pasa al alumno a inactivo y registra el cambio de estado a nombre de quien anuló, salvo que el alumno tenga otro pago sin anular posterior a la reactivación.
+
+- [ ] Test: Lucía, dada de baja el 1 de marzo, compra el 10 y queda activa. Anular ese pago la deja inactiva, con el cambio de estado registrado.
+- [ ] Test: si después compró otro pack, anular el primero la deja activa.
+- [ ] Test: anular un pago que no reactivó a nadie no cambia el estado.
+
+## Tests
+
+| Test | Qué cambio lo rompería |
+|---|---|
+| `modules/asistencias/test/asistencias.test.ts`, cobro para una clase después del vencimiento | Sacar el control del vencimiento en el cobro en el acto |
+| `modules/asistencias/test/asistencias.test.ts`, cobro para el día del vencimiento | Comparar con `<=` en lugar de `<` |
+| `features/agenda/test/clase.test.tsx`, error del cobro | No mostrar el 422 en el formulario |
+| `modules/pagos/test/pagos.test.ts`, vencimiento antes de una clase anotada | Sacar el control de las clases anotadas |
+| `modules/pagos/test/pagos.test.ts`, vencimiento el día de la clase | Rechazar también el día de la clase |
+| `modules/asistencias/test/asistencias.test.ts`, anotar dos veces | Volver a buscar el pago antes de mirar si ya está anotada |
+| `modules/pagos/test/pagos.test.ts`, anular el pago que reactivó | No deshacer la reactivación |
+| `modules/pagos/test/pagos.test.ts`, otra compra después | Deshacerla aunque haya otra compra |
+| `modules/pagos/test/pagos.test.ts`, pago que no reactivó | Dar de baja al anular cualquier pago |
+
+## Verificación final
+
+- `pnpm test` y `pnpm typecheck` en todo el repositorio.
+- Skill `verify` con `pnpm mirar "/clases/:clase" "/alumnos/:alumno"`.
