@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Indicadores, TableroDelMes, TableroDelProfesor } from '@studio/shared';
@@ -398,6 +398,47 @@ describe('/liquidaciones', () => {
     expect(router.state.historyAction).toBe('REPLACE');
     await waitFor(() => expect(periodosPedidos).toEqual(['2026-03', '2025-11']));
     expect(selector).toHaveValue('2025-11');
+  });
+
+  it.each(['', '0202-11'])('al salir del selector con "%s" escrito, vuelve a mostrar el mes de la pantalla', async (valor) => {
+    conSesion(ADMIN);
+    servidor.use(http.get('/api/tablero', () => HttpResponse.json(TABLERO_DE_MARZO)));
+    const { router } = renderizarEn('/liquidaciones?periodo=2026-03');
+    await screen.findByRole('group', { name: 'Asistencias' });
+    const selector = screen.getByLabelText('Mes');
+
+    selector.focus();
+    fireEvent.change(selector, { target: { value: valor } });
+    fireEvent.blur(selector);
+
+    expect(selector).toHaveValue('2026-03');
+    expect(router.state.location.search).toBe('?periodo=2026-03');
+  });
+
+  it('cambiar de solapa con un año a medio escribir deja en el selector el mes de la pantalla', async () => {
+    conSesion(ADMIN);
+    servidor.use(http.get('/api/tablero', () => HttpResponse.json(TABLERO_DE_MARZO)));
+    const { router, usuario } = renderizarEn('/liquidaciones?periodo=2026-03');
+    await screen.findByRole('group', { name: 'Asistencias' });
+    const selector = screen.getByLabelText('Mes');
+
+    selector.focus();
+    fireEvent.change(selector, { target: { value: '0020-11' } });
+    await usuario.click(screen.getByRole('tab', { name: 'Liquidar' }));
+
+    expect(router.state.location.search).toBe('?periodo=2026-03&solapa=liquidar');
+    expect(selector).toHaveValue('2026-03');
+  });
+
+  it('si la dirección cambia de mes sin pasar por el selector, el selector muestra el mes nuevo', async () => {
+    conSesion(ADMIN);
+    servidor.use(http.get('/api/tablero', () => HttpResponse.json(TABLERO_DE_MARZO)));
+    const { router } = renderizarEn('/liquidaciones?periodo=2026-03');
+    await screen.findByRole('group', { name: 'Asistencias' });
+
+    await act(() => router.navigate('/liquidaciones?periodo=2025-10'));
+
+    expect(screen.getByLabelText('Mes')).toHaveValue('2025-10');
   });
 
   it('una solapa desconocida muestra Resumen', async () => {

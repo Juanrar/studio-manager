@@ -62,6 +62,7 @@ function SelectorDeMes({ periodo, alElegir }: { periodo: string; alElegir: (peri
         const elegido = periodoValido(evento.target.value);
         if (elegido !== null) alElegir(elegido);
       }}
+      onBlur={() => setEscrito(periodo)}
     />
   );
 }

@@ -24,7 +24,7 @@ Levanta la app con datos y guarda capturas: ver el skill `verify` (`.claude/skil
 - En Windows cierra la API con `taskkill /pid <pid> /T /F`: matar solo el `pnpm` deja vivo el `node.exe` de la API.
 - Desde Git Bash, `MSYS_NO_PATHCONV=1 pnpm mirar /alumnos`. Sin eso, la ruta llega como `C:/Program Files/Git/alumnos` y el script sale con código 2 y lo explica. Desde PowerShell no hace falta.
 - `fullPage: true` no muestra lo que queda abajo: el contenido de `Pagina` scrollea dentro de su contenedor, no la página. Por eso, si algún `.overflow-auto` tiene scroll, el script saca una segunda captura `-abajo` con todos esos contenedores al final. En la grilla, las clases de la tarde están en esa.
-- `/liquidaciones` sin `periodo` abre el mes anterior, vacío con los datos de ejemplo. Usá `"/liquidaciones?periodo=:periodo"`.
+- `/liquidaciones` sin `periodo` abre el mes en curso en Resumen y el mes anterior en Liquidar y Estadísticas. Para fijar el mes de los datos de ejemplo, usá `"/liquidaciones?periodo=:periodo"`.
 - Una ruta de admin con `--rol recepcion` no redirige: muestra "No tenés permiso para ver esta pantalla.".
 - El título que imprime el resumen es el `innerText` del primer `h1`. Con la ficha del alumno abierta es "Alumnos", porque la ficha es una ventana sobre el listado.
 
