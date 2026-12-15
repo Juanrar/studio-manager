@@ -98,9 +98,10 @@ async function alumnosPorEstado(hoy: FechaDia): Promise<Record<EstadoPack, numbe
 }
 
 export async function tableroDelMes(periodo: Periodo, hoy: FechaDia): Promise<TableroDelMes> {
+  const mesAnterior = mesAnteriorDe(periodo);
   const [actual, anterior, cobrado, estados] = await Promise.all([
     datosDelMes(periodo, hoy),
-    datosDelMes(mesAnteriorDe(periodo), hoy),
+    datosDelMes(mesAnterior, hoy),
     cobradoPorDia(periodo),
     alumnosPorEstado(hoy),
   ]);

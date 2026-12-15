@@ -22,10 +22,23 @@ export const listadoQuerySchema = z.object({
 
 export type ListadoQuery = z.infer<typeof listadoQuerySchema>;
 
+const PRIMER_ANIO = 1900;
+const ULTIMO_ANIO = 2200;
+
+export const MENSAJE_DE_ANIO_FUERA_DE_RANGO = `El año tiene que estar entre ${PRIMER_ANIO} y ${ULTIMO_ANIO}`;
+
+function tieneAnioFueraDeRango(valor: string): boolean {
+  const anio = /^\d{4}/.exec(valor)?.[0];
+  return anio !== undefined && (Number(anio) < PRIMER_ANIO || Number(anio) > ULTIMO_ANIO);
+}
+
+export const sinAnioFueraDeRango = (valor: string): boolean => !tieneAnioFueraDeRango(valor);
+
 export const fechaDiaSchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'La fecha tiene que tener el formato AAAA-MM-DD')
-  .refine(esFechaDia, 'La fecha no existe');
+  .refine(esFechaDia, 'La fecha no existe')
+  .refine(sinAnioFueraDeRango, MENSAJE_DE_ANIO_FUERA_DE_RANGO);
 
 const vacioANull = <T>(valor: T | '' | null | undefined): T | null | undefined =>
   valor === '' ? null : valor;

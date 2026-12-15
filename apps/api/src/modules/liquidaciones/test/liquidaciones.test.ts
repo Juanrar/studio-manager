@@ -151,6 +151,16 @@ describe('GET /api/liquidaciones', () => {
 
     expect([liquidaciones.statusCode, ingresos.statusCode]).toEqual([403, 403]);
   });
+
+  it('un período con año 0100 responde 400', async () => {
+    const respuesta = await get('/api/liquidaciones?periodo=0100-01');
+
+    expect(respuesta.statusCode).toBe(400);
+    expect(respuesta.json()).toEqual({
+      error: 'Datos inválidos',
+      detalles: [{ campo: 'periodo', mensaje: 'El año tiene que estar entre 1900 y 2200' }],
+    });
+  });
 });
 
 describe('POST /api/liquidaciones', () => {
@@ -252,6 +262,16 @@ describe('GET /api/pagos/ingresos', () => {
         { medio: 'efectivo', cantidad: 1, total: 1500 },
         { medio: 'transferencia', cantidad: 1, total: 5200 },
       ],
+    });
+  });
+
+  it('un período con año 0100 responde 400', async () => {
+    const respuesta = await get('/api/pagos/ingresos?periodo=0100-01');
+
+    expect(respuesta.statusCode).toBe(400);
+    expect(respuesta.json()).toEqual({
+      error: 'Datos inválidos',
+      detalles: [{ campo: 'periodo', mensaje: 'El año tiene que estar entre 1900 y 2200' }],
     });
   });
 });

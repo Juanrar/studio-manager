@@ -13,6 +13,7 @@ import {
   sumarUnMes,
 } from '../fechas.ts';
 import { crearHorarioSchema } from '../horarios.ts';
+import { periodoSchema } from '../liquidaciones.ts';
 
 describe('hoyEnEstudio', () => {
   it('devuelve el día en la zona del estudio, no en UTC', () => {
@@ -161,6 +162,32 @@ describe('fechaDiaSchema', () => {
       'La fecha tiene que tener el formato AAAA-MM-DD',
       'La fecha no existe',
     ]);
+  });
+
+  it.each(['0100-01-01', '1899-12-31', '2201-01-01'])('rechaza %s porque el año está fuera de 1900 a 2200', (fecha) => {
+    const resultado = fechaDiaSchema.safeParse(fecha);
+    expect(resultado.success).toBe(false);
+    expect(resultado.error?.issues.map((issue) => issue.message)).toEqual([
+      'El año tiene que estar entre 1900 y 2200',
+    ]);
+  });
+
+  it.each(['1900-01-01', '2200-12-31'])('acepta %s, en el borde del rango', (fecha) => {
+    expect(fechaDiaSchema.safeParse(fecha)).toEqual({ success: true, data: fecha });
+  });
+});
+
+describe('periodoSchema', () => {
+  it.each(['0000-01', '0099-12', '1899-12', '2201-01'])('rechaza %s porque el año está fuera de 1900 a 2200', (periodo) => {
+    const resultado = periodoSchema.safeParse(periodo);
+    expect(resultado.success).toBe(false);
+    expect(resultado.error?.issues.map((issue) => issue.message)).toEqual([
+      'El año tiene que estar entre 1900 y 2200',
+    ]);
+  });
+
+  it.each(['1900-01', '2200-12'])('acepta %s, en el borde del rango', (periodo) => {
+    expect(periodoSchema.safeParse(periodo)).toEqual({ success: true, data: periodo });
   });
 });
 

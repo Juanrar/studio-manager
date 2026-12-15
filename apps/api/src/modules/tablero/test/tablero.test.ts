@@ -26,6 +26,7 @@ import { actualizarAlumno } from '../../alumnos/alumnos.service.ts';
 import { registrarAsistencia } from '../../asistencias/asistencias.service.ts';
 import { registrarPago } from '../../pagos/pagos.service.ts';
 import { agregarPorcentaje } from '../../profesores/profesores.service.ts';
+import { tableroDelMes } from '../tablero.service.ts';
 
 const CINCO_DE_ABRIL = new Date('2026-04-05T15:00:00Z');
 
@@ -277,6 +278,68 @@ describe('GET /api/tablero', () => {
     const respuesta = await get('/api/tablero?periodo=2026-03', cookieRecepcion);
 
     expect(respuesta.statusCode).toBe(403);
+  });
+
+  it('un período con año 0099 responde 400 y no termina el proceso', async () => {
+    const respuesta = await get('/api/tablero?periodo=0099-12');
+
+    expect(respuesta.statusCode).toBe(400);
+    expect(respuesta.json()).toEqual({
+      error: 'Datos inválidos',
+      detalles: [{ campo: 'periodo', mensaje: 'El año tiene que estar entre 1900 y 2200' }],
+    });
+  });
+
+  it('el primer mes del rango responde 200 y compara contra diciembre de 1899', async () => {
+    const respuesta = await get('/api/tablero?periodo=1900-01');
+
+    const sinMovimiento = {
+      ingresos: 0,
+      sueldos: 0,
+      leQuedaAlEstudio: 0,
+      asistencias: 0,
+      alumnosActivos: 0,
+      alumnosNuevos: 0,
+      clasesPerdidas: 0,
+      valorPerdido: 0,
+    };
+    expect(respuesta.statusCode).toBe(200);
+    expect(respuesta.json()).toEqual({
+      periodo: '1900-01',
+      actual: sinMovimiento,
+      anterior: sinMovimiento,
+      porDia: Array.from({ length: 31 }, (_, i) => ({
+        fecha: `1900-01-${String(i + 1).padStart(2, '0')}`,
+        asistencias: 0,
+        cobrado: 0,
+      })),
+      ingresosPorMedio: [],
+      profesores: [
+        {
+          profesor: { id: iaru.id, nombre: 'Iaru', apellido: 'Speroni' },
+          asistencias: 0,
+          montoCalculado: 0,
+          liquidacion: null,
+          asistenciasMesAnterior: 0,
+        },
+        {
+          profesor: { id: erik.id, nombre: 'Erik', apellido: 'Zapata' },
+          asistencias: 0,
+          montoCalculado: 0,
+          liquidacion: null,
+          asistenciasMesAnterior: 0,
+        },
+      ],
+      alumnosPorEstado: { vigente: 1, por_vencer: 1, sin_clases: 1, vencido: 1, sin_pack: 1 },
+    });
+  });
+});
+
+describe('tableroDelMes', () => {
+  it('con un período que no se puede calcular rechaza sin dejar promesas rechazadas sin manejar', async () => {
+    await expect(tableroDelMes('0099-12', '2026-04-05')).rejects.toThrow(
+      'Fecha inválida: 0099-12-01. Se espera YYYY-MM-DD',
+    );
   });
 });
 

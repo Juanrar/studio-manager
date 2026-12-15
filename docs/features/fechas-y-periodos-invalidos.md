@@ -1,6 +1,6 @@
 # Fechas y períodos inválidos
 
-**Estado:** pendiente  
+**Estado:** en curso  
 **Depende de:** verificacion-de-agentes  
 **Listo cuando:** `pnpm test` y `pnpm typecheck` pasan; un período o una fecha con un año fuera de rango responde 400 en la API y cuenta como ausente en la dirección de una pantalla; ninguno termina el proceso de la API ni reemplaza la app por la pantalla de error de React Router.
 
@@ -32,12 +32,18 @@ Hoy `periodoSchema` (`packages/shared/src/liquidaciones.ts:5-7`) acepta los año
 
 El resumen del tablero es peor. `tableroDelMes` (`apps/api/src/modules/tablero/tablero.service.ts:100-106`) arranca `datosDelMes(periodo, hoy)`, que falla. Después, mientras se arma el arreglo de `Promise.all`, `mesAnteriorDe(periodo)` lanza de forma sincrónica. Nadie maneja el rechazo de la primera promesa y Node 22 termina el proceso.
 
-- [ ] Test: `periodoSchema` rechaza `0000-01`, `0099-12`, `1899-12` y `2201-01`, y acepta `1900-01` y `2200-12`.
-- [ ] Test: `fechaDiaSchema` rechaza `0100-01-01`, `1899-12-31` y `2201-01-01`, y acepta `1900-01-01` y `2200-12-31`.
-- [ ] Test: `GET /api/tablero?periodo=0099-12` responde 400 con `periodo` entre los campos.
-- [ ] Test: `GET /api/tablero?periodo=1900-01` responde 200. Su mes anterior, `1899-12`, se calcula sin lanzar.
-- [ ] Test: `GET /api/liquidaciones?periodo=0100-01` y `GET /api/pagos/ingresos?periodo=0100-01` responden 400.
-- [ ] Test: llamado directo con `0099-12`, `tableroDelMes` rechaza y no deja un rechazo sin manejar. Si queda uno, Vitest marca la corrida como fallida.
+- [x] Test: `periodoSchema` rechaza `0000-01`, `0099-12`, `1899-12` y `2201-01`, y acepta `1900-01` y `2200-12`.
+- [x] Test: `fechaDiaSchema` rechaza `0100-01-01`, `1899-12-31` y `2201-01-01`, y acepta `1900-01-01` y `2200-12-31`.
+- [x] Test: `GET /api/tablero?periodo=0099-12` responde 400 con `periodo` entre los campos.
+- [x] Test: `GET /api/tablero?periodo=1900-01` responde 200. Su mes anterior, `1899-12`, se calcula sin lanzar.
+- [x] Test: `GET /api/liquidaciones?periodo=0100-01` y `GET /api/pagos/ingresos?periodo=0100-01` responden 400.
+- [x] Test: llamado directo con `0099-12`, `tableroDelMes` rechaza y no deja un rechazo sin manejar. Si queda uno, Vitest marca la corrida como fallida.
+
+Notas de la ejecución (2026-12-15):
+
+- El test de `GET /api/pagos/ingresos?periodo=0100-01` quedó en `liquidaciones.test.ts` y no en `pagos.test.ts`, porque los tests de ingresos ya viven en ese archivo.
+- Antes del arreglo, `0100-01` respondía 200 con un mes vacío, no 500. El 500 y la caída del proceso eran de los años 0000 a 0099, donde `Date.UTC` convierte el año en 1900 a 1999 y `esFechaDia` rechaza la fecha.
+- El rango vive en `comun.ts`: `sinAnioFueraDeRango` y `MENSAJE_DE_ANIO_FUERA_DE_RANGO`, que usan `fechaDiaSchema` y `periodoSchema`. Solo mira un año de cuatro dígitos al principio, para que un formato inválido siga dando solo los mensajes de formato. Los demás esquemas de fechas de `packages/shared` (`clases.ts`, `horarios.ts`, `pagos.ts`, `profesores.ts`) usan `fechaDiaSchema`, así que heredan el rango.
 
 ### Tarea 2: un período mal formado en la dirección tira la app (L1)
 
@@ -75,7 +81,7 @@ Después del arreglo, una `fecha` que no pasa `fechaDiaSchema` cuenta como ausen
 | `modules/tablero/test/tablero.test.ts`, período `0099-12` | Volver a aceptar los años 0000 a 0099 en `periodoSchema` |
 | `modules/tablero/test/tablero.test.ts`, período `1900-01` | Controlar el rango adentro de las cuentas con días, que rompería el mes anterior |
 | `modules/tablero/test/tablero.test.ts`, `tableroDelMes` sin rechazos sueltos | Volver a calcular `mesAnteriorDe` adentro del arreglo de `Promise.all` |
-| `modules/liquidaciones/test/liquidaciones.test.ts` y `modules/pagos/test/pagos.test.ts`, período `0100-01` | Rechazar solo los años 0000 a 0099 |
+| `modules/liquidaciones/test/liquidaciones.test.ts`, período `0100-01` en liquidaciones y en ingresos | Rechazar solo los años 0000 a 0099 |
 | `features/liquidaciones/test/tablero.test.tsx`, `periodo` mal formado | Volver a pasar `periodo` sin validar a `formatearPeriodo` |
 | `features/liquidaciones/test/tablero.test.tsx`, valores intermedios del selector | Pasar a la dirección cualquier valor no vacío, o pasarlo sin `replace` |
 | `apps/web/src/test/rutas.test.tsx`, error de render | Sacar el `errorElement` |
