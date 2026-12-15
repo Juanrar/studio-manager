@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, type RefObject } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { fechaDiaSchema, horaEnEstudio, hoyEnEstudio, sumarDias, type Clase } from '@studio/shared';
+import { horaEnEstudio, hoyEnEstudio, sumarDias, type Clase } from '@studio/shared';
 import {
   Aviso,
   Avatar,
@@ -13,6 +13,7 @@ import {
   colorDeNombre,
 } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
+import { fechaValida } from '../../lib/direccion.ts';
 import { formatearFechaLarga } from '../../lib/formato.ts';
 import { useAhora } from '../../lib/useAhora.ts';
 import { useAgenda } from './api.ts';
@@ -63,11 +64,6 @@ export function AgendaPage() {
       )}
     </Pagina>
   );
-}
-
-function fechaValida(valor: string | null): string | undefined {
-  const resultado = fechaDiaSchema.safeParse(valor);
-  return resultado.success ? resultado.data : undefined;
 }
 
 function renglonesDelDia(grupos: GrupoDeClases[], hora: string | null, referenciaDeLinea: RefObject<HTMLLIElement | null>) {

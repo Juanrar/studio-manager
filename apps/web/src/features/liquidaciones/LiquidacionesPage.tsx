@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { hoyEnEstudio, periodoDe, periodoSchema, sumarMeses, type TableroDelMes } from '@studio/shared';
+import { hoyEnEstudio, periodoDe, sumarMeses, type TableroDelMes } from '@studio/shared';
 import { Aviso, Cargando, Entrada, Pagina, Pestanas, type Pestana } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
+import { periodoValido } from '../../lib/direccion.ts';
 import { formatearPeriodo } from '../../lib/formato.ts';
 import { useTablero } from './api.ts';
 import { Estadisticas } from './Estadisticas.tsx';
@@ -33,11 +34,6 @@ function periodoPorDefecto(solapa: IdSolapa): string {
   return periodoDe(solapa === 'resumen' ? hoy : sumarMeses(hoy, -1));
 }
 
-function periodoValido(valor: string | null): string | null {
-  const resultado = periodoSchema.safeParse(valor);
-  return resultado.success ? resultado.data : null;
-}
-
 function profesorDe(valor: string | null): number | null {
   const id = Number(valor);
   return valor !== null && Number.isInteger(id) && id > 0 ? id : null;
@@ -60,7 +56,7 @@ function SelectorDeMes({ periodo, alElegir }: { periodo: string; alElegir: (peri
       onChange={(evento) => {
         setEscrito(evento.target.value);
         const elegido = periodoValido(evento.target.value);
-        if (elegido !== null) alElegir(elegido);
+        if (elegido !== undefined) alElegir(elegido);
       }}
       onBlur={() => setEscrito(periodo)}
     />

@@ -2,7 +2,6 @@ import { useCallback, useRef, useState, type PointerEvent } from 'react';
 import { useSearchParams } from 'react-router';
 import {
   diaSemanaIso,
-  fechaDiaSchema,
   hoyEnEstudio,
   lunesDe,
   primerDiaDelMes,
@@ -14,6 +13,7 @@ import {
 } from '@studio/shared';
 import { Aviso, Boton, BotonIcono, Flotante, Icono, Pagina, type Ancla } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
+import { fechaValida } from '../../lib/direccion.ts';
 import { useSesion } from '../auth/api.ts';
 import { formatearDiaYMes, formatearMes, nombreDelDia, nombreDelMes } from '../../lib/formato.ts';
 import { useBorrarClase, useCambiarClase, useCambiarHorario, useClasesDelRango, useCrearClaseUnica, useCrearHorario } from './api.ts';
@@ -111,11 +111,6 @@ const tituloDe = (clase: { estilo: string; nivel: string | null }) =>
 function comoHorario(datos: ActualizarClaseInput): ActualizarHorarioInput {
   const { fecha, estado: _estado, ...resto } = datos;
   return fecha === undefined ? resto : { ...resto, diaSemana: diaSemanaIso(fecha) };
-}
-
-function fechaValida(valor: string | null): string | null {
-  const resultado = fechaDiaSchema.safeParse(valor);
-  return resultado.success ? resultado.data : null;
 }
 
 function anterioresDe(clase: Clase, datos: ActualizarClaseInput): ActualizarClaseInput {
@@ -345,7 +340,7 @@ export function GrillaPage() {
                 aria-pressed={vista === opcion.id}
                 onClick={() => {
                   setEditor(null);
-                  ir({ vista: opcion.id, fecha: fechaValida(parametros.get('fecha')) ?? undefined });
+                  ir({ vista: opcion.id, fecha: fechaValida(parametros.get('fecha')) });
                 }}
                 className={`h-7 rounded-md px-3.5 font-medium ${
                   vista === opcion.id ? 'bg-resalte text-texto shadow-sm shadow-black/40' : 'text-apagado hover:text-texto'

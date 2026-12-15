@@ -73,7 +73,7 @@ Después del arreglo, la grilla lee `?fecha=` con `fechaDiaSchema`, y una fecha 
 
 Notas de la ejecución (2026-12-15):
 
-- `fechaValida` (en `GrillaPage.tsx`) lee `?fecha=` con `fechaDiaSchema.safeParse`, igual que `periodoValido` en Liquidaciones. La grilla no lee otras fechas de la dirección ni del estado de navegación.
+- `fechaValida` lee `?fecha=` con `fechaDiaSchema.safeParse`, igual que `periodoValido` en Liquidaciones. Las dos viven en `apps/web/src/lib/direccion.ts` y devuelven `undefined` cuando el valor no pasa el esquema. La grilla no lee otras fechas de la dirección ni del estado de navegación.
 - Al cambiar de vista, la grilla copiaba `?fecha=` tal cual a la dirección nueva, también una fecha inválida que la pantalla no mostraba. Ahora copia solo una fecha que pasa `fechaValida`. Lo encontró la revisión de la tarea y se arregló en un commit aparte.
 - Una fecha válida cerca del borde arma un período que sale del rango: `/grilla?fecha=2200-12-31` pide la semana del `2200-12-29` al `2201-01-04`, y la API responde 400 a `hasta`. La pantalla muestra el aviso "Datos inválidos" con el menú, las flechas y "Volver a esta semana", sin tirar la app. Pasa lo mismo con `/grilla?vista=mes&fecha=2200-12-01`. En ese caso la flecha siguiente sigue activa, porque `ultimoPeriodo` sale de las clases que no llegaron, y lleva a `?fecha=2201-01-05`, que cae en hoy. La flecha anterior desde `1900-01-01` hace lo mismo hacia 1899. No se arregló: solo se llega escribiendo la dirección a mano, y con datos de la API la flecha siguiente se apaga en el horizonte. Si hiciera falta, se acotan `periodo.desde` y `periodo.hasta` a `1900-01-01` y `2200-12-31` antes de pedir las clases.
 
@@ -87,7 +87,8 @@ Después del arreglo, una `fecha` que no pasa `fechaDiaSchema` cuenta como ausen
 
 Notas de la ejecución (2026-12-15):
 
-- `fechaValida` (en `AgendaPage.tsx`) lee `?fecha=` con `fechaDiaSchema.safeParse`, igual que la de la grilla. Quedó una copia en cada pantalla en lugar de moverla a `lib/`: son tres líneas y la de la agenda devuelve `undefined`, que es lo que espera `useAgenda`.
+- La agenda usa `fechaValida` de `lib/direccion.ts`, la misma que la grilla. Al principio quedó una copia en cada pantalla, una que devolvía `null` y otra `undefined`. La revisión de la tarea pidió unificarlas, y en el mismo commit `periodoValido` pasó de `LiquidacionesPage.tsx` a ese archivo.
+- Desde una fecha válida en el borde, la flecha lleva fuera del rango: "Día siguiente" desde `/agenda?fecha=2200-12-31` deja `?fecha=2201-01-01`, y "Día anterior" desde `1900-01-01` deja `?fecha=1899-12-31`. La pantalla muestra hoy, con "Hoy" y las flechas, mientras la dirección muestra otra fecha. No se arregló, igual que en la grilla: solo se llega escribiendo la dirección a mano. Si hiciera falta, se deshabilita la flecha cuando el día siguiente o el anterior no pasa `fechaDiaSchema`.
 - La agenda no copia `?fecha=` a otra dirección. Las flechas parten de `desde` de la respuesta de la API, "Hoy" borra el parámetro y el enlace "Agenda" de `/clases/:id` usa la fecha de la clase.
 
 ## Tests
@@ -108,6 +109,7 @@ Notas de la ejecución (2026-12-15):
 | `features/grilla/test/grilla-vistas.test.tsx`, años 0100 y 9999 | Volver a filtrar `?fecha=` solo con `esFechaDia` |
 | `features/grilla/test/grilla-vistas.test.tsx`, cambiar de vista con un año fuera de rango | Volver a copiar `?fecha=` sin validar al cambiar de vista |
 | `features/agenda/test/agenda.test.tsx`, fecha inválida | Volver a mandar a la API la fecha sin validar |
+| `apps/web/src/lib/test/direccion.test.ts`, `fechaValida` y `periodoValido` | Validar la dirección con `esFechaDia` o con una expresión regular en lugar de los esquemas de `shared`, o devolver el valor crudo cuando no pasa |
 
 ## Verificación final
 
