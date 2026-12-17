@@ -38,12 +38,21 @@ Hoy `actualizarHorario` (`apps/api/src/modules/horarios/horarios.service.ts:24-4
 
 Después del arreglo, `actualizarHorario` recibe el momento actual (`app.reloj()`), y la propagación y la baja dejan afuera las clases que ya empezaron. Una clase que con el cambio quedaría en un momento que ya pasó no se mueve, como hoy pasa con un día anterior a hoy (`clases.service.ts:120`).
 
-- [ ] Test: el martes 10 a las 22, pasar el horario al jueves deja la clase del 10 en el 10 con la asistencia de Martina, y pasa al jueves las clases desde el 17.
-- [ ] Test: el martes 10 a las 22, cambiar el titular a Lucía deja la clase del 10 con Erik y la asistencia con 5000 bp. El detalle de marzo de Erik trae `{ fecha: '2026-03-10', asistentes: 1, monto: 650 }` y el de Lucía no trae esa clase.
-- [ ] Test: el martes 10 a las 22, dar de baja el horario responde 200, conserva la clase del 10 con la asistencia y borra las clases desde el 17.
-- [ ] Test: el martes 10 a las 12, pasar el horario al jueves sigue moviendo la clase de las 19 al 12 con su asistencia, como pide `clases-por-adelantado.md`.
-- [ ] Test: el martes 10 a las 22, cambiar la hora de inicio del horario no cambia la de la clase del 10.
-- [ ] La regla 3 de `docs/estructura de base de datos.md`, que dice "desde hoy", dice desde la primera clase que no empezó.
+- [x] Test: el martes 10 a las 22, pasar el horario al jueves deja la clase del 10 en el 10 con la asistencia de Martina, y pasa al jueves las clases desde el 17.
+- [x] Test: el martes 10 a las 22, cambiar el titular a Lucía deja la clase del 10 con Erik y la asistencia con 5000 bp. El detalle de marzo de Erik trae `{ fecha: '2026-03-10', asistentes: 1, monto: 650 }` y el de Lucía no trae esa clase.
+- [x] Test: el martes 10 a las 22, dar de baja el horario responde 200, conserva la clase del 10 con la asistencia y borra las clases desde el 17.
+- [x] Test: el martes 10 a las 12, pasar el horario al jueves sigue moviendo la clase de las 19 al 12 con su asistencia, como pide `clases-por-adelantado.md`.
+- [x] Test: el martes 10 a las 22, cambiar la hora de inicio del horario no cambia la de la clase del 10.
+- [x] La regla 3 de `docs/estructura de base de datos.md`, que dice "desde hoy", dice desde la primera clase que no empezó.
+
+#### Notas de la tarea 1
+
+- Una clase empezó si su `horaInicio` es igual o anterior a la hora actual del estudio, en minutos: a las 19:00 la clase de las 19:00 ya empezó. La cuenta es `yaEmpezo` de `packages/shared/src/fechas.ts`, con `momentoEnEstudio`, que junta `hoyEnEstudio` y `horaEnEstudio`.
+- `actualizarHorario` recibe el instante (`app.reloj()`) y arma el momento con `config.tzEstudio`. `seguirAlHorario` y `quitarClasesDesde` reciben ese momento además del día de corte, y dejan afuera las clases que ya empezaron.
+- `quitarClasesDesde` ahora lee las clases desde el corte, filtra las que empezaron y cuenta las asistencias y borra solo esas clases, por id. La tarea 4 bloquea esa lectura.
+- Se sumó un test que el plan no tenía: el martes 10 a las 12, adelantar el horario a las 11 deja la clase del 10 a las 19. Es la regla de "una clase que con el cambio quedaría en un momento que ya pasó no se mueve".
+- La regla 4 de `docs/estructura de base de datos.md` (la baja) también decía "desde hoy" y se cambió igual que la 3.
+- El test de la baja a la noche quedó en `propagacion.test.ts`, junto a los otros de la baja por `PATCH`, y no en `horarios.test.ts`.
 
 ### Tarea 2: cada clase recuerda a su titular (C22)
 
@@ -107,9 +116,12 @@ Después del arreglo, `generarClases` no crea clases con fecha anterior a hoy.
 |---|---|
 | `modules/horarios/test/propagacion.test.ts`, cambio de día a la noche | Volver a usar hoy como corte sin mirar la hora |
 | `modules/horarios/test/propagacion.test.ts`, cambio de titular a la noche | Lo mismo, en el titular y el porcentaje de la asistencia |
-| `modules/horarios/test/horarios.test.ts`, baja a la noche | Volver a contar como anotados a los de una clase que ya empezó |
+| `modules/horarios/test/propagacion.test.ts`, baja a la noche | Volver a contar como anotados a los de una clase que ya empezó |
 | `modules/horarios/test/propagacion.test.ts`, cambio de día antes de la clase | Cortar en el día siguiente en lugar de en la primera clase que no empezó |
 | `modules/horarios/test/propagacion.test.ts`, cambio de hora a la noche | Dejar afuera del corte solo el día y el titular |
+| `modules/horarios/test/propagacion.test.ts`, adelantar la hora a las 11 al mediodía | Mirar solo el día al decidir si la clase queda en un momento que ya pasó |
+| `packages/shared/src/test/fechas.test.ts`, `momentoEnEstudio` | Tomar la hora en UTC en lugar de en la zona del estudio |
+| `packages/shared/src/test/fechas.test.ts`, `yaEmpezo` | Comparar solo el día, o la hora sin el día |
 | `modules/clases/test/clases.test.ts`, titular guardado al generar | No copiar el titular a la clase, o copiarlo en una clase única |
 | `modules/clases/test/clases.test.ts`, titular después del cambio | Volver a leer el titular del horario |
 | `modules/clases/test/clases.test.ts`, volver al titular de la clase | Que "Volver a" use el titular del horario |

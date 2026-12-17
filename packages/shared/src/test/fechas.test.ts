@@ -7,10 +7,12 @@ import {
   horaEnEstudio,
   hoyEnEstudio,
   lunesDe,
+  momentoEnEstudio,
   primerDiaDelMes,
   sumarDias,
   sumarMeses,
   sumarUnMes,
+  yaEmpezo,
 } from '../fechas.ts';
 import { crearHorarioSchema } from '../horarios.ts';
 import { periodoSchema } from '../liquidaciones.ts';
@@ -116,6 +118,30 @@ describe('horaEnEstudio', () => {
 
   it('escribe la medianoche como 00:00, no como 24:00', () => {
     expect(horaEnEstudio(new Date('2026-03-10T03:00:00Z'))).toBe('00:00');
+  });
+});
+
+describe('momentoEnEstudio', () => {
+  it('devuelve el día y la hora en la zona del estudio', () => {
+    expect(momentoEnEstudio(new Date('2026-03-11T01:00:00Z'))).toEqual({ dia: '2026-03-10', hora: '22:00' });
+  });
+});
+
+describe('yaEmpezo', () => {
+  const martesALas22 = { dia: '2026-03-10', hora: '22:00' };
+
+  it('una clase de un día anterior ya empezó, aunque su hora sea posterior', () => {
+    expect(yaEmpezo({ fecha: '2026-03-09', horaInicio: '23:00' }, martesALas22)).toBe(true);
+  });
+
+  it('una clase de hoy empezó si su hora de inicio llegó', () => {
+    expect(yaEmpezo({ fecha: '2026-03-10', horaInicio: '19:00' }, martesALas22)).toBe(true);
+    expect(yaEmpezo({ fecha: '2026-03-10', horaInicio: '22:00' }, martesALas22)).toBe(true);
+    expect(yaEmpezo({ fecha: '2026-03-10', horaInicio: '22:30' }, martesALas22)).toBe(false);
+  });
+
+  it('una clase de un día posterior no empezó, aunque su hora sea anterior', () => {
+    expect(yaEmpezo({ fecha: '2026-03-11', horaInicio: '08:00' }, martesALas22)).toBe(false);
   });
 });
 

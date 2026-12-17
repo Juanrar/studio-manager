@@ -1,4 +1,4 @@
-import { and, asc, count, eq, gte, lte, not, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, eq, gte, inArray, lte, not, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { Clase, EstadoClase } from '@studio/shared';
 import type { Ejecutor } from '../../db/client.ts';
@@ -151,9 +151,15 @@ export async function sinCambiosPropiosDesde(
   ej: Ejecutor,
   horarioId: number,
   desde: FechaDia,
-): Promise<{ id: number; semana: FechaDia; fecha: FechaDia; profesorId: number }[]> {
+): Promise<{ id: number; semana: FechaDia; fecha: FechaDia; horaInicio: string; profesorId: number }[]> {
   return ej
-    .select({ id: clase.id, semana: clase.semana, fecha: clase.fecha, profesorId: clase.profesorId })
+    .select({
+      id: clase.id,
+      semana: clase.semana,
+      fecha: clase.fecha,
+      horaInicio: horaHHMM(clase.horaInicio),
+      profesorId: clase.profesorId,
+    })
     .from(clase)
     .innerJoin(horario, eq(horario.id, clase.horarioId))
     .where(and(eq(clase.horarioId, horarioId), gte(clase.fecha, desde), not(difiereDeSuHorario)))
@@ -181,17 +187,31 @@ export async function hayAnotadosConPackQueVenceAntes(ej: Ejecutor, claseId: num
   return fila !== undefined;
 }
 
-export async function primeraConAsistenciasDesde(ej: Ejecutor, horarioId: number, desde: FechaDia): Promise<FechaDia | null> {
+export async function delHorarioDesde(
+  ej: Ejecutor,
+  horarioId: number,
+  desde: FechaDia,
+): Promise<{ id: number; fecha: FechaDia; horaInicio: string }[]> {
+  return ej
+    .select({ id: clase.id, fecha: clase.fecha, horaInicio: horaHHMM(clase.horaInicio) })
+    .from(clase)
+    .where(and(eq(clase.horarioId, horarioId), gte(clase.fecha, desde)))
+    .orderBy(asc(clase.fecha));
+}
+
+export async function primeraConAsistencias(ej: Ejecutor, ids: number[]): Promise<FechaDia | null> {
+  if (ids.length === 0) return null;
   const [fila] = await ej
     .select({ fecha: clase.fecha })
     .from(clase)
     .innerJoin(asistencia, eq(asistencia.claseId, clase.id))
-    .where(and(eq(clase.horarioId, horarioId), gte(clase.fecha, desde)))
+    .where(inArray(clase.id, ids))
     .orderBy(asc(clase.fecha))
     .limit(1);
   return fila?.fecha ?? null;
 }
 
-export async function borrarDesde(ej: Ejecutor, horarioId: number, desde: FechaDia): Promise<void> {
-  await ej.delete(clase).where(and(eq(clase.horarioId, horarioId), gte(clase.fecha, desde)));
+export async function borrarVarias(ej: Ejecutor, ids: number[]): Promise<void> {
+  if (ids.length === 0) return;
+  await ej.delete(clase).where(inArray(clase.id, ids));
 }

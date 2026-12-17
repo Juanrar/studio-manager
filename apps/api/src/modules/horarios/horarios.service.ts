@@ -1,7 +1,8 @@
 import type { ActualizarHorarioInput, CrearHorarioInput, Horario } from '@studio/shared';
+import { config } from '../../config.ts';
 import { db, type Ejecutor } from '../../db/client.ts';
 import { NoEncontradoError, ReglaDeNegocioError } from '../../lib/errores.ts';
-import { lunesDe, semanasDelHorizonte, type FechaDia } from '../../lib/fechas.ts';
+import { lunesDe, momentoEnEstudio, semanasDelHorizonte, type FechaDia } from '../../lib/fechas.ts';
 import { sinIndefinidos } from '../../lib/objetos.ts';
 import { esViolacionCheck } from '../../lib/postgres.ts';
 import { adoptarClaseUnica, crearClasesQueFaltan, quitarClasesDesde, seguirAlHorario } from '../clases/clases.service.ts';
@@ -21,20 +22,22 @@ export async function crearHorarioEn(ej: Ejecutor, datos: CrearHorarioInput, hoy
   return creado;
 }
 
-export async function actualizarHorario(id: number, datos: ActualizarHorarioInput, hoy: FechaDia): Promise<Horario> {
+export async function actualizarHorario(id: number, datos: ActualizarHorarioInput, instante: Date): Promise<Horario> {
+  const ahora = momentoEnEstudio(instante, config.tzEstudio);
+  const hoy = ahora.dia;
   return db.transaction(async (tx) => {
     const viejo = await obtenerHorario(id, tx);
     const { activo, desde, ...cambios } = datos;
     const inicio = desde !== undefined && desde > hoy ? desde : hoy;
 
     if (Object.values(cambios).some((valor) => valor !== undefined)) {
-      await seguirAlHorario(tx, id, inicio, hoy, async () => {
+      await seguirAlHorario(tx, id, inicio, ahora, async () => {
         const nuevo = await actualizarFila(tx, id, cambios);
-        return { diaSemana: nuevo.diaSemana, profesorId: nuevo.profesor.id };
+        return { diaSemana: nuevo.diaSemana, horaInicio: nuevo.horaInicio, profesorId: nuevo.profesor.id };
       });
     }
     if (activo === false && viejo.activo) {
-      await quitarClasesDesde(tx, viejo, inicio);
+      await quitarClasesDesde(tx, viejo, inicio, ahora);
       await actualizarFila(tx, id, { activo: false });
     }
     if (activo === true && !viejo.activo) {

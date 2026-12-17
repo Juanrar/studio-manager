@@ -2,11 +2,11 @@ import { asc, eq } from 'drizzle-orm';
 import type { Clase, Profesor } from '@studio/shared';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
-import { ADMIN, RECEPCION, crearAppDeTest, crearUsuarioDeTest, loguear } from '../../../../test/app.ts';
+import { ADMIN, RECEPCION, crearAppDeTest, crearUsuarioDeTest, loguear, relojFijo } from '../../../../test/app.ts';
 import { levantarBaseDeTest, type BaseDeTest } from '../../../../test/db.ts';
 import { crearAlumnoDeTest, crearClaseDeTest, crearHorarioDeTest, crearPackDeTest, crearProfesorDeTest } from '../../../../test/fabricas.ts';
 import { db } from '../../../db/client.ts';
-import { clase } from '../../../db/schema.ts';
+import { asistencia, clase } from '../../../db/schema.ts';
 import { registrarAsistencia } from '../../asistencias/asistencias.service.ts';
 import { actualizarClase } from '../../clases/clases.service.ts';
 import { registrarPago } from '../../pagos/pagos.service.ts';
@@ -114,7 +114,7 @@ describe('generarClases', () => {
 
   it('un horario dado de baja no genera clases', async () => {
     const salsa = await salsaDelJueves();
-    await actualizarHorario(salsa.id, { activo: false }, HOY);
+    await actualizarHorario(salsa.id, { activo: false }, new Date(`${HOY}T15:00:00Z`));
 
     expect(await generarClases(db, HOY)).toBe(0);
     expect(await clasesGuardadas()).toEqual([]);
@@ -170,6 +170,16 @@ describe('PATCH /api/horarios/:id', () => {
     '2026-04-21',
     '2026-04-28',
   ];
+  const JUEVES_DESDE_EL_12 = [
+    '2026-03-12',
+    '2026-03-19',
+    '2026-03-26',
+    '2026-04-02',
+    '2026-04-09',
+    '2026-04-16',
+    '2026-04-23',
+    '2026-04-30',
+  ];
   let app: FastifyInstance;
   let cookie: string;
   let hipHop: { id: number };
@@ -203,6 +213,21 @@ describe('PATCH /api/horarios/:id', () => {
     const ahora = new Date(`${MARTES}T15:00:00Z`);
     await registrarPago({ alumnoId: martina.id, packId: pack.id, medio: 'efectivo' }, recepcion.id, ahora, MARTES);
     await registrarAsistencia((await claseDel(fecha)).id, { alumnoId: martina.id }, recepcion.id, ahora, MARTES);
+  }
+
+  function asistenciasGuardadas() {
+    return db
+      .select({ fecha: clase.fecha, profesorId: clase.profesorId, porcentajeBp: asistencia.porcentajeBp })
+      .from(asistencia)
+      .innerJoin(clase, eq(clase.id, asistencia.claseId));
+  }
+
+  function detalleDeMarzo(profesorId: number) {
+    return app.inject({
+      method: 'GET',
+      url: `/api/liquidaciones/detalle?profesorId=${profesorId}&periodo=2026-03`,
+      headers: { cookie },
+    });
   }
 
   it('cambiar la hora cambia las clases desde hoy, salvo la que tiene suplente y la de la semana pasada', async () => {
@@ -366,6 +391,103 @@ describe('PATCH /api/horarios/:id', () => {
         tieneCambios: false,
       },
     ]);
+  });
+
+  it('el martes 10 a las 12, pasar el horario al jueves mueve la clase de las 19 al 12 con su asistencia', async () => {
+    await anotarAMartinaEl(MARTES);
+
+    const respuesta = await cambiarHorario({ diaSemana: 4 });
+
+    expect(respuesta.statusCode).toBe(200);
+    expect((await clasesGuardadas()).map((c) => c.fecha)).toEqual(['2026-03-03', ...JUEVES_DESDE_EL_12]);
+    expect(await asistenciasGuardadas()).toEqual([{ fecha: '2026-03-12', profesorId: erik.id, porcentajeBp: 5000 }]);
+  });
+
+  it('el martes 10 a las 12, adelantar la hora a las 11 deja la clase del 10 a las 19', async () => {
+    const respuesta = await cambiarHorario({ horaInicio: '11:00', horaFin: '12:30' });
+
+    expect(respuesta.statusCode).toBe(200);
+    expect((await clasesGuardadas()).map((c) => `${c.fecha} ${c.horaInicio}`)).toEqual([
+      '2026-03-03 19:00:00',
+      '2026-03-10 19:00:00',
+      ...MARTES_DEL_HORIZONTE.slice(1).map((fecha) => `${fecha} 11:00:00`),
+    ]);
+  });
+
+  describe('el martes 10 a las 22, con la clase de las 19 ya dada', () => {
+    beforeEach(async () => {
+      await app.close();
+      app = await crearAppDeTest({ reloj: relojFijo(new Date('2026-03-11T01:00:00Z')) });
+      cookie = await loguear(app, ADMIN.email, ADMIN.password);
+    });
+
+    it('pasar el horario al jueves deja la clase del 10 con la asistencia de Martina y pasa al jueves las clases desde el 17', async () => {
+      await anotarAMartinaEl(MARTES);
+
+      const respuesta = await cambiarHorario({ diaSemana: 4 });
+
+      expect(respuesta.statusCode).toBe(200);
+      expect((await clasesGuardadas()).map((c) => c.fecha)).toEqual(['2026-03-03', MARTES, ...JUEVES_DESDE_EL_12.slice(1)]);
+      expect(await asistenciasGuardadas()).toEqual([{ fecha: MARTES, profesorId: erik.id, porcentajeBp: 5000 }]);
+    });
+
+    it('cambiar el titular a Lucía deja la clase del 10 y su asistencia con Erik, y su liquidación de marzo', async () => {
+      const lucia = await crearProfesorDeTest({ nombre: 'Lucía', apellido: 'Paz', porcentajeBp: 6000 });
+      await anotarAMartinaEl(MARTES);
+      const delDiez = await claseDel(MARTES);
+
+      const respuesta = await cambiarHorario({ profesorId: lucia.id });
+
+      expect(respuesta.statusCode).toBe(200);
+      expect(await claseDel(MARTES)).toEqual({
+        id: delDiez.id,
+        horarioId: hipHop.id,
+        semana: '2026-03-09',
+        fecha: MARTES,
+        horaInicio: '19:00:00',
+        horaFin: '20:30:00',
+        estilo: 'Hip-Hop',
+        nivel: 'Inicial',
+        profesorId: erik.id,
+        estado: 'programada',
+      });
+      expect(await asistenciasGuardadas()).toEqual([{ fecha: MARTES, profesorId: erik.id, porcentajeBp: 5000 }]);
+      expect((await detalleDeMarzo(erik.id)).json()).toEqual({
+        items: [{ claseId: delDiez.id, fecha: MARTES, estilo: 'Hip-Hop', asistentes: 1, monto: 650 }],
+      });
+      expect((await detalleDeMarzo(lucia.id)).json()).toEqual({ items: [] });
+    });
+
+    it('dar de baja el horario conserva la clase del 10 con su asistencia y borra las clases desde el 17', async () => {
+      await anotarAMartinaEl(MARTES);
+
+      const respuesta = await cambiarHorario({ activo: false });
+
+      expect(respuesta.statusCode).toBe(200);
+      expect(respuesta.json()).toEqual({
+        id: hipHop.id,
+        estilo: 'Hip-Hop',
+        nivel: 'Inicial',
+        diaSemana: 2,
+        horaInicio: '19:00',
+        horaFin: '20:30',
+        profesor: { id: erik.id, nombre: 'Erik', apellido: 'Zapata' },
+        activo: false,
+      });
+      expect((await clasesGuardadas()).map((c) => c.fecha)).toEqual(['2026-03-03', MARTES]);
+      expect(await asistenciasGuardadas()).toEqual([{ fecha: MARTES, profesorId: erik.id, porcentajeBp: 5000 }]);
+    });
+
+    it('cambiar la hora de inicio no cambia la de la clase del 10', async () => {
+      const respuesta = await cambiarHorario({ horaInicio: '20:00' });
+
+      expect(respuesta.statusCode).toBe(200);
+      expect((await clasesGuardadas()).map((c) => `${c.fecha} ${c.horaInicio}`)).toEqual([
+        '2026-03-03 19:00:00',
+        '2026-03-10 19:00:00',
+        ...MARTES_DEL_HORIZONTE.slice(1).map((fecha) => `${fecha} 20:00:00`),
+      ]);
+    });
   });
 
   it('quitar de todas desde una semana borra esa semana y las siguientes, y deja las anteriores', async () => {

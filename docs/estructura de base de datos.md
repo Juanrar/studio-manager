@@ -398,8 +398,8 @@ La base no puede validar todas las reglas con `check`. Estas quedan en el backen
 
 1. Cada horario activo tiene su clase en cada semana del horizonte, desde su `vigente_desde`: de la semana actual a la que contiene el último día del mes siguiente. La API las crea al arrancar, cada hora y al crear o reactivar un horario. Nunca pisa una clase que ya existe.
 2. Una clase tiene cambios propios si su día, sus horas, su estilo, su nivel, su profesor o su estado difieren de su horario. Se calcula, no se guarda, y solo de la semana actual en adelante.
-3. Cambiar un horario cambia sus clases desde hoy que todavía son iguales a él. Una clase de esta semana no pasa a un día que ya pasó. Si un alumno anotado tiene un pack que vence antes de la fecha nueva, no cambia nada.
-4. Dar de baja un horario borra sus clases desde hoy. Si alguna tiene un alumno anotado, no se puede.
+3. Cambiar un horario cambia sus clases que todavía son iguales a él, desde la primera que no empezó. Una clase empezó si su fecha es anterior a hoy, o si es hoy y su hora de inicio ya llegó en la zona del estudio. Una clase no pasa a un momento que ya pasó. Si un alumno anotado tiene un pack que vence antes de la fecha nueva, no cambia nada.
+4. Dar de baja un horario borra sus clases desde la primera que no empezó. Si alguna de esas tiene un alumno anotado, no se puede.
 
 **Cancelar una clase**
 
