@@ -117,6 +117,30 @@ describe('PATCH /api/horarios/:id', () => {
     expect(respuesta.statusCode).toBe(422);
     expect(respuesta.json()).toEqual({ error: 'La hora de fin tiene que ser posterior a la de inicio' });
   });
+
+  it('con el titular dado de baja, editar el horario mandando su profesorId responde 200', async () => {
+    const horario = await crearHorarioDeTest(erik.id, HIP_HOP_MARTES);
+    await actualizarProfesor(erik.id, { activo: false }, hoyEnEstudio(AHORA));
+
+    const respuesta = await app.inject({
+      method: 'PATCH',
+      url: `/api/horarios/${horario.id}`,
+      payload: { profesorId: erik.id, horaFin: '21:00' },
+      headers: { cookie: cookieAdmin },
+    });
+
+    expect(respuesta.statusCode).toBe(200);
+    expect(respuesta.json()).toEqual({
+      id: horario.id,
+      estilo: 'Hip-Hop',
+      nivel: 'Inicial',
+      diaSemana: 2,
+      horaInicio: '19:00',
+      horaFin: '21:00',
+      profesor: { id: erik.id, nombre: 'Erik', apellido: 'Zapata' },
+      activo: true,
+    });
+  });
 });
 
 describe('GET /api/horarios', () => {

@@ -48,7 +48,7 @@ export async function actualizarClase(id: number, datos: ActualizarClaseInput, h
     if (datos.profesorId !== undefined && datos.profesorId !== actual.profesorId) {
       await verificarMesAbierto(tx, actual.profesorId, actual.fecha);
       await verificarMesAbierto(tx, datos.profesorId, actual.fecha);
-      await verificarProfesorActivo(tx, datos.profesorId);
+      if (datos.profesorId !== actual.profesorTitularId) await verificarProfesorActivo(tx, datos.profesorId);
       const porcentajeBp = await porcentajeVigente(tx, datos.profesorId, fecha);
       await repo.actualizarPorcentajeDeAsistencias(tx, id, porcentajeBp);
     }

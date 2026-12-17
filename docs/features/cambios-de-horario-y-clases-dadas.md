@@ -89,9 +89,17 @@ Hoy Erik está dado de baja y sigue de titular de su horario. Con eso pasa lo si
 
 Después del arreglo, volver una clase a su titular (el de la tarea 2) no pide que esté activo, y `actualizarFila` verifica el profesor solo si cambia.
 
-- [ ] Test: con Erik dado de baja, poner a Iaru y después volver a Erik responde 200, con `profesor` y `profesorTitular` Erik y sin cambios propios.
-- [ ] Test: con Erik dado de baja, un `PATCH` del horario con el `profesorId` de Erik y otra hora de fin responde 200.
-- [ ] Test: asignarle a una clase un profesor dado de baja que no es su titular sigue respondiendo 422.
+- [x] Test: con Erik dado de baja, poner a Iaru y después volver a Erik responde 200, con `profesor` y `profesorTitular` Erik y sin cambios propios.
+- [x] Test: con Erik dado de baja, un `PATCH` del horario con el `profesorId` de Erik y otra hora de fin responde 200.
+- [x] Test: asignarle a una clase un profesor dado de baja que no es su titular sigue respondiendo 422.
+
+#### Notas de la tarea 3
+
+- `bloquear` de `clases.repository.ts` devuelve también `profesorTitularId`. `actualizarClase` saltea `verificarProfesorActivo` cuando el profesor nuevo es ese titular.
+- `verificarMesAbierto` y `porcentajeVigente` no cambiaron. La baja de un profesor no toca sus porcentajes ni sus liquidaciones, así que volver a Erik deja la asistencia con el porcentaje de Erik en la fecha de la clase. El test pone a Iaru con 4000 bp: si el porcentaje no volviera, el detalle de Erik traería $520 en lugar de $650.
+- `actualizarFila` recibe el horario viejo y verifica el profesor solo si `profesorId` es distinto de su titular actual.
+- El test del 422 con un profesor dado de baja que no es el titular pasaba antes del arreglo, porque cuida que la verificación siga. Se lo vio en rojo desactivando a mano la verificación en `actualizarClase`.
+- La web no necesitó cambios para destrabar los tres casos. "Volver a" de `EditarClase.tsx` manda el id del titular, que ahora se acepta. La grilla manda el borrador entero con `profesorId`: la clase no verifica un profesor que no cambia, y "Aplicar a todas" manda el titular al horario, que ahora tampoco se verifica. Queda un detalle en Horarios: el selector "Profesor titular" lista solo los profesores activos, así que con Erik dado de baja muestra "Elegí un profesor". El formulario manda igual el id de Erik, porque react-hook-form envía el valor inicial si nadie toca el campo; se dedujo leyendo el código, sin probarlo en el navegador. Arreglarlo es sumar el titular del horario a las opciones, como hace `EditarClase.tsx`.
 
 ### Tarea 4: la baja de un horario compite con la tarea de cada hora y con una asistencia (C13)
 

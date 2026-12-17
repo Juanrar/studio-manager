@@ -9,6 +9,7 @@ import { db } from '../../../db/client.ts';
 import { clase } from '../../../db/schema.ts';
 import { registrarAsistencia } from '../../asistencias/asistencias.service.ts';
 import { registrarPago } from '../../pagos/pagos.service.ts';
+import { actualizarProfesor } from '../../profesores/profesores.service.ts';
 import { actualizarClase } from '../clases.service.ts';
 import { generarClases } from '../../horarios/horarios.service.ts';
 
@@ -782,6 +783,71 @@ describe('el titular de cada clase', () => {
         fecha: '2026-03-31',
         profesor: luciaResumen(),
         profesorTitular: luciaResumen(),
+      });
+    });
+  });
+
+  describe('con Erik dado de baja', () => {
+    let delDiecisiete: number;
+
+    beforeEach(async () => {
+      await generarClases(db, MARTES);
+      delDiecisiete = await claseDe(hipHopMartes.id, '2026-03-17');
+    });
+
+    function cambiarLaClase(cambios: Record<string, unknown>) {
+      return app.inject({ method: 'PATCH', url: `/api/clases/${delDiecisiete}`, payload: cambios, headers: { cookie } });
+    }
+
+    it('con Iaru puesta por error, volver a Erik responde 200 y la asistencia vuelve a su porcentaje', async () => {
+      const iaru = await crearProfesorDeTest({ nombre: 'Iaru', apellido: 'Speroni', porcentajeBp: 4000 });
+      const recepcion = await crearUsuarioDeTest({ ...RECEPCION, email: 'otra@estudio.test' });
+      const martina = await crearAlumnoDeTest({ nombre: 'Martina', apellido: 'García' });
+      const pack = await crearPackDeTest({ nombre: 'Pack x4', cantidadClases: 4, precio: 5200 });
+      const ahora = new Date(`${MARTES}T15:00:00Z`);
+      await registrarPago({ alumnoId: martina.id, packId: pack.id, medio: 'efectivo' }, recepcion.id, ahora, MARTES);
+      await registrarAsistencia(delDiecisiete, { alumnoId: martina.id }, recepcion.id, ahora, MARTES);
+      await actualizarProfesor(erik.id, { activo: false }, MARTES);
+      expect((await cambiarLaClase({ profesorId: iaru.id })).statusCode).toBe(200);
+
+      const respuesta = await cambiarLaClase({ profesorId: erik.id });
+
+      expect(respuesta.statusCode).toBe(200);
+      expect(respuesta.json()).toEqual({
+        ...hipHopSinCambios(),
+        id: delDiecisiete,
+        fecha: '2026-03-17',
+        profesor: erikResumen(),
+        profesorTitular: erikResumen(),
+        asistentes: 1,
+      });
+      const detalleDeMarzo = (profesorId: number) =>
+        app.inject({
+          method: 'GET',
+          url: `/api/liquidaciones/detalle?profesorId=${profesorId}&periodo=2026-03`,
+          headers: { cookie: cookieAdmin },
+        });
+      expect((await detalleDeMarzo(iaru.id)).json()).toEqual({ items: [] });
+      expect((await detalleDeMarzo(erik.id)).json()).toEqual({
+        items: [{ claseId: delDiecisiete, fecha: '2026-03-17', estilo: 'Hip-Hop', asistentes: 1, monto: 650 }],
+      });
+    });
+
+    it('asignarle otro profesor dado de baja que no es su titular sigue respondiendo 422', async () => {
+      const iaru = await crearProfesorDeTest({ nombre: 'Iaru', apellido: 'Speroni' });
+      await actualizarProfesor(erik.id, { activo: false }, MARTES);
+      await actualizarProfesor(iaru.id, { activo: false }, MARTES);
+
+      const respuesta = await cambiarLaClase({ profesorId: iaru.id });
+
+      expect(respuesta.statusCode).toBe(422);
+      expect(respuesta.json()).toEqual({ error: 'El profesor Iaru Speroni está dado de baja' });
+      expect((await app.inject({ method: 'GET', url: `/api/clases/${delDiecisiete}`, headers: { cookie } })).json()).toEqual({
+        ...hipHopSinCambios(),
+        id: delDiecisiete,
+        fecha: '2026-03-17',
+        profesor: erikResumen(),
+        profesorTitular: erikResumen(),
       });
     });
   });

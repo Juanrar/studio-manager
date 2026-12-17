@@ -124,6 +124,7 @@ export type ClaseBloqueada = {
   fecha: FechaDia;
   estado: EstadoClase;
   profesorId: number;
+  profesorTitularId: number | null;
 };
 
 export async function bloquear(ej: Ejecutor, id: number): Promise<ClaseBloqueada | null> {
@@ -135,6 +136,7 @@ export async function bloquear(ej: Ejecutor, id: number): Promise<ClaseBloqueada
       fecha: clase.fecha,
       estado: clase.estado,
       profesorId: clase.profesorId,
+      profesorTitularId: clase.profesorTitularId,
     })
     .from(clase)
     .where(eq(clase.id, id))

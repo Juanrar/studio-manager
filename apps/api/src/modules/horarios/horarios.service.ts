@@ -32,13 +32,13 @@ export async function actualizarHorario(id: number, datos: ActualizarHorarioInpu
 
     if (Object.values(cambios).some((valor) => valor !== undefined)) {
       await seguirAlHorario(tx, { id, profesorId: viejo.profesor.id }, inicio, ahora, async () => {
-        const nuevo = await actualizarFila(tx, id, cambios);
+        const nuevo = await actualizarFila(tx, viejo, cambios);
         return { diaSemana: nuevo.diaSemana, horaInicio: nuevo.horaInicio, profesorId: nuevo.profesor.id };
       });
     }
     if (activo === false && viejo.activo) {
       await quitarClasesDesde(tx, viejo, inicio, ahora);
-      await actualizarFila(tx, id, { activo: false });
+      await actualizarFila(tx, viejo, { activo: false });
     }
     if (activo === true && !viejo.activo) {
       await reactivar(tx, id, lunesDe(hoy));
@@ -79,8 +79,15 @@ async function insertarFila(ej: Ejecutor, datos: CrearHorarioInput, hoy: FechaDi
   return obtenerHorario(id, ej);
 }
 
-async function actualizarFila(ej: Ejecutor, id: number, cambios: Omit<ActualizarHorarioInput, 'desde'>): Promise<Horario> {
-  if (cambios.profesorId !== undefined) await verificarProfesorActivo(ej, cambios.profesorId);
+async function actualizarFila(
+  ej: Ejecutor,
+  viejo: Pick<Horario, 'id' | 'profesor'>,
+  cambios: Omit<ActualizarHorarioInput, 'desde'>,
+): Promise<Horario> {
+  const { id } = viejo;
+  if (cambios.profesorId !== undefined && cambios.profesorId !== viejo.profesor.id) {
+    await verificarProfesorActivo(ej, cambios.profesorId);
+  }
   let existe: boolean;
   try {
     existe = await repo.actualizar(ej, id, sinIndefinidos(cambios));
