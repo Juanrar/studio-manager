@@ -50,6 +50,7 @@ Cómo arma el commit:
 - El mensaje sale de `-m` (uno o varios), de `--message=`, del heredoc de `-F -` o del archivo de `-F archivo` (relativo a la raíz del proyecto). Con `-F -` sin heredoc, por ejemplo `echo ... | git commit -F -`, busca la línea en todo el comando. Una línea `Verificado:` vacía cuenta como que falta.
 - Los archivos son los de `git diff --cached --name-only`, más las rutas de un `git add` o de un `git commit <rutas>` del mismo comando. Con `git add -A`, `git add .`, `git add -u`, un glob o `git commit -a`, suma todo lo que muestra `git status --porcelain`, también lo que no se va a commitear. Puede pedir verificación de más, nunca de menos.
 - Un `git commit` dentro de `bash -c "..."`, de un script o de un alias no se ve.
+- Con dos `git commit` en la misma llamada, el control lee solo el primero: el segundo no se controla ni queda en `registro.jsonl`. Pasó el 2026-12-17 con `7e8be5c` y `cc274cb`. Cada commit va en su propia llamada.
 - El modo se lee cuando el hook corre, antes del comando. Un `printf ... > .claude/verificacion.json && git commit` usa el modo viejo.
 - Cada commit deja una línea en `registro.jsonl`, pase o no, con `resultado`: `verificado`, `sin verificar` (`Verificado: ninguno (motivo)`), `observado`, `bloqueado` o `liberado`. Así se revisa al final de la feature si hubo falsos positivos.
 - En `bloquear`, el contador de bloqueos vuelve a 0 cuando un commit pasa, también el liberado. Sin eso, después de la primera liberación todo pasaría.
