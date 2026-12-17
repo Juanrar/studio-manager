@@ -73,10 +73,36 @@ export async function listarProfesores(incluirInactivos: boolean, hoy: FechaDia)
 export async function agregarPorcentaje(
   profesorId: number,
   datos: NuevoPorcentajeInput,
+  hoy: FechaDia,
 ): Promise<PorcentajeProfesor> {
-  if (!(await repo.existe(db, profesorId))) throw new NoEncontradoError(`No existe el profesor ${profesorId}`);
+  if (datos.vigenteDesde < hoy) {
+    throw new ReglaDeNegocioError(
+      `Un porcentaje nuevo rige desde hoy o desde un día posterior: el ${datos.vigenteDesde} ya pasó`,
+    );
+  }
+  return db.transaction(async (tx) => {
+    if (!(await repo.bloquearParaCambiarPorcentaje(tx, profesorId))) {
+      throw new NoEncontradoError(`No existe el profesor ${profesorId}`);
+    }
+    const nuevo = await insertarPorcentajeNuevo(tx, profesorId, datos);
+    const hasta = await repo.buscarVigenciaSiguiente(tx, profesorId, datos.vigenteDesde);
+    await repo.pasarAsistenciasAlPorcentaje(tx, {
+      profesorId,
+      porcentajeBp: datos.porcentajeBp,
+      desde: datos.vigenteDesde,
+      hasta,
+    });
+    return nuevo;
+  });
+}
+
+async function insertarPorcentajeNuevo(
+  ej: Ejecutor,
+  profesorId: number,
+  datos: NuevoPorcentajeInput,
+): Promise<PorcentajeProfesor> {
   try {
-    return await repo.insertarPorcentaje(db, { profesorId, ...datos });
+    return await repo.insertarPorcentaje(ej, { profesorId, ...datos });
   } catch (error) {
     if (esViolacionUnica(error, 'porcentaje_profesor_vigencia_uq')) {
       throw new ReglaDeNegocioError(`El profesor ya tiene un porcentaje desde el ${datos.vigenteDesde}`);
@@ -90,6 +116,7 @@ export async function listarPorcentajes(profesorId: number): Promise<PorcentajeP
 }
 
 export async function porcentajeVigente(ej: Ejecutor, profesorId: number, fecha: FechaDia): Promise<number> {
+  await repo.bloquearParaLeerPorcentaje(ej, profesorId);
   const porcentaje = await repo.buscarPorcentajeVigente(ej, profesorId, fecha);
   if (porcentaje === null) {
     throw new ReglaDeNegocioError(`El profesor no tiene un porcentaje vigente el ${fecha}`);

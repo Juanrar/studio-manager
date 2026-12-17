@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ActualizarHorarioInput, Horario, CrearHorarioInput, PorcentajeProfesor } from '@studio/shared';
 import { unHorario, unProfesor } from '../../../../test/datos.ts';
 import { ADMIN, conSesion, renderizarEn } from '../../../../test/render.tsx';
@@ -82,6 +82,15 @@ const BACHATA_DEL_LUNES = unHorario({
   diaSemana: 1,
   horaInicio: '19:30',
   horaFin: '21:00',
+});
+
+function fijarHoy() {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-03-10T15:00:00Z'));
+}
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe('/profesores/:id', () => {
@@ -318,6 +327,7 @@ describe('/profesores/:id', () => {
   });
 
   it('cargar un porcentaje nuevo desde la pestaña Porcentajes manda puntos básicos y la fecha', async () => {
+    fijarHoy();
     let porcentajes: PorcentajeProfesor[] = [{ id: 1, porcentajeBp: 5000, vigenteDesde: '2026-01-01' }];
     let cuerpoRecibido: unknown;
     servidor.use(
@@ -345,5 +355,33 @@ describe('/profesores/:id', () => {
       ]),
     );
     expect(cuerpoRecibido).toEqual({ porcentajeBp: 6000, vigenteDesde: '2026-04-01' });
+  });
+
+  it('el formulario de porcentaje nuevo no acepta una fecha anterior a hoy y no manda nada', async () => {
+    fijarHoy();
+    const cargas: unknown[] = [];
+    servidor.use(
+      http.get('/api/profesores/1/porcentajes', () =>
+        HttpResponse.json({ items: [{ id: 1, porcentajeBp: 5000, vigenteDesde: '2026-01-01' }] }),
+      ),
+      http.post('/api/profesores/1/porcentajes', async ({ request }) => {
+        cargas.push(await request.json());
+        return HttpResponse.json({ id: 2, porcentajeBp: 6000, vigenteDesde: '2026-03-09' }, { status: 201 });
+      }),
+    );
+    const { usuario } = fichaDeErik([]);
+
+    await usuario.click(await screen.findByRole('tab', { name: 'Porcentajes' }));
+    const pestana = screen.getByRole('tabpanel');
+    await within(pestana).findByText('50% desde el 01/01/2026');
+    const vigenteDesde = within(pestana).getByLabelText('Vigente desde');
+    await usuario.type(within(pestana).getByLabelText('Nuevo porcentaje (%)'), '60');
+    await usuario.type(vigenteDesde, '2026-03-09');
+    await usuario.click(within(pestana).getByRole('button', { name: 'Agregar' }));
+
+    expect(await within(pestana).findByText('Elegí hoy o un día posterior')).toBeInTheDocument();
+    expect(vigenteDesde).toHaveAttribute('min', '2026-03-10');
+    expect(vigenteDesde).toHaveValue('2026-03-09');
+    expect(cargas).toEqual([]);
   });
 });

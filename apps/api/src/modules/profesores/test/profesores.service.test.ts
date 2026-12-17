@@ -22,7 +22,7 @@ beforeEach(async () => {
     '2026-01-01',
   );
   profesorId = profesor.id;
-  await agregarPorcentaje(profesorId, { porcentajeBp: 6000, vigenteDesde: '2026-03-01' });
+  await agregarPorcentaje(profesorId, { porcentajeBp: 6000, vigenteDesde: '2026-03-01' }, '2026-01-01');
 });
 
 describe('porcentajeVigente', () => {

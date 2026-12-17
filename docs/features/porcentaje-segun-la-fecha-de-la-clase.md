@@ -20,7 +20,8 @@ La regla que lo causa es de la feature 7, cuando las asistencias se cargaban el 
 
 - El porcentaje de una asistencia es el que rige para el profesor de la clase en la fecha de la clase (estudio, 2026-12-15).
 - Un porcentaje nuevo rige desde el día en que se carga (estudio, 2026-12-15). Si hoy se carga uno nuevo y mañana hay clase, esa clase usa el nuevo. La API rechaza un `vigenteDesde` anterior a hoy, y el formulario de la ficha del profesor no ofrece fechas pasadas. Así lo que ya pasó no cambia.
-- Si alguna asistencia que tendría que cambiar está en un mes ya liquidado para ese profesor, la API rechaza el porcentaje con 422, igual que `verificarMesAbierto` al cambiar el profesor de una clase. Solo puede pasar el último día de un mes, que es cuando ese mes ya se puede cerrar.
+- Un porcentaje nuevo nunca cambia una asistencia de un mes liquidado. El plan pedía rechazarlo con 422 usando `verificarMesAbierto`, con la idea de que el último día de un mes ese mes ya se puede cerrar. No es así: `rangoDelPeriodo` da como `hasta` el primer día del mes siguiente y `cerrarLiquidacion` rechaza mientras `hoy < hasta`, así que marzo se cierra recién desde el 1 de abril. Como `vigenteDesde` no puede ser anterior a hoy, las asistencias que cambian son siempre de un mes que no terminó y no puede estar liquidado. El chequeo no tendría un caso que lo alcance; en su lugar, la tarea 1 prueba que el 1 de abril, con marzo liquidado, un porcentaje desde el 31 de marzo responde 422 y uno desde el 1 de abril deja marzo como estaba (2026-12-17, tarea 1).
+- Un alta de asistencia y un porcentaje nuevo del mismo profesor no se cruzan. `porcentajeVigente` toma `for key share` sobre la fila del profesor antes de leer, y `agregarPorcentaje` toma `for update` sobre la misma fila antes de insertar y de actualizar asistencias. Si el alta leyó primero, el porcentaje espera a que el alta confirme y la actualiza; si el porcentaje tomó la fila primero, el alta espera y lee el nuevo. Sin el bloqueo, un alta que leyó 5000 y confirma después de la actualización queda con 5000 (2026-12-17, tarea 1).
 
 ## Qué no se hace
 
@@ -31,22 +32,27 @@ La regla que lo causa es de la feature 7, cuando las asistencias se cargaban el 
 
 ### Tarea 1: un porcentaje nuevo llega a las asistencias ya anotadas
 
-Hoy `agregarPorcentaje` (`apps/api/src/modules/profesores/profesores.service.ts:73-86`) solo inserta el porcentaje y acepta cualquier `vigenteDesde`. Las asistencias de clases futuras quedan con el porcentaje que regía cuando se anotaron (`apps/api/src/modules/asistencias/asistencias.service.ts:48`).
+Hoy `agregarPorcentaje` (`apps/api/src/modules/profesores/profesores.service.ts`) solo inserta el porcentaje y acepta cualquier `vigenteDesde`. Las asistencias de clases futuras quedan con el porcentaje que regía cuando se anotaron (`apps/api/src/modules/asistencias/asistencias.service.ts:48`).
 
 Después del arreglo, en la misma transacción, `agregarPorcentaje` pasa al porcentaje nuevo las asistencias de las clases del profesor desde `vigenteDesde`. Si hay un porcentaje posterior ya cargado, llega hasta el día anterior a ese.
 
-- [ ] Test: con Martina anotada el 10 en la clase del 17 con 5000 bp, el admin carga 6000 desde el 15. Martina queda con 6000. Con Sofía anotada después, la liquidación de marzo de Erik da 1560, con el detalle `{ fecha: '2026-03-17', asistentes: 2, monto: 1560 }`.
-- [ ] Test: una asistencia en la clase del 12, anterior al 15, conserva 5000.
-- [ ] Test: con un porcentaje ya cargado desde el 1 de abril, cargar uno desde el 15 de marzo no cambia las asistencias de abril.
-- [ ] Test: un `vigenteDesde` anterior a hoy responde 422 y no cambia nada.
-- [ ] Test: el 31 de marzo, con marzo liquidado para Erik y una asistencia suya ese día, cargar un porcentaje desde el 31 responde 422 y no cambia nada.
-- [ ] Test: el formulario de porcentaje nuevo de la ficha del profesor no acepta una fecha anterior a hoy.
+Los montos del ejemplo salen de un pack de 4 clases a 5200: cada asistencia vale 1300, que al 50% paga 650 y al 60% paga 780.
+
+- [x] Test: con Martina anotada el 10 en la clase del 17 con 5000 bp, el admin carga 6000 desde el 15. Martina queda con 6000. Con Sofía anotada después, la liquidación de marzo de Erik da 1560, con el detalle `{ fecha: '2026-03-17', asistentes: 2, monto: 1560 }`.
+- [x] Test: una asistencia en la clase del 12, anterior al 15, conserva 5000.
+- [x] Test: con un porcentaje ya cargado desde el 1 de abril, cargar uno desde el 15 de marzo no cambia las asistencias de abril.
+- [x] Test: un `vigenteDesde` anterior a hoy responde 422 y no cambia nada.
+- [x] Test: el 1 de abril, con marzo liquidado para Erik y una asistencia suya el 31 de marzo, cargar un porcentaje desde el 31 responde 422, y cargar uno desde el 1 de abril no cambia las asistencias ni el detalle de marzo. Antes decía "el 31 de marzo, con marzo liquidado": ese día marzo todavía no se puede cerrar (ver "Qué se decidió").
+- [x] Test: un alta de asistencia que leyó el porcentaje viejo y confirma mientras se carga el nuevo termina con el nuevo. Se agregó porque la actualización sola deja pasar esa carrera.
+- [x] Test: el formulario de porcentaje nuevo de la ficha del profesor no acepta una fecha anterior a hoy.
 
 ### Tarea 2: mover una clase de fecha recalcula el porcentaje
 
 Hoy `actualizarClase` (`apps/api/src/modules/clases/clases.service.ts:48-54`) recalcula el porcentaje de las asistencias solo si cambia el profesor.
 
 Después del arreglo, si cambia la fecha, las asistencias toman el porcentaje que rige para su profesor en la fecha nueva.
+
+Queda una carrera de la tarea 1 que se resuelve acá. Cuando `actualizarClase` o `seguirAlHorario` pasan una clase del profesor P al Q, toman el bloqueo de lectura de Q (dentro de `porcentajeVigente`) pero no el de P. Si al mismo tiempo se carga un porcentaje de P, su `update` puede esperar la fila de la asistencia y, al seguir, pisarla con el porcentaje de P aunque la clase ya sea de Q. El arreglo es tomar también el bloqueo de lectura del profesor anterior antes de tocar las asistencias, con un test de carrera como el de la tarea 1.
 
 - [ ] Test: con 5000 hasta el 18 y 6000 desde el 19, mover la clase del 17 al 19 deja la asistencia de Martina con 6000 y el detalle del 19 con 780.
 
@@ -71,8 +77,9 @@ Después del arreglo, también lo recalcula si cambia la fecha de la clase.
 | `modules/profesores/test/profesores.test.ts`, clase anterior al porcentaje nuevo | Actualizar también las asistencias de antes de `vigenteDesde` |
 | `modules/profesores/test/profesores.test.ts`, porcentaje posterior ya cargado | Actualizar sin tope, pisando lo que rige desde el porcentaje siguiente |
 | `modules/profesores/test/profesores.test.ts`, fecha pasada | Volver a aceptar porcentajes retroactivos |
-| `modules/profesores/test/profesores.test.ts`, mes liquidado | Cambiar asistencias de un mes cerrado |
-| `features/profesores/test/ficha-profesor.test.tsx`, fecha mínima | Sacar el mínimo del campo de fecha |
+| `modules/profesores/test/profesores.test.ts`, mes liquidado | Cambiar asistencias de un mes cerrado: aceptar un `vigenteDesde` pasado o actualizar antes de `vigenteDesde` |
+| `modules/profesores/test/profesores.test.ts`, alta de asistencia mientras se carga el porcentaje | Sacar el `for key share` de `porcentajeVigente` o el `for update` de `agregarPorcentaje` |
+| `features/profesores/test/ficha-profesor.test.tsx`, fecha mínima | Sacar el mínimo del campo de fecha o la validación del formulario |
 | `modules/clases/test/clases.test.ts`, mover la clase cruzando el cambio | Recalcular solo cuando cambia el profesor |
 | `modules/horarios/test/propagacion.test.ts`, cambio de día cruzando el cambio | Lo mismo, en `seguirAlHorario` |
 

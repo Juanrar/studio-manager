@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { hoyEnEstudio } from '@studio/shared';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { Aviso, Boton, Campo, Cargando, Entrada } from '../../components/ui/index.tsx';
@@ -9,7 +10,10 @@ import { porcentajeEscritoSchema } from './ProfesorForm.tsx';
 
 const nuevoPorcentajeFormSchema = z.object({
   porcentaje: porcentajeEscritoSchema,
-  vigenteDesde: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Elegí la fecha desde la que vale'),
+  vigenteDesde: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Elegí la fecha desde la que vale')
+    .refine((fecha) => fecha >= hoyEnEstudio(), 'Elegí hoy o un día posterior'),
 });
 
 export function HistorialDePorcentajes({ profesorId }: { profesorId: number }) {
@@ -49,7 +53,7 @@ export function HistorialDePorcentajes({ profesorId }: { profesorId: number }) {
             {(id) => <Entrada id={id} inputMode="decimal" {...formulario.register('porcentaje')} />}
           </Campo>
           <Campo etiqueta="Vigente desde" error={errors.vigenteDesde?.message}>
-            {(id) => <Entrada id={id} type="date" {...formulario.register('vigenteDesde')} />}
+            {(id) => <Entrada id={id} type="date" min={hoyEnEstudio()} {...formulario.register('vigenteDesde')} />}
           </Campo>
         </div>
         <div className="flex justify-end">
