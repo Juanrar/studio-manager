@@ -23,7 +23,7 @@ Un cambio de horario reescribe clases que ya se dieron. Si a la noche se cambia 
 ## Qué no se hace
 
 - El conteo de suplencias del tablero sigue con el titular actual del horario, como decide `tablero-de-liquidaciones.md`. Pasarlo a `clase.profesor_titular_id` es otra decisión.
-- El punto ámbar ("Cambio solo de esta semana") de una clase anterior a un cambio de estilo, hora o día con `desde` futuro sigue comparando con el horario actual. Esta feature arregla solo la comparación del profesor.
+- El punto ámbar ("Cambio solo de esta semana") de una clase anterior a un cambio de estilo, hora o día con `desde` futuro sigue comparando con el horario actual. Esta feature arregla solo la comparación del profesor. Pasa lo mismo con la clase de hoy que ya empezó cuando el cambio se hace sin `desde`: la clase queda igual y, como es de la semana actual, sale con el punto ámbar aunque nadie la cambió a mano. Lo encontró la revisión de la tarea 1 con un test de reproducción; no toca datos ni liquidaciones.
 - Borrar las clases de días pasados que un horario nuevo creó antes de este arreglo.
 
 ## Tareas
