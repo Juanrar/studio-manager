@@ -145,11 +145,20 @@ Hoy un horario nuevo rige desde el lunes de la semana (`horarios.service.ts:72`)
 
 Después del arreglo, `generarClases` no crea clases con fecha anterior a hoy.
 
-- [ ] Test: el miércoles 11, crear un horario de los martes no crea la clase del 10. La primera es la del 17.
-- [ ] Test: el miércoles 11, crear un horario de los miércoles crea la clase del 11.
-- [ ] Test: el miércoles 11, reactivar un horario de los martes no crea la clase del 10.
-- [ ] Test: el miércoles 11, el alta desde el asistente de un profesor con un horario de los martes no crea la clase del 10.
-- [ ] `clases-por-adelantado.md` dice que la semana actual se genera desde hoy, no "incluidos los días que ya pasaron".
+- [x] Test: el miércoles 11, crear un horario de los martes no crea la clase del 10. La primera es la del 17.
+- [x] Test: el miércoles 11, crear un horario de los miércoles crea la clase del 11.
+- [x] Test: el miércoles 11, reactivar un horario de los martes no crea la clase del 10.
+- [x] Test: el miércoles 11, el alta desde el asistente de un profesor con un horario de los martes no crea la clase del 10.
+- [x] `clases-por-adelantado.md` dice que la semana actual se genera desde hoy, no "incluidos los días que ya pasaron".
+
+#### Notas de la tarea 5
+
+- `generarClases` deja afuera las semanas en las que la fecha del horario (`lunes + diaSemana - 1`) es anterior a `hoy`. El filtro está en `generarClases` y no en `crearClasesQueFaltan`, porque `crearClaseDeTest` usa esa función para armar clases pasadas en los tests. Vale para los cuatro caminos, porque los cuatro llaman a `generarClases`: `POST /api/horarios`, la reactivación por `PATCH`, la tarea de cada hora y el alta desde el asistente (`crearHorarioEn`).
+- El corte es el día y no la hora: el miércoles 11 a las 12, un horario de los miércoles a las 9 crea la clase del 11. El test lo fija con esa hora. Duda para el estudio: con el corte en la hora, esa clase no existiría y no se podría cargar una asistencia de la mañana registrada a la tarde. Se dejó el día, como pide el plan.
+- El test de crear un horario de los miércoles pasaba antes del arreglo: cuida que el corte no sea mañana. Los otros tres fallaron por la clase del 10.
+- El test del alta desde el asistente va por `POST /api/asistente/altas-de-profesor`, la ruta de "Crear profesor" de la tarjeta, sin el modelo falso: el alta no pasa por Gemini, solo la propuesta.
+- Ningún test existente se rompió: con el arreglo pasaron los 294 tests de la API sin tocar ninguno. Las clases de fechas pasadas que usan los tests ya salían de `crearClaseDeTest`. `e2e/datos-de-ejemplo.ts` y `e2e/recepcion.spec.ts` crean horarios de hoy y de mañana, que el corte no toca.
+- También se cambió la regla 1 de *Clases por adelantado* en `docs/estructura de base de datos.md` y la nota de "Datos de prueba" de `docs/entorno/tests-api.md`.
 
 ## Tests
 
@@ -181,10 +190,10 @@ Después del arreglo, `generarClases` no crea clases con fecha anterior a hoy.
 | `modules/horarios/test/horarios.test.ts`, baja que llega mientras la generación inserta | Generar sin una transacción por horario: el `for share` se suelta antes del `insert` |
 | `modules/horarios/test/horarios.test.ts`, baja que espera a la generación | Sacar el `for update` del horario al empezar `actualizarHorario` |
 | `modules/horarios/test/propagacion.test.ts`, suplente puesto mientras el cambio de hora esperaba | Leer sin bloquear las clases que siguen al horario en `seguirAlHorario` |
-| `modules/horarios/test/horarios.test.ts`, horario nuevo un miércoles | Volver a generar desde el lunes |
-| `modules/horarios/test/horarios.test.ts`, horario del mismo día | Cortar en mañana en lugar de en hoy |
-| `modules/horarios/test/horarios.test.ts`, reactivar un miércoles | Generar desde el lunes al reactivar |
-| `modules/asistente/test/alta-de-profesor.test.ts`, alta un miércoles | Que el alta genere las clases por otro camino |
+| `modules/horarios/test/horarios.test.ts`, un horario de los martes creado el miércoles 11 | Volver a generar desde el lunes |
+| `modules/horarios/test/horarios.test.ts`, un horario de los miércoles creado el miércoles 11 | Cortar en mañana en lugar de en hoy, o en la hora en lugar del día |
+| `modules/horarios/test/horarios.test.ts`, reactivar un horario de los martes el miércoles 11 | Generar desde el lunes al reactivar |
+| `modules/asistente/test/alta-de-profesor.test.ts`, un alta el miércoles 11 | Que el alta genere las clases por otro camino |
 
 ## Verificación final
 

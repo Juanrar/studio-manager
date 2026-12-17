@@ -9,6 +9,7 @@ import {
   crearAppDeTest,
   crearUsuarioDeTest,
   loguear,
+  relojFijo,
 } from '../../../../test/app.ts';
 import { levantarBaseDeTest, type BaseDeTest } from '../../../../test/db.ts';
 import { db } from '../../../db/client.ts';
@@ -354,6 +355,131 @@ describe('la baja de un horario y la tarea de cada hora', () => {
         },
       ],
     });
+  });
+});
+
+describe('un horario nuevo el miércoles 11 no crea clases en días que ya pasaron', () => {
+  const MIERCOLES_11 = new Date('2026-03-11T15:00:00Z');
+  let appDelMiercoles: FastifyInstance;
+  let cookieDelMiercoles: string;
+
+  beforeEach(async () => {
+    appDelMiercoles = await crearAppDeTest({ reloj: relojFijo(MIERCOLES_11) });
+    cookieDelMiercoles = await loguear(appDelMiercoles, ADMIN.email, ADMIN.password);
+  });
+
+  afterEach(async () => {
+    await appDelMiercoles.close();
+  });
+
+  async function fechasGuardadas(horarioId: number) {
+    const filas = await db
+      .select({ fecha: tablaClase.fecha })
+      .from(tablaClase)
+      .where(eq(tablaClase.horarioId, horarioId))
+      .orderBy(tablaClase.fecha);
+    return filas.map((fila) => fila.fecha);
+  }
+
+  async function clasesDeLasDosSemanas() {
+    const respuesta = await appDelMiercoles.inject({
+      method: 'GET',
+      url: '/api/clases?desde=2026-03-09&hasta=2026-03-22',
+      headers: { cookie: cookieDelMiercoles },
+    });
+    return respuesta.json().items;
+  }
+
+  const claseDeHipHop = (horarioId: number, fecha: string) => ({
+    id: expect.any(Number),
+    horarioId,
+    fecha,
+    horaInicio: '19:00',
+    horaFin: '20:30',
+    estilo: 'Hip-Hop',
+    nivel: 'Inicial',
+    estado: 'programada',
+    profesor: { id: erik.id, nombre: 'Erik', apellido: 'Zapata' },
+    profesorTitular: { id: erik.id, nombre: 'Erik', apellido: 'Zapata' },
+    tieneCambios: false,
+    asistentes: 0,
+  });
+
+  it('un horario de los martes no crea la clase del 10: la primera es la del 17', async () => {
+    const respuesta = await appDelMiercoles.inject({
+      method: 'POST',
+      url: '/api/horarios',
+      payload: { ...HIP_HOP_MARTES, profesorId: erik.id },
+      headers: { cookie: cookieDelMiercoles },
+    });
+
+    expect(respuesta.statusCode).toBe(201);
+    const id = respuesta.json().id;
+    const [guardado] = await db.select().from(tablaHorario).where(eq(tablaHorario.id, id));
+    expect(guardado?.vigenteDesde).toBe('2026-03-09');
+    expect(await clasesDeLasDosSemanas()).toEqual([claseDeHipHop(id, '2026-03-17')]);
+    expect(await fechasGuardadas(id)).toEqual([
+      '2026-03-17',
+      '2026-03-24',
+      '2026-03-31',
+      '2026-04-07',
+      '2026-04-14',
+      '2026-04-21',
+      '2026-04-28',
+    ]);
+  });
+
+  it('un horario de los miércoles crea la clase del 11 aunque su hora ya haya pasado', async () => {
+    const respuesta = await appDelMiercoles.inject({
+      method: 'POST',
+      url: '/api/horarios',
+      payload: { ...HIP_HOP_MARTES, diaSemana: 3, horaInicio: '09:00', horaFin: '10:30', profesorId: erik.id },
+      headers: { cookie: cookieDelMiercoles },
+    });
+
+    expect(respuesta.statusCode).toBe(201);
+    const id = respuesta.json().id;
+    const aLasNueve = { horaInicio: '09:00', horaFin: '10:30' };
+    expect(await clasesDeLasDosSemanas()).toEqual([
+      { ...claseDeHipHop(id, '2026-03-11'), ...aLasNueve },
+      { ...claseDeHipHop(id, '2026-03-18'), ...aLasNueve },
+    ]);
+    expect(await fechasGuardadas(id)).toEqual([
+      '2026-03-11',
+      '2026-03-18',
+      '2026-03-25',
+      '2026-04-01',
+      '2026-04-08',
+      '2026-04-15',
+      '2026-04-22',
+      '2026-04-29',
+    ]);
+  });
+
+  it('reactivar un horario de los martes no crea la clase del 10', async () => {
+    const horario = await crearHorarioDeTest(erik.id, HIP_HOP_MARTES);
+    await db.update(tablaHorario).set({ activo: false }).where(eq(tablaHorario.id, horario.id));
+
+    const respuesta = await appDelMiercoles.inject({
+      method: 'PATCH',
+      url: `/api/horarios/${horario.id}`,
+      payload: { activo: true },
+      headers: { cookie: cookieDelMiercoles },
+    });
+
+    expect(respuesta.statusCode).toBe(200);
+    const [guardado] = await db.select().from(tablaHorario).where(eq(tablaHorario.id, horario.id));
+    expect(guardado?.vigenteDesde).toBe('2026-03-09');
+    expect(await clasesDeLasDosSemanas()).toEqual([claseDeHipHop(horario.id, '2026-03-17')]);
+    expect(await fechasGuardadas(horario.id)).toEqual([
+      '2026-03-17',
+      '2026-03-24',
+      '2026-03-31',
+      '2026-04-07',
+      '2026-04-14',
+      '2026-04-21',
+      '2026-04-28',
+    ]);
   });
 });
 

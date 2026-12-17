@@ -2,7 +2,7 @@ import type { ActualizarHorarioInput, CrearHorarioInput, Horario } from '@studio
 import { config } from '../../config.ts';
 import { db, type Ejecutor } from '../../db/client.ts';
 import { NoEncontradoError, ReglaDeNegocioError } from '../../lib/errores.ts';
-import { lunesDe, momentoEnEstudio, semanasDelHorizonte, type FechaDia } from '../../lib/fechas.ts';
+import { lunesDe, momentoEnEstudio, semanasDelHorizonte, sumarDias, type FechaDia } from '../../lib/fechas.ts';
 import { sinIndefinidos } from '../../lib/objetos.ts';
 import { esViolacionCheck } from '../../lib/postgres.ts';
 import { adoptarClaseUnica, crearClasesQueFaltan, quitarClasesDesde, seguirAlHorario } from '../clases/clases.service.ts';
@@ -57,7 +57,9 @@ export async function generarClases(ej: Ejecutor, hoy: FechaDia, horarioId?: num
     creadas += await ej.transaction(async (tx) => {
       const horario = await repo.bloquearParaGenerar(tx, id);
       if (horario === null) return 0;
-      const suyas = semanas.filter((lunes) => lunes >= horario.vigenteDesde);
+      const suyas = semanas.filter(
+        (lunes) => lunes >= horario.vigenteDesde && sumarDias(lunes, horario.diaSemana - 1) >= hoy,
+      );
       return crearClasesQueFaltan(tx, [horario], suyas);
     });
   }

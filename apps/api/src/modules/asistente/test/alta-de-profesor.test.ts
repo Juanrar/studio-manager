@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { ADMIN, RECEPCION, crearAppDeTest, crearUsuarioDeTest, loguear } from '../../../../test/app.ts';
+import { ADMIN, RECEPCION, crearAppDeTest, crearUsuarioDeTest, loguear, relojFijo } from '../../../../test/app.ts';
 import { levantarBaseDeTest, type BaseDeTest } from '../../../../test/db.ts';
 import { crearProfesorDeTest } from '../../../../test/fabricas.ts';
 import { db } from '../../../db/client.ts';
@@ -134,6 +134,55 @@ describe('POST /api/asistente/altas-de-profesor', () => {
 
     expect(respuesta.statusCode).toBe(400);
     expect(await listarProfesores(true, HOY)).toEqual([]);
+  });
+});
+
+describe('un alta el miércoles 11', () => {
+  it('no crea la clase del martes 10: la primera del martes es la del 17', async () => {
+    const appDelMiercoles = await crearAppDeTest({ reloj: relojFijo(new Date('2026-03-11T15:00:00Z')) });
+    await crearUsuarioDeTest(ADMIN);
+    const cookie = await loguear(appDelMiercoles, ADMIN.email, ADMIN.password);
+
+    const respuesta = await appDelMiercoles.inject({
+      method: 'POST',
+      url: '/api/asistente/altas-de-profesor',
+      headers: { cookie },
+      payload: ALTA,
+    });
+    const horarios = await appDelMiercoles.inject({
+      method: 'GET',
+      url: `/api/horarios?profesorId=${respuesta.json().id}`,
+      headers: { cookie },
+    });
+    const clases = await appDelMiercoles.inject({
+      method: 'GET',
+      url: '/api/clases?desde=2026-03-09&hasta=2026-03-22',
+      headers: { cookie },
+    });
+    await appDelMiercoles.close();
+
+    expect(respuesta.statusCode).toBe(201);
+    const persona = { id: respuesta.json().id, nombre: 'Lucía', apellido: 'Fernández' };
+    const [martes, jueves] = horarios.json().items.map((h: { id: number }) => h.id);
+    const clase = (horarioId: number, fecha: string) => ({
+      id: expect.any(Number),
+      horarioId,
+      fecha,
+      horaInicio: '19:00',
+      horaFin: '20:30',
+      estilo: 'Contemporáneo',
+      nivel: null,
+      estado: 'programada',
+      profesor: persona,
+      profesorTitular: persona,
+      tieneCambios: false,
+      asistentes: 0,
+    });
+    expect(clases.json().items).toEqual([
+      clase(jueves, '2026-03-12'),
+      clase(martes, '2026-03-17'),
+      clase(jueves, '2026-03-19'),
+    ]);
   });
 });
 
