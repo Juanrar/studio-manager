@@ -31,7 +31,7 @@ export async function actualizarHorario(id: number, datos: ActualizarHorarioInpu
     const inicio = desde !== undefined && desde > hoy ? desde : hoy;
 
     if (Object.values(cambios).some((valor) => valor !== undefined)) {
-      await seguirAlHorario(tx, id, inicio, ahora, async () => {
+      await seguirAlHorario(tx, { id, profesorId: viejo.profesor.id }, inicio, ahora, async () => {
         const nuevo = await actualizarFila(tx, id, cambios);
         return { diaSemana: nuevo.diaSemana, horaInicio: nuevo.horaInicio, profesorId: nuevo.profesor.id };
       });

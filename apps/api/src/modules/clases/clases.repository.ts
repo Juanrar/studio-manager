@@ -192,6 +192,11 @@ export async function copiarDelHorario(ej: Ejecutor, id: number, fecha: FechaDia
     .where(and(eq(clase.id, id), eq(horario.id, clase.horarioId)));
 }
 
+export async function cambiarTitular(ej: Ejecutor, ids: number[], profesorTitularId: number): Promise<void> {
+  if (ids.length === 0) return;
+  await ej.update(clase).set({ profesorTitularId }).where(inArray(clase.id, ids));
+}
+
 export async function hayAnotadosConPackQueVenceAntes(ej: Ejecutor, claseId: number, fecha: FechaDia): Promise<boolean> {
   const [fila] = await ej
     .select({ id: asistencia.id })

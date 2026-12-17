@@ -107,13 +107,17 @@ export async function crearClasesQueFaltan(
 
 export async function seguirAlHorario(
   ej: Ejecutor,
-  horarioId: number,
+  horario: { id: number; profesorId: number },
   inicio: FechaDia,
   ahora: MomentoDelEstudio,
   cambiarElHorario: () => Promise<{ diaSemana: number; horaInicio: string; profesorId: number }>,
 ): Promise<void> {
-  const clases = (await repo.sinCambiosPropiosDesde(ej, horarioId, inicio)).filter((clase) => !yaEmpezo(clase, ahora));
+  const noEmpezaron = (await repo.delHorarioDesde(ej, horario.id, inicio))
+    .filter((clase) => !yaEmpezo(clase, ahora))
+    .map((clase) => clase.id);
+  const clases = (await repo.sinCambiosPropiosDesde(ej, horario.id, inicio)).filter((clase) => !yaEmpezo(clase, ahora));
   const nuevo = await cambiarElHorario();
+  if (nuevo.profesorId !== horario.profesorId) await repo.cambiarTitular(ej, noEmpezaron, nuevo.profesorId);
 
   for (const clase of clases) {
     const fecha = sumarDias(clase.semana, nuevo.diaSemana - 1);
