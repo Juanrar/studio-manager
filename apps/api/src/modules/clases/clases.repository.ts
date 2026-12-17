@@ -209,16 +209,28 @@ export async function hayAnotadosConPackQueVenceAntes(ej: Ejecutor, claseId: num
   return fila !== undefined;
 }
 
+function seleccionarDelHorarioDesde(ej: Ejecutor, horarioId: number, desde: FechaDia) {
+  return ej
+    .select({ id: clase.id, fecha: clase.fecha, horaInicio: horaHHMM(clase.horaInicio) })
+    .from(clase)
+    .where(and(eq(clase.horarioId, horarioId), gte(clase.fecha, desde)))
+    .orderBy(asc(clase.fecha), asc(clase.id));
+}
+
 export async function delHorarioDesde(
   ej: Ejecutor,
   horarioId: number,
   desde: FechaDia,
 ): Promise<{ id: number; fecha: FechaDia; horaInicio: string }[]> {
-  return ej
-    .select({ id: clase.id, fecha: clase.fecha, horaInicio: horaHHMM(clase.horaInicio) })
-    .from(clase)
-    .where(and(eq(clase.horarioId, horarioId), gte(clase.fecha, desde)))
-    .orderBy(asc(clase.fecha));
+  return seleccionarDelHorarioDesde(ej, horarioId, desde);
+}
+
+export async function bloquearDelHorarioDesde(
+  ej: Ejecutor,
+  horarioId: number,
+  desde: FechaDia,
+): Promise<{ id: number; fecha: FechaDia; horaInicio: string }[]> {
+  return seleccionarDelHorarioDesde(ej, horarioId, desde).for('update');
 }
 
 export async function primeraConAsistencias(ej: Ejecutor, ids: number[]): Promise<FechaDia | null> {

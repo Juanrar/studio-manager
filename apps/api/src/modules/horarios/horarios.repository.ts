@@ -51,9 +51,25 @@ export async function listar(ej: Ejecutor, filtros: FiltrosDeHorarios): Promise<
 
 export type HorarioParaGenerar = FilaHorario;
 
-export async function listarParaGenerar(ej: Ejecutor, horarioId?: number): Promise<HorarioParaGenerar[]> {
-  return ej
+export async function idsParaGenerar(ej: Ejecutor, horarioId?: number): Promise<number[]> {
+  const filas = await ej
+    .select({ id: horario.id })
+    .from(horario)
+    .where(and(eq(horario.activo, true), horarioId === undefined ? undefined : eq(horario.id, horarioId)))
+    .orderBy(asc(horario.id));
+  return filas.map((fila) => fila.id);
+}
+
+export async function bloquearParaGenerar(ej: Ejecutor, id: number): Promise<HorarioParaGenerar | null> {
+  const [fila] = await ej
     .select()
     .from(horario)
-    .where(and(eq(horario.activo, true), horarioId === undefined ? undefined : eq(horario.id, horarioId)));
+    .where(and(eq(horario.id, id), eq(horario.activo, true)))
+    .for('share');
+  return fila ?? null;
+}
+
+export async function bloquear(ej: Ejecutor, id: number): Promise<boolean> {
+  const filas = await ej.select({ id: horario.id }).from(horario).where(eq(horario.id, id)).for('update');
+  return filas.length > 0;
 }

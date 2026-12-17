@@ -140,7 +140,7 @@ export async function quitarClasesDesde(
   desde: FechaDia,
   ahora: MomentoDelEstudio,
 ): Promise<void> {
-  const ids = (await repo.delHorarioDesde(ej, horario.id, desde))
+  const ids = (await repo.bloquearDelHorarioDesde(ej, horario.id, desde))
     .filter((clase) => !yaEmpezo(clase, ahora))
     .map((clase) => clase.id);
   const conAnotados = await repo.primeraConAsistencias(ej, ids);

@@ -11,7 +11,8 @@ Trampas de los tests de integración y de service. El modelo a seguir está en l
 ## Errores y concurrencia
 
 - **Drizzle envuelve los errores del driver** en `cause`. Para detectar violaciones de `unique` usá `esViolacionUnica()` de `lib/postgres.ts`.
-- **Para probar un bloqueo `for update`** sin depender de la suerte: abrí una transacción que tome el bloqueo y, adentro, otra con `set local lock_timeout = '50ms'` que tiene que fallar con código `55P03`. Ver `apps/api/src/modules/pagos/test/pagos.service.test.ts`.
+- **Para probar que una consulta toma un bloqueo `for update`** sin depender de la suerte: abrí una transacción que tome el bloqueo y, adentro, otra con `set local lock_timeout = '50ms'` que tiene que fallar con código `55P03`. Ver `apps/api/src/modules/pagos/test/pagos.service.test.ts`.
+- **Para probar una carrera entre dos operaciones**: una transacción del test toma el bloqueo, lanza la operación de la app sin `await` y llama a `esperarConsultasBloqueadas(n)` de `apps/api/test/bloqueos.ts`. Ese ayudante consulta `pg_stat_activity` en un bucle hasta que haya `n` consultas de otras conexiones con `wait_event_type = 'Lock'`, y falla a los 5 s. Recién ahí el test termina la transacción y espera el resultado de la app. Sin esperas fijas ni reintentos. Si la app tiene que esperar en dos lugares, se lanza la primera operación, se espera 1, se lanza la segunda y se espera 2. Ejemplos en `modules/horarios/test/horarios.test.ts`, describe "la baja de un horario y la tarea de cada hora". Una consulta que espera la clave foránea de un `insert` también cuenta como `Lock`: `for update` choca con el `for key share` que toma Postgres al verificarla.
 
 ## Reloj y sesión
 

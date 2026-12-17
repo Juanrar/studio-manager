@@ -118,9 +118,20 @@ Después del arreglo:
 
 Los tests de carreras no usan esperas fijas. Una transacción del test toma el bloqueo, como explica `docs/entorno/tests-api.md` en "Errores y concurrencia", y el test espera a que `pg_stat_activity` muestre la consulta de la app esperando un `Lock` antes de seguir.
 
-- [ ] Test: un horario dado de baja mientras `generarClases` esperaba su bloqueo no vuelve a tener clases.
-- [ ] Test: dar de baja un horario inactivo que tiene clases futuras sin asistencias responde 200 y las borra.
-- [ ] Test: una asistencia registrada mientras la baja esperaba hace que la baja responda 422 con el mensaje de anotados, no 500, y no borra nada.
+- [x] Test: un horario dado de baja mientras `generarClases` esperaba su bloqueo no vuelve a tener clases.
+- [x] Test: dar de baja un horario inactivo que tiene clases futuras sin asistencias responde 200 y las borra.
+- [x] Test: una asistencia registrada mientras la baja esperaba hace que la baja responda 422 con el mensaje de anotados, no 500, y no borra nada.
+
+#### Notas de la tarea 4
+
+- `generarClases` lista los ids de los horarios activos y abre una transacción por horario. Adentro, `bloquearParaGenerar` lee el horario con `for share` y `activo = true`, y recién ahí inserta sus clases. La transacción hace falta porque la tarea de cada hora llama con `db`: sin ella, el `for share` se suelta al terminar la consulta. Dentro de un `POST` o de una reactivación, la transacción es un `savepoint` de la del service.
+- `actualizarHorario` bloquea el horario con `for update` al empezar, en todo `PATCH` y no solo en la baja. Así un cambio de día o de hora tampoco lee las clases mientras la tarea inserta una semana nueva con los datos viejos.
+- `quitarClasesDesde` lee las clases con `bloquearDelHorarioDesde` (`for update`, por fecha e id) antes de contar asistencias.
+- Orden de los bloqueos: el horario va antes que sus clases. La baja y todo `PATCH` toman el horario y después las clases. `generarClases` toma el horario y después inserta las clases, de a un horario por transacción. `registrarAsistencia` toma la clase y después el pago, y nunca el horario. La baja y la asistencia solo comparten la clase: la baja no toma pagos y la asistencia no toma el horario. La que llega segunda a la clase espera, y la primera no espera nada que tenga la segunda. Las únicas transacciones que toman varias clases de un horario son la baja y el cambio de horario, y las dos esperan primero el bloqueo del horario. No se encontró un ciclo.
+- Si la baja toma la clase antes que la asistencia, la asistencia espera, la baja borra la clase y `registrarAsistencia` responde 404 "No existe la clase". No hay test de ese orden.
+- El test de la baja durante la generación simula la baja dentro de la transacción del test (`for update` y `activo = false`), porque la baja de la app abre su propia transacción y no se la puede dejar abierta. Antes del arreglo la generación esperaba igual, en la clave foránea de `clase.horario_id`, y al soltarse creaba las 8 clases.
+- El test de la asistencia durante la baja usa el código real de los dos lados: el test bloquea el pago con `elegirPagoParaAsistencia`, `registrarAsistencia` queda esperando con la clase del 24 tomada, y la baja queda esperando esa clase. Antes del arreglo la baja respondía 500.
+- `esperarConsultasBloqueadas` de `apps/api/test/bloqueos.ts` está documentado en `docs/entorno/tests-api.md`. Los tres tests pasaron cinco veces seguidas.
 
 ### Tarea 5: un horario nuevo crea clases en días que ya pasaron (C9)
 

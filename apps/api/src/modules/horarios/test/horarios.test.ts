@@ -12,16 +12,26 @@ import {
 } from '../../../../test/app.ts';
 import { levantarBaseDeTest, type BaseDeTest } from '../../../../test/db.ts';
 import { db } from '../../../db/client.ts';
-import { horario as tablaHorario } from '../../../db/schema.ts';
-import { crearHorarioDeTest, crearProfesorDeTest } from '../../../../test/fabricas.ts';
+import { asistencia as tablaAsistencia, clase as tablaClase, horario as tablaHorario } from '../../../db/schema.ts';
+import { esperarConsultasBloqueadas } from '../../../../test/bloqueos.ts';
+import {
+  crearAlumnoDeTest,
+  crearClaseDeTest,
+  crearHorarioDeTest,
+  crearPackDeTest,
+  crearProfesorDeTest,
+} from '../../../../test/fabricas.ts';
 import { hoyEnEstudio } from '../../../lib/fechas.ts';
+import { registrarAsistencia } from '../../asistencias/asistencias.service.ts';
+import { elegirPagoParaAsistencia, registrarPago } from '../../pagos/pagos.service.ts';
 import { actualizarProfesor } from '../../profesores/profesores.service.ts';
-import { actualizarHorario } from '../horarios.service.ts';
+import { actualizarHorario, generarClases } from '../horarios.service.ts';
 
 let base: BaseDeTest;
 let app: FastifyInstance;
 let cookieAdmin: string;
 let cookieRecepcion: string;
+let recepcionId: number;
 let erik: Profesor;
 
 beforeAll(async () => {
@@ -36,7 +46,7 @@ beforeEach(async () => {
   await base.limpiar();
   app = await crearAppDeTest();
   await crearUsuarioDeTest(ADMIN);
-  await crearUsuarioDeTest(RECEPCION);
+  recepcionId = (await crearUsuarioDeTest(RECEPCION)).id;
   cookieAdmin = await loguear(app, ADMIN.email, ADMIN.password);
   cookieRecepcion = await loguear(app, RECEPCION.email, RECEPCION.password);
   erik = await crearProfesorDeTest({ nombre: 'Erik', apellido: 'Zapata' });
@@ -171,6 +181,99 @@ describe('PATCH /api/horarios/:id', () => {
         },
       ],
     });
+  });
+});
+
+describe('la baja de un horario y la tarea de cada hora', () => {
+  it('un horario dado de baja mientras generarClases esperaba su bloqueo no vuelve a tener clases', async () => {
+    const horario = await crearHorarioDeTest(erik.id, HIP_HOP_MARTES);
+    let generacion: Promise<number> | undefined;
+
+    await db.transaction(async (baja) => {
+      await baja.select({ id: tablaHorario.id }).from(tablaHorario).where(eq(tablaHorario.id, horario.id)).for('update');
+      await baja.update(tablaHorario).set({ activo: false }).where(eq(tablaHorario.id, horario.id));
+      generacion = generarClases(db, '2026-03-10');
+      await esperarConsultasBloqueadas();
+    });
+
+    expect(await generacion).toBe(0);
+    expect(await db.select().from(tablaClase)).toEqual([]);
+  });
+
+  it('dar de baja un horario inactivo que tiene clases futuras sin asistencias responde 200 y las borra', async () => {
+    const horario = await crearHorarioDeTest(erik.id, HIP_HOP_MARTES);
+    const pasada = await crearClaseDeTest(horario.id, '2026-03-03');
+    await generarClases(db, '2026-03-10');
+    await db.update(tablaHorario).set({ activo: false }).where(eq(tablaHorario.id, horario.id));
+
+    const respuesta = await app.inject({
+      method: 'PATCH',
+      url: `/api/horarios/${horario.id}`,
+      payload: { activo: false },
+      headers: { cookie: cookieAdmin },
+    });
+
+    expect(respuesta.statusCode).toBe(200);
+    expect(respuesta.json()).toEqual({
+      id: horario.id,
+      estilo: 'Hip-Hop',
+      nivel: 'Inicial',
+      diaSemana: 2,
+      horaInicio: '19:00',
+      horaFin: '20:30',
+      profesor: { id: erik.id, nombre: 'Erik', apellido: 'Zapata' },
+      activo: false,
+    });
+    expect(await db.select({ id: tablaClase.id, fecha: tablaClase.fecha }).from(tablaClase)).toEqual([pasada]);
+  });
+
+  it('una asistencia registrada mientras la baja esperaba hace que la baja responda 422 con el mensaje de anotados y no borre nada', async () => {
+    const horario = await crearHorarioDeTest(erik.id, HIP_HOP_MARTES);
+    await generarClases(db, '2026-03-10');
+    const [del24] = await db.select({ id: tablaClase.id }).from(tablaClase).where(eq(tablaClase.fecha, '2026-03-24'));
+    const martina = await crearAlumnoDeTest({ nombre: 'Martina', apellido: 'García' });
+    const pack = await crearPackDeTest({ nombre: 'Pack x4', cantidadClases: 4, precio: 5200 });
+    await registrarPago({ alumnoId: martina.id, packId: pack.id, medio: 'efectivo' }, recepcionId, AHORA, '2026-03-10');
+    const darDeBaja = async () =>
+      app.inject({
+        method: 'PATCH',
+        url: `/api/horarios/${horario.id}`,
+        payload: { activo: false },
+        headers: { cookie: cookieAdmin },
+      });
+    let anotacion: Promise<unknown> | undefined;
+    let baja: ReturnType<typeof darDeBaja> | undefined;
+
+    await db.transaction(async (cobro) => {
+      await elegirPagoParaAsistencia(cobro, martina.id, '2026-03-24');
+      anotacion = registrarAsistencia(del24!.id, { alumnoId: martina.id }, recepcionId, AHORA, '2026-03-10');
+      await esperarConsultasBloqueadas(1);
+      baja = darDeBaja();
+      await esperarConsultasBloqueadas(2);
+    });
+    await anotacion;
+    const respuesta = await baja!;
+
+    expect(respuesta.statusCode).toBe(422);
+    expect(respuesta.json()).toEqual({
+      error: 'El horario de Hip-Hop tiene alumnos anotados el 2026-03-24. Quitalos antes de darlo de baja',
+    });
+    expect((await db.select({ fecha: tablaClase.fecha }).from(tablaClase).orderBy(tablaClase.fecha)).map((c) => c.fecha)).toEqual([
+      '2026-03-10',
+      '2026-03-17',
+      '2026-03-24',
+      '2026-03-31',
+      '2026-04-07',
+      '2026-04-14',
+      '2026-04-21',
+      '2026-04-28',
+    ]);
+    expect(
+      await db.select({ claseId: tablaAsistencia.claseId, alumnoId: tablaAsistencia.alumnoId }).from(tablaAsistencia),
+    ).toEqual([{ claseId: del24!.id, alumnoId: martina.id }]);
+    expect((await pedirHorarios(`profesorId=${erik.id}`)).json().items.map((h: { activo: boolean }) => h.activo)).toEqual([
+      true,
+    ]);
   });
 });
 

@@ -26,6 +26,7 @@ export async function actualizarHorario(id: number, datos: ActualizarHorarioInpu
   const ahora = momentoEnEstudio(instante, config.tzEstudio);
   const hoy = ahora.dia;
   return db.transaction(async (tx) => {
+    if (!(await repo.bloquear(tx, id))) throw new NoEncontradoError(`No existe el horario ${id}`);
     const viejo = await obtenerHorario(id, tx);
     const { activo, desde, ...cambios } = datos;
     const inicio = desde !== undefined && desde > hoy ? desde : hoy;
@@ -36,9 +37,9 @@ export async function actualizarHorario(id: number, datos: ActualizarHorarioInpu
         return { diaSemana: nuevo.diaSemana, horaInicio: nuevo.horaInicio, profesorId: nuevo.profesor.id };
       });
     }
-    if (activo === false && viejo.activo) {
+    if (activo === false) {
       await quitarClasesDesde(tx, viejo, inicio, ahora);
-      await actualizarFila(tx, viejo, { activo: false });
+      if (viejo.activo) await actualizarFila(tx, viejo, { activo: false });
     }
     if (activo === true && !viejo.activo) {
       await reactivar(tx, id, lunesDe(hoy));
@@ -50,12 +51,15 @@ export async function actualizarHorario(id: number, datos: ActualizarHorarioInpu
 }
 
 export async function generarClases(ej: Ejecutor, hoy: FechaDia, horarioId?: number): Promise<number> {
-  const horarios = await repo.listarParaGenerar(ej, horarioId);
   const semanas = semanasDelHorizonte(hoy);
   let creadas = 0;
-  for (const horario of horarios) {
-    const suyas = semanas.filter((lunes) => lunes >= horario.vigenteDesde);
-    creadas += await crearClasesQueFaltan(ej, [horario], suyas);
+  for (const id of await repo.idsParaGenerar(ej, horarioId)) {
+    creadas += await ej.transaction(async (tx) => {
+      const horario = await repo.bloquearParaGenerar(tx, id);
+      if (horario === null) return 0;
+      const suyas = semanas.filter((lunes) => lunes >= horario.vigenteDesde);
+      return crearClasesQueFaltan(tx, [horario], suyas);
+    });
   }
   return creadas;
 }
