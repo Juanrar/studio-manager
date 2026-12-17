@@ -25,6 +25,7 @@ import { db } from '../../../db/client.ts';
 import { alumno, asistencia, clase } from '../../../db/schema.ts';
 import { hoyEnEstudio } from '../../../lib/fechas.ts';
 import { registrarAsistencia } from '../../asistencias/asistencias.service.ts';
+import { actualizarClase } from '../../clases/clases.service.ts';
 import { actualizarHorario } from '../../horarios/horarios.service.ts';
 import { registrarPago } from '../../pagos/pagos.service.ts';
 import { actualizarProfesor } from '../profesores.service.ts';
@@ -307,10 +308,16 @@ describe('POST /api/profesores/:id/porcentajes con alumnas ya anotadas', () => {
     return registrarAsistencia(claseDeTest.id, { alumnoId: alumna.id }, recepcion.id, AHORA, '2026-03-10');
   }
 
-  function cargarPorcentaje(porcentajeBp: number, vigenteDesde: string, appDelDia = app, cookie = cookieAdmin) {
+  function cargarPorcentaje(
+    porcentajeBp: number,
+    vigenteDesde: string,
+    appDelDia = app,
+    cookie = cookieAdmin,
+    profesorId = erik.id,
+  ) {
     return appDelDia.inject({
       method: 'POST',
-      url: `/api/profesores/${erik.id}/porcentajes`,
+      url: `/api/profesores/${profesorId}/porcentajes`,
       payload: { porcentajeBp, vigenteDesde },
       headers: { cookie },
     });
@@ -367,6 +374,33 @@ describe('POST /api/profesores/:id/porcentajes con alumnas ya anotadas', () => {
     });
   });
 
+  it('una asistencia de una clase del mismo día de vigenteDesde pasa al porcentaje nuevo', async () => {
+    const respuesta = await cargarPorcentaje(6000, '2026-03-17');
+
+    expect(respuesta.statusCode).toBe(201);
+    expect(await porcentajesAnotados()).toEqual([{ fecha: '2026-03-17', alumna: 'Martina', porcentajeBp: 6000 }]);
+  });
+
+  it('cambian solo las clases que da Erik: la de otra profesora conserva su porcentaje y la que Erik suple pasa al nuevo', async () => {
+    const lucia = await crearProfesorDeTest({ nombre: 'Lucía', apellido: 'Paz', porcentajeBp: 4000 });
+    const salsa = await crearHorarioDeTest(lucia.id, { estilo: 'Salsa', diaSemana: 2, horaInicio: '20:30', horaFin: '22:00' });
+    const tango = await crearHorarioDeTest(lucia.id, { estilo: 'Tango', diaSemana: 4 });
+    const salsaDel17 = await crearClaseDeTest(salsa.id, '2026-03-17');
+    const tangoDel19 = await crearClaseDeTest(tango.id, '2026-03-19');
+    await actualizarClase(tangoDel19.id, { profesorId: erik.id }, '2026-03-10');
+    await anotar(salsaDel17, sofia);
+    await anotar(tangoDel19, martina);
+
+    const respuesta = await cargarPorcentaje(6000, '2026-03-15');
+
+    expect(respuesta.statusCode).toBe(201);
+    expect(await porcentajesAnotados()).toEqual([
+      { fecha: '2026-03-17', alumna: 'Martina', porcentajeBp: 6000 },
+      { fecha: '2026-03-17', alumna: 'Sofía', porcentajeBp: 4000 },
+      { fecha: '2026-03-19', alumna: 'Martina', porcentajeBp: 6000 },
+    ]);
+  });
+
   it('una asistencia de una clase anterior a vigenteDesde conserva el porcentaje que tenía', async () => {
     await anotar(clase12DeMarzo, martina);
 
@@ -380,8 +414,10 @@ describe('POST /api/profesores/:id/porcentajes con alumnas ya anotadas', () => {
   });
 
   it('con un porcentaje ya cargado desde el 1 de abril, el nuevo llega hasta el 31 de marzo y no cambia abril', async () => {
+    const contemporaneo = await crearHorarioDeTest(erik.id, { estilo: 'Contemporáneo', diaSemana: 3 });
     const deAbril = await cargarPorcentaje(7000, '2026-04-01');
     await anotar(await crearClaseDeTest(hipHopDeLosMartes, '2026-03-31'), martina);
+    await anotar(await crearClaseDeTest(contemporaneo.id, '2026-04-01'), martina);
     await anotar(await crearClaseDeTest(hipHopDeLosMartes, '2026-04-07'), martina);
 
     const respuesta = await cargarPorcentaje(6000, '2026-03-15');
@@ -391,6 +427,7 @@ describe('POST /api/profesores/:id/porcentajes con alumnas ya anotadas', () => {
     expect(await porcentajesAnotados()).toEqual([
       { fecha: '2026-03-17', alumna: 'Martina', porcentajeBp: 6000 },
       { fecha: '2026-03-31', alumna: 'Martina', porcentajeBp: 6000 },
+      { fecha: '2026-04-01', alumna: 'Martina', porcentajeBp: 7000 },
       { fecha: '2026-04-07', alumna: 'Martina', porcentajeBp: 7000 },
     ]);
   });
@@ -406,6 +443,13 @@ describe('POST /api/profesores/:id/porcentajes con alumnas ya anotadas', () => {
     expect(await porcentajesDeErik()).toEqual({
       items: [{ id: expect.any(Number), porcentajeBp: 5000, vigenteDesde: '2026-01-01' }],
     });
+  });
+
+  it('un profesor que no existe responde 404 aunque la fecha ya haya pasado', async () => {
+    const respuesta = await cargarPorcentaje(6000, '2026-03-09', app, cookieAdmin, erik.id + 1000);
+
+    expect(respuesta.statusCode).toBe(404);
+    expect(respuesta.json()).toEqual({ error: `No existe el profesor ${erik.id + 1000}` });
   });
 
   it('el 1 de abril, con marzo liquidado para Erik, un porcentaje desde el 31 de marzo responde 422 y uno desde hoy no cambia marzo', async () => {

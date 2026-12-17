@@ -75,14 +75,14 @@ export async function agregarPorcentaje(
   datos: NuevoPorcentajeInput,
   hoy: FechaDia,
 ): Promise<PorcentajeProfesor> {
-  if (datos.vigenteDesde < hoy) {
-    throw new ReglaDeNegocioError(
-      `Un porcentaje nuevo rige desde hoy o desde un día posterior: el ${datos.vigenteDesde} ya pasó`,
-    );
-  }
   return db.transaction(async (tx) => {
     if (!(await repo.bloquearParaCambiarPorcentaje(tx, profesorId))) {
       throw new NoEncontradoError(`No existe el profesor ${profesorId}`);
+    }
+    if (datos.vigenteDesde < hoy) {
+      throw new ReglaDeNegocioError(
+        `Un porcentaje nuevo rige desde hoy o desde un día posterior: el ${datos.vigenteDesde} ya pasó`,
+      );
     }
     const nuevo = await insertarPorcentajeNuevo(tx, profesorId, datos);
     const hasta = await repo.buscarVigenciaSiguiente(tx, profesorId, datos.vigenteDesde);
