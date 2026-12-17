@@ -100,6 +100,8 @@ Después del arreglo, volver una clase a su titular (el de la tarea 2) no pide q
 - `actualizarFila` recibe el horario viejo y verifica el profesor solo si `profesorId` es distinto de su titular actual.
 - El test del 422 con un profesor dado de baja que no es el titular pasaba antes del arreglo, porque cuida que la verificación siga. Se lo vio en rojo desactivando a mano la verificación en `actualizarClase`.
 - La web no necesitó cambios para destrabar los tres casos. "Volver a" de `EditarClase.tsx` manda el id del titular, que ahora se acepta. La grilla manda el borrador entero con `profesorId`: la clase no verifica un profesor que no cambia, y "Aplicar a todas" manda el titular al horario, que ahora tampoco se verifica. Queda un detalle en Horarios: el selector "Profesor titular" lista solo los profesores activos, así que con Erik dado de baja muestra "Elegí un profesor". El formulario manda igual el id de Erik, porque react-hook-form envía el valor inicial si nadie toca el campo; se dedujo leyendo el código, sin probarlo en el navegador. Arreglarlo es sumar el titular del horario a las opciones, como hace `EditarClase.tsx`.
+- La revisión de `e5f0e2d` confirmó lo de Horarios con un test web temporal con MSW: editar solo la hora de fin manda `profesorId` de Erik. Encontró además que ningún test cuidaba la verificación del `PATCH` de un horario: sin `verificarProfesorActivo` en `actualizarFila` pasaban los 50 tests de horarios, profesores y grilla. Se sumó el test "pasar el horario a otro profesor dado de baja responde 422 y no lo cambia", que se vio en rojo sacando la verificación.
+- No se corrió `pnpm mirar`: los datos de ejemplo no tienen un profesor dado de baja, así que ninguna captura muestra estos casos. Los cubren los tests de la API.
 
 ### Tarea 4: la baja de un horario compite con la tarea de cada hora y con una asistencia (C13)
 
@@ -154,6 +156,7 @@ Después del arreglo, `generarClases` no crea clases con fecha anterior a hoy.
 | `modules/clases/test/clases.test.ts`, hora propia el 31 antes del cambio | Lo mismo: la clase queda con cambios propios aunque se la vuelva al horario |
 | `modules/clases/test/clases.test.ts`, volver a un titular dado de baja | Volver a pedir que el titular esté activo |
 | `modules/horarios/test/horarios.test.ts`, editar con el titular dado de baja | Volver a verificar el profesor aunque no cambie |
+| `modules/horarios/test/horarios.test.ts`, pasar el horario a otro profesor dado de baja | Dejar de verificar el profesor nuevo en `actualizarFila` |
 | `modules/clases/test/clases.test.ts`, profesor dado de baja que no es titular | Dejar de verificar el profesor nuevo |
 | `modules/horarios/test/horarios.test.ts`, baja durante la generación | Sacar el bloqueo de `generarClases` o la segunda lectura de `activo` |
 | `modules/horarios/test/horarios.test.ts`, segunda baja | Volver a borrar solo si el horario estaba activo |

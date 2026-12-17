@@ -141,6 +141,37 @@ describe('PATCH /api/horarios/:id', () => {
       activo: true,
     });
   });
+
+  it('pasar el horario a otro profesor dado de baja responde 422 y no lo cambia', async () => {
+    const iaru = await crearProfesorDeTest({ nombre: 'Iaru', apellido: 'Speroni' });
+    const horario = await crearHorarioDeTest(erik.id, HIP_HOP_MARTES);
+    await actualizarProfesor(erik.id, { activo: false }, hoyEnEstudio(AHORA));
+    await actualizarProfesor(iaru.id, { activo: false }, hoyEnEstudio(AHORA));
+
+    const respuesta = await app.inject({
+      method: 'PATCH',
+      url: `/api/horarios/${horario.id}`,
+      payload: { profesorId: iaru.id, horaFin: '21:00' },
+      headers: { cookie: cookieAdmin },
+    });
+
+    expect(respuesta.statusCode).toBe(422);
+    expect(respuesta.json()).toEqual({ error: 'El profesor Iaru Speroni está dado de baja' });
+    expect((await pedirHorarios(`profesorId=${erik.id}`)).json()).toEqual({
+      items: [
+        {
+          id: horario.id,
+          estilo: 'Hip-Hop',
+          nivel: 'Inicial',
+          diaSemana: 2,
+          horaInicio: '19:00',
+          horaFin: '20:30',
+          profesor: { id: erik.id, nombre: 'Erik', apellido: 'Zapata' },
+          activo: true,
+        },
+      ],
+    });
+  });
 });
 
 describe('GET /api/horarios', () => {
