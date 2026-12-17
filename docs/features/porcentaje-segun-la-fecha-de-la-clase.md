@@ -1,6 +1,6 @@
 # Porcentaje según la fecha de la clase
 
-**Estado:** pendiente  
+**Estado:** en curso  
 **Depende de:** cambios-de-horario-y-clases-dadas  
 **Listo cuando:** `pnpm test` y `pnpm typecheck` pasan; cada asistencia tiene el porcentaje que rige para su profesor en la fecha de su clase, también si se anotó antes de cargar un porcentaje nuevo y si la clase cambió de fecha.
 
