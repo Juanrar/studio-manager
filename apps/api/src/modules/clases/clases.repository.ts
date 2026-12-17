@@ -13,18 +13,22 @@ type CopiadaDelHorario = (typeof COPIADAS_DEL_HORARIO)[number];
 
 export type HorarioDeLaClase = Pick<FilaHorario, 'id' | 'diaSemana' | CopiadaDelHorario>;
 
-export function copiadasDe(delHorario: HorarioDeLaClase): Pick<NuevaClase, CopiadaDelHorario> {
-  return Object.fromEntries(COPIADAS_DEL_HORARIO.map((columna) => [columna, delHorario[columna]])) as Pick<
+export function copiadasDe(delHorario: HorarioDeLaClase): Pick<NuevaClase, CopiadaDelHorario | 'profesorTitularId'> {
+  const copiadas = Object.fromEntries(COPIADAS_DEL_HORARIO.map((columna) => [columna, delHorario[columna]])) as Pick<
     NuevaClase,
     CopiadaDelHorario
   >;
+  return { ...copiadas, profesorTitularId: delHorario.profesorId };
 }
+
+const COMPARADAS_CON_EL_HORARIO = COPIADAS_DEL_HORARIO.filter((columna) => columna !== 'profesorId');
 
 const difiereDeSuHorario = sql<boolean>`(extract(isodow from ${clase.fecha}) <> ${horario.diaSemana}
   or ${sql.join(
-    COPIADAS_DEL_HORARIO.map((columna) => sql`${clase[columna]} is distinct from ${horario[columna]}`),
+    COMPARADAS_CON_EL_HORARIO.map((columna) => sql`${clase[columna]} is distinct from ${horario[columna]}`),
     sql` or `,
   )}
+  or ${clase.profesorId} is distinct from ${clase.profesorTitularId}
   or ${clase.estado} <> 'programada')`;
 
 const tieneCambios = (lunesActual: FechaDia) => sql<boolean>`case
@@ -54,7 +58,7 @@ function seleccionar(ej: Ejecutor, lunesActual: FechaDia, filtro: SQL | undefine
     .from(clase)
     .innerJoin(profesor, eq(profesor.id, clase.profesorId))
     .leftJoin(horario, eq(horario.id, clase.horarioId))
-    .leftJoin(titular, eq(titular.id, horario.profesorId))
+    .leftJoin(titular, eq(titular.id, clase.profesorTitularId))
     .where(filtro)
     .orderBy(asc(clase.fecha), asc(clase.horaInicio), asc(clase.id));
 }
@@ -84,7 +88,11 @@ export async function insertar(ej: Ejecutor, datos: NuevaClase): Promise<number>
 }
 
 export async function asignarHorario(ej: Ejecutor, id: number, horarioId: number): Promise<void> {
-  await ej.update(clase).set({ horarioId }).where(eq(clase.id, id));
+  await ej
+    .update(clase)
+    .set({ horarioId, profesorTitularId: sql`${horario.profesorId}` })
+    .from(horario)
+    .where(and(eq(clase.id, id), eq(horario.id, horarioId)));
 }
 
 export async function borrar(ej: Ejecutor, id: number): Promise<void> {
@@ -162,7 +170,14 @@ export async function sinCambiosPropiosDesde(
     })
     .from(clase)
     .innerJoin(horario, eq(horario.id, clase.horarioId))
-    .where(and(eq(clase.horarioId, horarioId), gte(clase.fecha, desde), not(difiereDeSuHorario)))
+    .where(
+      and(
+        eq(clase.horarioId, horarioId),
+        gte(clase.fecha, desde),
+        not(difiereDeSuHorario),
+        eq(clase.profesorId, horario.profesorId),
+      ),
+    )
     .orderBy(asc(clase.fecha));
 }
 
@@ -172,7 +187,7 @@ export async function copiarDelHorario(ej: Ejecutor, id: number, fecha: FechaDia
   ) as Record<CopiadaDelHorario, SQL>;
   await ej
     .update(clase)
-    .set({ fecha, ...delHorario })
+    .set({ fecha, ...delHorario, profesorTitularId: sql`${horario.profesorId}` })
     .from(horario)
     .where(and(eq(clase.id, id), eq(horario.id, clase.horarioId)));
 }

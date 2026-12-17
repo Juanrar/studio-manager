@@ -133,6 +133,7 @@ erDiagram
         text estilo
         text nivel
         bigint profesor_id FK
+        bigint profesor_titular_id FK
         estado_clase estado
     }
     asistencia {
@@ -319,7 +320,7 @@ create table horario (
 
 ### clase
 
-La clase de un horario en una fecha concreta. Se crea por adelantado, desde la semana actual hasta la que contiene el último día del mes siguiente (ver *Clases por adelantado* en las reglas). Copia la hora, el estilo y el nivel de su horario: si el horario cambia, las semanas que ya pasaron siguen mostrando lo que pasó. `profesor_id` arranca con el titular y se cambia si hay una suplencia. `semana` es el lunes de su semana: un horario tiene una sola clase por semana aunque se mueva de día. `horario_id` es nulo en una clase única, que no sale de ningún horario.
+La clase de un horario en una fecha concreta. Se crea por adelantado, desde la semana actual hasta la que contiene el último día del mes siguiente (ver *Clases por adelantado* en las reglas). Copia la hora, el estilo y el nivel de su horario: si el horario cambia, las semanas que ya pasaron siguen mostrando lo que pasó. `profesor_id` arranca con el titular y se cambia si hay una suplencia. `profesor_titular_id` es el titular del horario al generar la clase. Cambia solo si el horario cambia de titular y la clase lo sigue desde el corte, así que una clase que ya se dio conserva al titular de ese día. Es nulo en una clase única. Una clase es una suplencia si `profesor_id` es distinto de `profesor_titular_id`. `semana` es el lunes de su semana: un horario tiene una sola clase por semana aunque se mueva de día. `horario_id` es nulo en una clase única, que no sale de ningún horario.
 
 ```sql
 create table clase (
@@ -332,6 +333,7 @@ create table clase (
   estilo       text   not null,
   nivel        text,
   profesor_id  bigint not null references profesor (id),
+  profesor_titular_id bigint references profesor (id),
   estado       estado_clase not null default 'programada',
   unique (horario_id, semana)
 );

@@ -67,6 +67,7 @@ describe('generarClases', () => {
       estilo: 'Salsa',
       nivel: 'Inicial',
       profesorId: erik.id,
+      profesorTitularId: erik.id,
       estado: 'programada',
     });
     expect(guardadas.at(-1)?.semana).toBe('2026-11-30');
@@ -449,6 +450,7 @@ describe('PATCH /api/horarios/:id', () => {
         estilo: 'Hip-Hop',
         nivel: 'Inicial',
         profesorId: erik.id,
+        profesorTitularId: erik.id,
         estado: 'programada',
       });
       expect(await asistenciasGuardadas()).toEqual([{ fecha: MARTES, profesorId: erik.id, porcentajeBp: 5000 }]);

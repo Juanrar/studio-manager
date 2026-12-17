@@ -60,9 +60,18 @@ Hoy `profesorTitular` sale del titular actual del horario (`apps/api/src/modules
 
 Después del arreglo, `profesorTitular` sale de `clase.profesor_titular_id` (columna nueva, con su migración), y la comparación del profesor en `difiereDeSuHorario` usa ese titular.
 
-- [ ] Test: una clase generada guarda el titular de su horario, y una clase única guarda `null`.
-- [ ] Test: con el horario pasado de Erik a Lucía desde el 24, las clases del 3 y del 17 vuelven con `profesorTitular` Erik y sin cambios propios, y las del 24 en adelante con Lucía.
-- [ ] Test: con Iaru de suplente en la clase del 17, volver al titular manda la clase a Erik, y el detalle de marzo de Lucía no trae el 17.
+- [x] Test: una clase generada guarda el titular de su horario, y una clase única guarda `null`.
+- [x] Test: con el horario pasado de Erik a Lucía desde el 24, las clases del 3 y del 17 vuelven con `profesorTitular` Erik y sin cambios propios, y las del 24 en adelante con Lucía.
+- [x] Test: con Iaru de suplente en la clase del 17, volver al titular manda la clase a Erik, y el detalle de marzo de Lucía no trae el 17.
+
+#### Notas de la tarea 2
+
+- La migración es `0005_clase_profesor_titular`. `db:generate` escribió la columna y la clave foránea; el `update` que copia el titular del horario se sumó a mano, y un segundo `db:generate` dijo que no hay cambios.
+- `copiadasDe` (al generar), `copiarDelHorario` (al seguir al horario) y `asignarHorario` (al adoptar una clase única) copian `horario.profesor_id` a `clase.profesor_titular_id`.
+- Una clase única que pasa a ser la primera de un horario nuevo ("Agregar a todas") toma el titular del horario. Antes de esta feature el titular salía del horario por el `join`, así que la respuesta no cambia. Se sumó un test que el plan no tenía.
+- `difiereDeSuHorario` compara el profesor de la clase con su titular. Para seguir al horario, `sinCambiosPropiosDesde` pide además que el profesor de la clase sea el del horario. Sin esa condición, con el horario pasado a Lucía desde el 24, un cambio de hora posterior sin `desde` les pasaba a Lucía las clases del 10 y del 17, porque `copiarDelHorario` copia todo el horario. Con la condición, esas clases no siguen los cambios siguientes, igual que una clase anterior a un cambio de hora con `desde` futuro. Se sumó un test que el plan no tenía.
+- Quedan con el titular actual del horario, sin cambios: `listarClasesDelProfesor` y `contarSuplenciasRecibidas` de `tablero.repository.ts`, por "Qué no se hace". El asistente lee las clases con `listarClases` (`asistente/consultas.ts`), así que ya recibe el titular de la clase.
+- La forma de `Clase` en `packages/shared` no cambió. Cambia el valor de `profesorTitular` en las clases que siguen con el titular viejo.
 
 ### Tarea 3: con el titular dado de baja no se puede volver a él ni editar el horario (C12)
 
@@ -125,6 +134,8 @@ Después del arreglo, `generarClases` no crea clases con fecha anterior a hoy.
 | `modules/clases/test/clases.test.ts`, titular guardado al generar | No copiar el titular a la clase, o copiarlo en una clase única |
 | `modules/clases/test/clases.test.ts`, titular después del cambio | Volver a leer el titular del horario |
 | `modules/clases/test/clases.test.ts`, volver al titular de la clase | Que "Volver a" use el titular del horario |
+| `modules/clases/test/clases.test.ts`, cambio de hora después del cambio de titular | Que una clase siga al horario mirando solo su titular, sin comparar su profesor con el del horario |
+| `modules/clases/test/clases.test.ts`, clase única que pasa a un horario | No copiar el titular del horario al adoptar la clase única |
 | `modules/clases/test/clases.test.ts`, volver a un titular dado de baja | Volver a pedir que el titular esté activo |
 | `modules/horarios/test/horarios.test.ts`, editar con el titular dado de baja | Volver a verificar el profesor aunque no cambie |
 | `modules/clases/test/clases.test.ts`, profesor dado de baja que no es titular | Dejar de verificar el profesor nuevo |

@@ -190,6 +190,7 @@ export const clase = pgTable(
     profesorId: referencia()
       .notNull()
       .references(() => profesor.id),
+    profesorTitularId: referencia().references(() => profesor.id),
     estado: estadoClaseEnum().notNull().default('programada'),
   },
   (t) => [

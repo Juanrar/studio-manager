@@ -1,6 +1,6 @@
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq, lte } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
-import type { Horario, Profesor } from '@studio/shared';
+import type { Clase, Horario, Profesor } from '@studio/shared';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ADMIN, RECEPCION, crearAppDeTest, crearUsuarioDeTest, loguear } from '../../../../test/app.ts';
 import { levantarBaseDeTest, type BaseDeTest } from '../../../../test/db.ts';
@@ -441,6 +441,168 @@ describe('DELETE /api/clases/:id', () => {
 
     expect([conAsistencias.statusCode, comoRecepcion.statusCode]).toEqual([422, 403]);
     expect(conAsistencias.json()).toEqual({ error: 'La clase tiene asistencias registradas. Borralas antes de quitarla' });
+  });
+});
+
+describe('el titular de cada clase', () => {
+  it('una clase generada guarda el titular de su horario, y una clase única guarda null', async () => {
+    await generarClases(db, MARTES);
+    const unica = await app.inject({
+      method: 'POST',
+      url: '/api/clases',
+      payload: { fecha: '2026-03-14', horaInicio: '18:00', horaFin: '20:00', estilo: 'Tango', nivel: null, profesorId: erik.id },
+      headers: { cookie: cookieAdmin },
+    });
+
+    const guardadas = await db
+      .select({ id: clase.id, fecha: clase.fecha, profesorTitularId: clase.profesorTitularId })
+      .from(clase)
+      .where(lte(clase.fecha, '2026-03-17'))
+      .orderBy(asc(clase.fecha));
+
+    expect(guardadas).toEqual([
+      { id: await claseDe(hipHopMartes.id, MARTES), fecha: MARTES, profesorTitularId: erik.id },
+      { id: unica.json().id, fecha: '2026-03-14', profesorTitularId: null },
+      { id: await claseDe(hipHopMartes.id, '2026-03-17'), fecha: '2026-03-17', profesorTitularId: erik.id },
+    ]);
+  });
+
+  it('una clase única que pasa a ser la primera de un horario nuevo toma el titular del horario', async () => {
+    const unica = await app.inject({
+      method: 'POST',
+      url: '/api/clases',
+      payload: { fecha: '2026-03-14', horaInicio: '18:00', horaFin: '20:00', estilo: 'Tango', nivel: null, profesorId: erik.id },
+      headers: { cookie: cookieAdmin },
+    });
+    const id = unica.json().id as number;
+    const tango = await app.inject({
+      method: 'POST',
+      url: '/api/horarios',
+      payload: { estilo: 'Tango', nivel: null, diaSemana: 6, horaInicio: '18:00', horaFin: '20:00', profesorId: erik.id, claseId: id },
+      headers: { cookie: cookieAdmin },
+    });
+
+    const respuesta = await app.inject({ method: 'GET', url: `/api/clases/${id}`, headers: { cookie } });
+
+    expect(respuesta.json()).toEqual({
+      id,
+      horarioId: tango.json().id,
+      fecha: '2026-03-14',
+      horaInicio: '18:00',
+      horaFin: '20:00',
+      estilo: 'Tango',
+      nivel: null,
+      estado: 'programada',
+      profesor: erikResumen(),
+      profesorTitular: erikResumen(),
+      tieneCambios: false,
+      asistentes: 0,
+    });
+  });
+
+  describe('con el horario pasado de Erik a Lucía desde el 24', () => {
+    let lucia: Profesor;
+
+    beforeEach(async () => {
+      lucia = await crearProfesorDeTest({ nombre: 'Lucía', apellido: 'Paz' });
+      await crearClaseDeTest(hipHopMartes.id, '2026-03-03');
+      await generarClases(db, MARTES);
+      const cambio = await app.inject({
+        method: 'PATCH',
+        url: `/api/horarios/${hipHopMartes.id}`,
+        payload: { profesorId: lucia.id, desde: '2026-03-23' },
+        headers: { cookie: cookieAdmin },
+      });
+      expect(cambio.statusCode).toBe(200);
+    });
+
+    const luciaResumen = () => ({ id: lucia.id, nombre: 'Lucía', apellido: 'Paz' });
+
+    it('las clases anteriores al 24 siguen con Erik de titular y sin cambios propios, y desde el 24 son de Lucía', async () => {
+      const respuesta = await pedirClases('?desde=2026-03-03&hasta=2026-03-31');
+
+      expect((respuesta.json().items as Clase[]).map((c) => ({
+        fecha: c.fecha,
+        profesor: c.profesor,
+        profesorTitular: c.profesorTitular,
+        tieneCambios: c.tieneCambios,
+      }))).toEqual([
+        { fecha: '2026-03-03', profesor: erikResumen(), profesorTitular: erikResumen(), tieneCambios: false },
+        { fecha: MARTES, profesor: erikResumen(), profesorTitular: erikResumen(), tieneCambios: false },
+        { fecha: '2026-03-17', profesor: erikResumen(), profesorTitular: erikResumen(), tieneCambios: false },
+        { fecha: '2026-03-24', profesor: luciaResumen(), profesorTitular: luciaResumen(), tieneCambios: false },
+        { fecha: '2026-03-31', profesor: luciaResumen(), profesorTitular: luciaResumen(), tieneCambios: false },
+      ]);
+    });
+
+    it('cambiar después la hora sin desde no les pasa a Lucía las clases del 10 y del 17', async () => {
+      const cambio = await app.inject({
+        method: 'PATCH',
+        url: `/api/horarios/${hipHopMartes.id}`,
+        payload: { horaInicio: '20:00', horaFin: '21:30' },
+        headers: { cookie: cookieAdmin },
+      });
+
+      expect(cambio.statusCode).toBe(200);
+      const respuesta = await pedirClases(`?desde=${MARTES}&hasta=2026-03-31`);
+      expect((respuesta.json().items as Clase[]).map((c) => ({
+        fecha: c.fecha,
+        horaInicio: c.horaInicio,
+        profesor: c.profesor.apellido,
+        profesorTitular: c.profesorTitular?.apellido,
+      }))).toEqual([
+        { fecha: MARTES, horaInicio: '19:00', profesor: 'Zapata', profesorTitular: 'Zapata' },
+        { fecha: '2026-03-17', horaInicio: '19:00', profesor: 'Zapata', profesorTitular: 'Zapata' },
+        { fecha: '2026-03-24', horaInicio: '20:00', profesor: 'Paz', profesorTitular: 'Paz' },
+        { fecha: '2026-03-31', horaInicio: '20:00', profesor: 'Paz', profesorTitular: 'Paz' },
+      ]);
+    });
+
+    it('con Iaru de suplente en la clase del 17, volver al titular la devuelve a Erik y Lucía no la cobra', async () => {
+      const iaru = await crearProfesorDeTest({ nombre: 'Iaru', apellido: 'Speroni' });
+      const recepcion = await crearUsuarioDeTest({ ...RECEPCION, email: 'otra@estudio.test' });
+      const martina = await crearAlumnoDeTest({ nombre: 'Martina', apellido: 'García' });
+      const pack = await crearPackDeTest({ nombre: 'Pack x4', cantidadClases: 4, precio: 5200 });
+      const ahora = new Date(`${MARTES}T15:00:00Z`);
+      await registrarPago({ alumnoId: martina.id, packId: pack.id, medio: 'efectivo' }, recepcion.id, ahora, MARTES);
+      const id = await claseDe(hipHopMartes.id, '2026-03-17');
+      await registrarAsistencia(id, { alumnoId: martina.id }, recepcion.id, ahora, MARTES);
+      await actualizarClase(id, { profesorId: iaru.id }, MARTES);
+      const conSuplente = await app.inject({ method: 'GET', url: `/api/clases/${id}`, headers: { cookie } });
+
+      const respuesta = await app.inject({
+        method: 'PATCH',
+        url: `/api/clases/${id}`,
+        payload: { profesorId: conSuplente.json().profesorTitular.id },
+        headers: { cookie },
+      });
+
+      expect(respuesta.statusCode).toBe(200);
+      expect(respuesta.json()).toEqual({
+        id,
+        horarioId: hipHopMartes.id,
+        fecha: '2026-03-17',
+        horaInicio: '19:00',
+        horaFin: '20:30',
+        estilo: 'Hip-Hop',
+        nivel: 'Inicial',
+        estado: 'programada',
+        profesor: erikResumen(),
+        profesorTitular: erikResumen(),
+        tieneCambios: false,
+        asistentes: 1,
+      });
+      const detalleDeMarzo = (profesorId: number) =>
+        app.inject({
+          method: 'GET',
+          url: `/api/liquidaciones/detalle?profesorId=${profesorId}&periodo=2026-03`,
+          headers: { cookie: cookieAdmin },
+        });
+      expect((await detalleDeMarzo(lucia.id)).json()).toEqual({ items: [] });
+      expect((await detalleDeMarzo(erik.id)).json()).toEqual({
+        items: [{ claseId: id, fecha: '2026-03-17', estilo: 'Hip-Hop', asistentes: 1, monto: 650 }],
+      });
+    });
   });
 });
 
