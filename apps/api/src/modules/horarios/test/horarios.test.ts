@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { Profesor } from '@studio/shared';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -23,6 +23,7 @@ import {
 } from '../../../../test/fabricas.ts';
 import { hoyEnEstudio } from '../../../lib/fechas.ts';
 import { registrarAsistencia } from '../../asistencias/asistencias.service.ts';
+import { crearClasesQueFaltan } from '../../clases/clases.service.ts';
 import { elegirPagoParaAsistencia, registrarPago } from '../../pagos/pagos.service.ts';
 import { actualizarProfesor } from '../../profesores/profesores.service.ts';
 import { actualizarHorario, generarClases } from '../horarios.service.ts';
@@ -185,6 +186,15 @@ describe('PATCH /api/horarios/:id', () => {
 });
 
 describe('la baja de un horario y la tarea de cada hora', () => {
+  async function darDeBaja(horarioId: number) {
+    return app.inject({
+      method: 'PATCH',
+      url: `/api/horarios/${horarioId}`,
+      payload: { activo: false },
+      headers: { cookie: cookieAdmin },
+    });
+  }
+
   it('un horario dado de baja mientras generarClases esperaba su bloqueo no vuelve a tener clases', async () => {
     const horario = await crearHorarioDeTest(erik.id, HIP_HOP_MARTES);
     let generacion: Promise<number> | undefined;
@@ -197,6 +207,50 @@ describe('la baja de un horario y la tarea de cada hora', () => {
     });
 
     expect(await generacion).toBe(0);
+    expect(await db.select().from(tablaClase)).toEqual([]);
+  });
+
+  it('una baja que llega mientras generarClases inserta espera a que la generación confirme y borra sus clases', async () => {
+    const horario = await crearHorarioDeTest(erik.id, HIP_HOP_MARTES);
+    let generacion: Promise<number> | undefined;
+    let baja: ReturnType<typeof darDeBaja> | undefined;
+
+    await db.transaction(async (test) => {
+      await test.execute(sql`lock table clase in share mode`);
+      generacion = generarClases(db, '2026-03-10');
+      await esperarConsultasBloqueadas(1);
+      baja = darDeBaja(horario.id);
+      await Promise.race([baja, esperarConsultasBloqueadas(2)]);
+    });
+
+    expect(await generacion).toBe(8);
+    expect((await baja!).statusCode).toBe(200);
+    expect(await db.select().from(tablaClase)).toEqual([]);
+  });
+
+  it('una baja que espera a la generación borra también la clase que la generación insertó', async () => {
+    const horario = await crearHorarioDeTest(erik.id, HIP_HOP_MARTES);
+    let baja: ReturnType<typeof darDeBaja> | undefined;
+
+    await db.transaction(async (generacion) => {
+      const [fila] = await generacion.select().from(tablaHorario).where(eq(tablaHorario.id, horario.id)).for('share');
+      baja = darDeBaja(horario.id);
+      await esperarConsultasBloqueadas();
+      await crearClasesQueFaltan(generacion, [fila!], ['2026-05-04']);
+    });
+    const respuesta = await baja!;
+
+    expect(respuesta.statusCode).toBe(200);
+    expect(respuesta.json()).toEqual({
+      id: horario.id,
+      estilo: 'Hip-Hop',
+      nivel: 'Inicial',
+      diaSemana: 2,
+      horaInicio: '19:00',
+      horaFin: '20:30',
+      profesor: { id: erik.id, nombre: 'Erik', apellido: 'Zapata' },
+      activo: false,
+    });
     expect(await db.select().from(tablaClase)).toEqual([]);
   });
 
@@ -233,14 +287,7 @@ describe('la baja de un horario y la tarea de cada hora', () => {
     const [del24] = await db.select({ id: tablaClase.id }).from(tablaClase).where(eq(tablaClase.fecha, '2026-03-24'));
     const martina = await crearAlumnoDeTest({ nombre: 'Martina', apellido: 'García' });
     const pack = await crearPackDeTest({ nombre: 'Pack x4', cantidadClases: 4, precio: 5200 });
-    await registrarPago({ alumnoId: martina.id, packId: pack.id, medio: 'efectivo' }, recepcionId, AHORA, '2026-03-10');
-    const darDeBaja = async () =>
-      app.inject({
-        method: 'PATCH',
-        url: `/api/horarios/${horario.id}`,
-        payload: { activo: false },
-        headers: { cookie: cookieAdmin },
-      });
+    const pago = await registrarPago({ alumnoId: martina.id, packId: pack.id, medio: 'efectivo' }, recepcionId, AHORA, '2026-03-10');
     let anotacion: Promise<unknown> | undefined;
     let baja: ReturnType<typeof darDeBaja> | undefined;
 
@@ -248,7 +295,7 @@ describe('la baja de un horario y la tarea de cada hora', () => {
       await elegirPagoParaAsistencia(cobro, martina.id, '2026-03-24');
       anotacion = registrarAsistencia(del24!.id, { alumnoId: martina.id }, recepcionId, AHORA, '2026-03-10');
       await esperarConsultasBloqueadas(1);
-      baja = darDeBaja();
+      baja = darDeBaja(horario.id);
       await esperarConsultasBloqueadas(2);
     });
     await anotacion;
@@ -258,22 +305,55 @@ describe('la baja de un horario y la tarea de cada hora', () => {
     expect(respuesta.json()).toEqual({
       error: 'El horario de Hip-Hop tiene alumnos anotados el 2026-03-24. Quitalos antes de darlo de baja',
     });
-    expect((await db.select({ fecha: tablaClase.fecha }).from(tablaClase).orderBy(tablaClase.fecha)).map((c) => c.fecha)).toEqual([
-      '2026-03-10',
-      '2026-03-17',
-      '2026-03-24',
-      '2026-03-31',
-      '2026-04-07',
-      '2026-04-14',
-      '2026-04-21',
-      '2026-04-28',
+    const claseDeHipHop = (semana: string, fecha: string) => ({
+      id: expect.any(Number),
+      horarioId: horario.id,
+      semana,
+      fecha,
+      horaInicio: '19:00:00',
+      horaFin: '20:30:00',
+      estilo: 'Hip-Hop',
+      nivel: 'Inicial',
+      profesorId: erik.id,
+      profesorTitularId: erik.id,
+      estado: 'programada',
+    });
+    expect(await db.select().from(tablaClase).orderBy(tablaClase.fecha)).toEqual([
+      claseDeHipHop('2026-03-09', '2026-03-10'),
+      claseDeHipHop('2026-03-16', '2026-03-17'),
+      { ...claseDeHipHop('2026-03-23', '2026-03-24'), id: del24!.id },
+      claseDeHipHop('2026-03-30', '2026-03-31'),
+      claseDeHipHop('2026-04-06', '2026-04-07'),
+      claseDeHipHop('2026-04-13', '2026-04-14'),
+      claseDeHipHop('2026-04-20', '2026-04-21'),
+      claseDeHipHop('2026-04-27', '2026-04-28'),
     ]);
-    expect(
-      await db.select({ claseId: tablaAsistencia.claseId, alumnoId: tablaAsistencia.alumnoId }).from(tablaAsistencia),
-    ).toEqual([{ claseId: del24!.id, alumnoId: martina.id }]);
-    expect((await pedirHorarios(`profesorId=${erik.id}`)).json().items.map((h: { activo: boolean }) => h.activo)).toEqual([
-      true,
+    expect(await db.select().from(tablaAsistencia)).toEqual([
+      {
+        id: expect.any(Number),
+        claseId: del24!.id,
+        alumnoId: martina.id,
+        pagoId: pago.id,
+        valorClase: 1300,
+        porcentajeBp: 5000,
+        registradoPor: recepcionId,
+        registradoEn: AHORA,
+      },
     ]);
+    expect((await pedirHorarios(`profesorId=${erik.id}`)).json()).toEqual({
+      items: [
+        {
+          id: horario.id,
+          estilo: 'Hip-Hop',
+          nivel: 'Inicial',
+          diaSemana: 2,
+          horaInicio: '19:00',
+          horaFin: '20:30',
+          profesor: { id: erik.id, nombre: 'Erik', apellido: 'Zapata' },
+          activo: true,
+        },
+      ],
+    });
   });
 });
 

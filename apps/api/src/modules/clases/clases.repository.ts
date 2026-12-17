@@ -157,7 +157,7 @@ export async function actualizarPorcentajeDeAsistencias(
   await ej.update(asistencia).set({ porcentajeBp }).where(eq(asistencia.claseId, claseId));
 }
 
-export async function sinCambiosPropiosDesde(
+export async function bloquearSinCambiosPropiosDesde(
   ej: Ejecutor,
   horarioId: number,
   desde: FechaDia,
@@ -180,7 +180,8 @@ export async function sinCambiosPropiosDesde(
         eq(clase.profesorId, horario.profesorId),
       ),
     )
-    .orderBy(asc(clase.fecha));
+    .orderBy(asc(clase.fecha), asc(clase.id))
+    .for('update', { of: clase });
 }
 
 export async function copiarDelHorario(ej: Ejecutor, id: number, fecha: FechaDia): Promise<void> {

@@ -3,6 +3,7 @@ import type { Clase, Profesor } from '@studio/shared';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { ADMIN, RECEPCION, crearAppDeTest, crearUsuarioDeTest, loguear, relojFijo } from '../../../../test/app.ts';
+import { esperarConsultasBloqueadas } from '../../../../test/bloqueos.ts';
 import { levantarBaseDeTest, type BaseDeTest } from '../../../../test/db.ts';
 import { crearAlumnoDeTest, crearClaseDeTest, crearHorarioDeTest, crearPackDeTest, crearProfesorDeTest } from '../../../../test/fabricas.ts';
 import { db } from '../../../db/client.ts';
@@ -391,6 +392,46 @@ describe('PATCH /api/horarios/:id', () => {
         estado: 'programada',
         tieneCambios: false,
       },
+    ]);
+  });
+
+  it('un suplente puesto mientras el cambio de hora esperaba la clase conserva su clase y su hora', async () => {
+    const iaru = await crearProfesorDeTest({ nombre: 'Iaru', apellido: 'Speroni' });
+    const del24 = await claseDel('2026-03-24');
+    const cambiarLaHora = async () => cambiarHorario({ horaInicio: '20:00', horaFin: '21:30' });
+    let cambio: ReturnType<typeof cambiarLaHora> | undefined;
+
+    await db.transaction(async (suplencia) => {
+      await suplencia.select({ id: clase.id }).from(clase).where(eq(clase.id, del24.id)).for('update');
+      await suplencia.update(clase).set({ profesorId: iaru.id }).where(eq(clase.id, del24.id));
+      cambio = cambiarLaHora();
+      await esperarConsultasBloqueadas();
+    });
+
+    expect((await cambio!).statusCode).toBe(200);
+    const claseDeHipHop = (semana: string, fecha: string, horaInicio: string, horaFin: string) => ({
+      id: expect.any(Number),
+      horarioId: hipHop.id,
+      semana,
+      fecha,
+      horaInicio,
+      horaFin,
+      estilo: 'Hip-Hop',
+      nivel: 'Inicial',
+      profesorId: erik.id,
+      profesorTitularId: erik.id,
+      estado: 'programada',
+    });
+    expect(await clasesGuardadas()).toEqual([
+      claseDeHipHop('2026-03-02', '2026-03-03', '19:00:00', '20:30:00'),
+      claseDeHipHop('2026-03-09', '2026-03-10', '20:00:00', '21:30:00'),
+      claseDeHipHop('2026-03-16', '2026-03-17', '20:00:00', '21:30:00'),
+      { ...claseDeHipHop('2026-03-23', '2026-03-24', '19:00:00', '20:30:00'), id: del24.id, profesorId: iaru.id },
+      claseDeHipHop('2026-03-30', '2026-03-31', '20:00:00', '21:30:00'),
+      claseDeHipHop('2026-04-06', '2026-04-07', '20:00:00', '21:30:00'),
+      claseDeHipHop('2026-04-13', '2026-04-14', '20:00:00', '21:30:00'),
+      claseDeHipHop('2026-04-20', '2026-04-21', '20:00:00', '21:30:00'),
+      claseDeHipHop('2026-04-27', '2026-04-28', '20:00:00', '21:30:00'),
     ]);
   });
 

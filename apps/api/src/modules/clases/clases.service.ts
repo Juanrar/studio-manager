@@ -115,7 +115,7 @@ export async function seguirAlHorario(
   const noEmpezaron = (await repo.delHorarioDesde(ej, horario.id, inicio))
     .filter((clase) => !yaEmpezo(clase, ahora))
     .map((clase) => clase.id);
-  const clases = (await repo.sinCambiosPropiosDesde(ej, horario.id, inicio)).filter((clase) => !yaEmpezo(clase, ahora));
+  const clases = (await repo.bloquearSinCambiosPropiosDesde(ej, horario.id, inicio)).filter((clase) => !yaEmpezo(clase, ahora));
   const nuevo = await cambiarElHorario();
   if (nuevo.profesorId !== horario.profesorId) await repo.cambiarTitular(ej, noEmpezaron, nuevo.profesorId);
 

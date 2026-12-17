@@ -132,6 +132,12 @@ Los tests de carreras no usan esperas fijas. Una transacción del test toma el b
 - El test de la baja durante la generación simula la baja dentro de la transacción del test (`for update` y `activo = false`), porque la baja de la app abre su propia transacción y no se la puede dejar abierta. Antes del arreglo la generación esperaba igual, en la clave foránea de `clase.horario_id`, y al soltarse creaba las 8 clases.
 - El test de la asistencia durante la baja usa el código real de los dos lados: el test bloquea el pago con `elegirPagoParaAsistencia`, `registrarAsistencia` queda esperando con la clase del 24 tomada, y la baja queda esperando esa clase. Antes del arreglo la baja respondía 500.
 - `esperarConsultasBloqueadas` de `apps/api/test/bloqueos.ts` está documentado en `docs/entorno/tests-api.md`. Los tres tests pasaron cinco veces seguidas.
+- La revisión de `6d1b878` no encontró deadlocks y corrió los tests de carrera 10 de 10. Dejó cuatro hallazgos, arreglados en el commit siguiente:
+  - Ningún test cuidaba el `for update` del horario en `actualizarHorario`. Se sumó "una baja que espera a la generación borra también la clase que la generación insertó": el test tiene el horario `for share`, lanza la baja por la API, espera el `Lock`, inserta la clase del 2026-05-05 y confirma. Sin el bloqueo la baja borraba antes y esa clase sobrevivía.
+  - Ningún test cuidaba la transacción por horario de `generarClases`. Con un `insert` autocommit, la verificación de la clave foránea `clase.horario_id` toma `for key share` sobre el horario y la baja espera igual, así que bloquear la fila del profesor no alcanza. El test "una baja que llega mientras generarClases inserta espera a que la generación confirme" toma `lock table clase in share mode`: el `insert` espera antes de tocar el horario, y la baja de un horario sin clases no choca con ese bloqueo. Sin la transacción, la baja terminaba primero y quedaban las 8 clases. El test espera con `Promise.race` entre la baja y `esperarConsultasBloqueadas(2)`, para que sin el arreglo falle por las clases y no por el tope de 5 s.
+  - El test de la asistencia durante la baja compara filas y respuestas completas.
+  - Previo a esta tarea: `seguirAlHorario` leía sin bloquear las clases que siguen al horario. Un suplente puesto entre esa lectura y `copiarDelHorario` quedaba pisado por el profesor y la hora del horario. Ahora `bloquearSinCambiosPropiosDesde` (antes `sinCambiosPropiosDesde`) bloquea esas clases con `for update of clase`, por fecha e id, en la misma lectura que decide cuáles siguen al horario. Así READ COMMITTED vuelve a evaluar la condición sobre la versión nueva de la clase. El orden sigue siendo el horario antes que las clases. Test en `propagacion.test.ts`.
+  - Los cinco tests de carrera pasaron cinco veces seguidas.
 
 ### Tarea 5: un horario nuevo crea clases en días que ya pasaron (C9)
 
@@ -172,6 +178,9 @@ Después del arreglo, `generarClases` no crea clases con fecha anterior a hoy.
 | `modules/horarios/test/horarios.test.ts`, baja durante la generación | Sacar el bloqueo de `generarClases` o la segunda lectura de `activo` |
 | `modules/horarios/test/horarios.test.ts`, segunda baja | Volver a borrar solo si el horario estaba activo |
 | `modules/horarios/test/horarios.test.ts`, asistencia durante la baja | Contar las asistencias sin bloquear las clases |
+| `modules/horarios/test/horarios.test.ts`, baja que llega mientras la generación inserta | Generar sin una transacción por horario: el `for share` se suelta antes del `insert` |
+| `modules/horarios/test/horarios.test.ts`, baja que espera a la generación | Sacar el `for update` del horario al empezar `actualizarHorario` |
+| `modules/horarios/test/propagacion.test.ts`, suplente puesto mientras el cambio de hora esperaba | Leer sin bloquear las clases que siguen al horario en `seguirAlHorario` |
 | `modules/horarios/test/horarios.test.ts`, horario nuevo un miércoles | Volver a generar desde el lunes |
 | `modules/horarios/test/horarios.test.ts`, horario del mismo día | Cortar en mañana en lugar de en hoy |
 | `modules/horarios/test/horarios.test.ts`, reactivar un miércoles | Generar desde el lunes al reactivar |
