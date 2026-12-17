@@ -1,6 +1,6 @@
 # Cambios de horario y clases ya dadas
 
-**Estado:** en curso  
+**Estado:** lista  
 **Depende de:** verificacion-de-agentes  
 **Listo cuando:** `pnpm test` y `pnpm typecheck` pasan; cambiar o dar de baja un horario no toca una clase que ya empezó; cada clase recuerda a su titular; un titular dado de baja no traba su clase ni su horario; la baja de un horario no compite con la tarea de cada hora ni con una asistencia; un horario nuevo no crea clases en días que ya pasaron.
 
@@ -159,6 +159,7 @@ Después del arreglo, `generarClases` no crea clases con fecha anterior a hoy.
 - El test del alta desde el asistente va por `POST /api/asistente/altas-de-profesor`, la ruta de "Crear profesor" de la tarjeta, sin el modelo falso: el alta no pasa por Gemini, solo la propuesta.
 - Ningún test existente se rompió: con el arreglo pasaron los 294 tests de la API sin tocar ninguno. Las clases de fechas pasadas que usan los tests ya salían de `crearClaseDeTest`. `e2e/datos-de-ejemplo.ts` y `e2e/recepcion.spec.ts` crean horarios de hoy y de mañana, que el corte no toca.
 - También se cambió la regla 1 de *Clases por adelantado* en `docs/estructura de base de datos.md` y la nota de "Datos de prueba" de `docs/entorno/tests-api.md`.
+- La revisión de `f806f1e` confirmó con un test temporal un caso previo a esta feature: `adoptarClaseUnica` (`clases.service.ts`) no mira si la clase única ya pasó. El miércoles 11, un `POST /api/horarios` con el `claseId` de una clase única de Erik del martes 10 y Lucía de titular responde 201: la clase del 10 pasa al horario con Lucía de titular y Erik de profesor, y sale como suplencia. No crea una clase pasada ni cambia a quién se le paga, pero cambia una clase que ya empezó. Desde la web casi no se llega: "Agregar a todas" aparece al crear la clase única, que no puede ser de un día pasado. Queda para que el estudio decida si la API rechaza adoptar una clase única de un día anterior a hoy.
 
 ## Tests
 
