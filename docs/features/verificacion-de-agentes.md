@@ -1,6 +1,6 @@
 # Verificación de los agentes
 
-**Estado:** en curso  
+**Estado:** lista  
 **Depende de:** e2e-y-produccion  
 **Listo cuando:** un agente puede levantar la app con datos y mirar una pantalla con un solo comando; un commit sin verificar queda registrado (y bloqueado cuando el modo es `bloquear`); `REVIEW.md` tiene la lista de controles por diff; hay tests de propiedades para dinero, fechas y estado del pack; hay más flujos E2E; GitHub Actions corre `pnpm typecheck`, `pnpm test` y `pnpm e2e` en cada PR a `main`.
 
@@ -242,8 +242,14 @@ Notas de la tarea 6 (2026-11-23):
 
 ## Verificación final
 
-- [ ] `pnpm test` y `pnpm typecheck` pasan.
-- [ ] `pnpm e2e` pasa.
-- [ ] `pnpm mirar /agenda /alumnos /liquidaciones` pasa y las capturas muestran datos.
-- [ ] `registro.jsonl` tiene las entradas de los commits de esta feature, y ninguna es un falso positivo. Si hay alguno, se corrige el hook antes de cerrar.
-- [ ] Bitácora del índice y notas en `docs/entorno/verificacion.md` y `docs/entorno/e2e.md`.
+- [x] `pnpm test` y `pnpm typecheck` pasan.
+- [x] `pnpm e2e` pasa.
+- [x] `pnpm mirar /agenda /alumnos /liquidaciones` pasa y las capturas muestran datos.
+- [x] `registro.jsonl` tiene las entradas de los commits de esta feature, y ninguna es un falso positivo. Si hay alguno, se corrige el hook antes de cerrar.
+- [x] Bitácora del índice y notas en `docs/entorno/verificacion.md` y `docs/entorno/e2e.md`.
+
+Notas de la verificación final (2026-12-17):
+
+- `/liquidaciones` se miró con `?periodo=:periodo`, porque sin `periodo` el Resumen abre el mes en curso y Liquidar el anterior.
+- `registro.jsonl` tenía 51 entradas, del 2026-11-21 al 2026-12-16. Las cinco de esta feature son `verificado`. De las 22 `observado` posteriores, 21 son correctas: el commit declaraba `pnpm --filter ... test` en lugar de `pnpm test`, corría la verificación en la misma llamada que el commit, o corrió `pnpm mirar` después del commit. Una era falso positivo: en `36319e6` el subagente corrió `pnpm typecheck` con la herramienta PowerShell, y el hook solo leía `Bash`. Se corrigió en `registrar-verificacion.mjs` y en el matcher de `.claude/settings.json`, con un test nuevo, y se probó en vivo.
+- El control sigue en `observar`. Pasar a `bloquear` lo decide el estudio.
