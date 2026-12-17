@@ -86,7 +86,7 @@ Salen de la revisión de errores con subagentes del 2026-12-14: 42 errores confi
 | # | Feature | Estado | Depende de |
 |---|---|---|---|
 | 43 | [Fechas y períodos inválidos](fechas-y-periodos-invalidos.md) | lista | 39 |
-| 44 | [Cambios de horario y clases ya dadas](cambios-de-horario-y-clases-dadas.md) | pendiente | 39 |
+| 44 | [Cambios de horario y clases ya dadas](cambios-de-horario-y-clases-dadas.md) | en curso | 39 |
 | 45 | [Porcentaje según la fecha de la clase](porcentaje-segun-la-fecha-de-la-clase.md) | pendiente | 44 |
 | 46 | [Edición en la grilla](edicion-en-la-grilla.md) | pendiente | 39 |
 | 47 | [Sesión y usuarios](sesion-y-usuarios.md) | pendiente | 39 |

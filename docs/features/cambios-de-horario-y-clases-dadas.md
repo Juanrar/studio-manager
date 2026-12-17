@@ -1,6 +1,6 @@
 # Cambios de horario y clases ya dadas
 
-**Estado:** pendiente  
+**Estado:** en curso  
 **Depende de:** verificacion-de-agentes  
 **Listo cuando:** `pnpm test` y `pnpm typecheck` pasan; cambiar o dar de baja un horario no toca una clase que ya empezó; cada clase recuerda a su titular; un titular dado de baja no traba su clase ni su horario; la baja de un horario no compite con la tarea de cada hora ni con una asistencia; un horario nuevo no crea clases en días que ya pasaron.
 
