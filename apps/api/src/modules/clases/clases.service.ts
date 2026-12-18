@@ -5,7 +5,7 @@ import { finDelHorizonte, lunesDe, sumarDias, yaEmpezo, type FechaDia, type Mome
 import { sinIndefinidos } from '../../lib/objetos.ts';
 import { esViolacionCheck } from '../../lib/postgres.ts';
 import { verificarMesAbierto } from '../liquidaciones/liquidaciones.service.ts';
-import { porcentajeVigente, verificarProfesorActivo } from '../profesores/profesores.service.ts';
+import { bloquearCambiosDePorcentaje, porcentajeVigente, verificarProfesorActivo } from '../profesores/profesores.service.ts';
 import * as repo from './clases.repository.ts';
 
 export async function listarClases(desde: FechaDia, hasta: FechaDia, hoy: FechaDia): Promise<ClasesDelRango> {
@@ -45,11 +45,16 @@ export async function actualizarClase(id: number, datos: ActualizarClaseInput, h
       throw new ReglaDeNegocioError('La clase tiene asistencias registradas. Borralas antes de cancelarla');
     }
 
-    if (datos.profesorId !== undefined && datos.profesorId !== actual.profesorId) {
+    const profesorId = datos.profesorId ?? actual.profesorId;
+    const cambiaElProfesor = profesorId !== actual.profesorId;
+    if (cambiaElProfesor) {
       await verificarMesAbierto(tx, actual.profesorId, actual.fecha);
-      await verificarMesAbierto(tx, datos.profesorId, actual.fecha);
-      if (datos.profesorId !== actual.profesorTitularId) await verificarProfesorActivo(tx, datos.profesorId);
-      const porcentajeBp = await porcentajeVigente(tx, datos.profesorId, fecha);
+      await verificarMesAbierto(tx, profesorId, actual.fecha);
+      if (profesorId !== actual.profesorTitularId) await verificarProfesorActivo(tx, profesorId);
+    }
+    if (cambiaElProfesor || fecha !== actual.fecha) {
+      await bloquearCambiosDePorcentaje(tx, actual.profesorId);
+      const porcentajeBp = await porcentajeVigente(tx, profesorId, fecha);
       await repo.actualizarPorcentajeDeAsistencias(tx, id, porcentajeBp);
     }
 
@@ -128,7 +133,8 @@ export async function seguirAlHorario(
       );
     }
     await repo.copiarDelHorario(ej, clase.id, fecha);
-    if (nuevo.profesorId !== clase.profesorId) {
+    if (nuevo.profesorId !== clase.profesorId || fecha !== clase.fecha) {
+      await bloquearCambiosDePorcentaje(ej, clase.profesorId);
       await repo.actualizarPorcentajeDeAsistencias(ej, clase.id, await porcentajeVigente(ej, nuevo.profesorId, fecha));
     }
   }

@@ -16,7 +16,8 @@
 
 - **El porcentaje está en puntos básicos**: de 1 a 10000, donde 5000 es el 50%. El esquema rechaza fuera de rango con un 400.
 - **Al crear un profesor se carga su porcentaje inicial**, vigente desde el día de alta (fecha del estudio según el reloj de la app). Sin porcentaje no se le puede calcular el sueldo.
-- **Un cambio de porcentaje es una fila nueva** con su `vigenteDesde`. Nunca se edita una fila vieja: las asistencias ya registradas guardaron el porcentaje de su momento.
+- **Un cambio de porcentaje es una fila nueva** con su `vigenteDesde`. Nunca se edita una fila vieja.
+- **Un porcentaje nuevo rige desde el día en que se carga o desde uno posterior.** Un `vigenteDesde` anterior a hoy responde 422. Al cargarlo pasan a él las asistencias ya anotadas de las clases que el profesor da desde su `vigenteDesde`, incluido ese mismo día, hasta el día anterior al porcentaje siguiente si ya hay uno. `asistencia.porcentaje_bp` es el porcentaje que rige para el profesor de la clase en la fecha de la clase (decisión 3 de la estructura de base de datos; feature [porcentaje según la fecha de la clase](porcentaje-segun-la-fecha-de-la-clase.md)).
 - **Porcentaje vigente en una fecha:** la fila con el `vigenteDesde` más reciente que sea menor o igual a esa fecha. Si no hay ninguna, es un error de regla de negocio.
 - **Dos porcentajes con la misma fecha** para el mismo profesor responden 422.
 - **Recepción puede ver profesores** (los necesita para las clases y las suplencias), pero no crearlos ni editarlos.
@@ -30,7 +31,7 @@
 | `POST /api/profesores` | admin | `{ nombre, apellido, dni?, email?, telefono?, aliasCbu?, porcentajeBp }` | `201` profesor |
 | `PATCH /api/profesores/:id` | admin | datos personales opcionales y `activo?` | `200` profesor; `404` |
 | `GET /api/profesores/:id/porcentajes` | admin | — | `200 { items: { id, porcentajeBp, vigenteDesde }[] }`, el más nuevo primero |
-| `POST /api/profesores/:id/porcentajes` | admin | `{ porcentajeBp, vigenteDesde }` | `201`; `422` fecha repetida; `404` profesor |
+| `POST /api/profesores/:id/porcentajes` | admin | `{ porcentajeBp, vigenteDesde }` | `201`; `422` fecha repetida o anterior a hoy; `404` profesor |
 
 Forma del profesor: `{ id, nombre, apellido, dni, email, telefono, aliasCbu, activo, porcentajeVigenteBp }`. `porcentajeVigenteBp` es el vigente hoy, o `null` si todavía no hay ninguno vigente.
 

@@ -1,7 +1,7 @@
-import { and, asc, desc, eq, lte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, inArray, lt, lte, sql } from 'drizzle-orm';
 import type { PersonaResumen, PorcentajeProfesor, Profesor } from '@studio/shared';
 import type { Ejecutor } from '../../db/client.ts';
-import { porcentajeProfesor, profesor, type NuevoProfesor } from '../../db/schema.ts';
+import { asistencia, clase, porcentajeProfesor, profesor, type NuevoProfesor } from '../../db/schema.ts';
 import type { FechaDia } from '../../lib/fechas.ts';
 
 const idDelProfesor = sql`${profesor}.${sql.identifier(profesor.id.name)}`;
@@ -50,6 +50,15 @@ export async function buscarResumen(
 export async function existe(ej: Ejecutor, id: number): Promise<boolean> {
   const [fila] = await ej.select({ id: profesor.id }).from(profesor).where(eq(profesor.id, id));
   return fila !== undefined;
+}
+
+export async function bloquearParaCambiarPorcentaje(ej: Ejecutor, id: number): Promise<boolean> {
+  const [fila] = await ej.select({ id: profesor.id }).from(profesor).where(eq(profesor.id, id)).for('update');
+  return fila !== undefined;
+}
+
+export async function bloquearParaLeerPorcentaje(ej: Ejecutor, id: number): Promise<void> {
+  await ej.select({ id: profesor.id }).from(profesor).where(eq(profesor.id, id)).for('key share');
 }
 
 export async function actualizar(ej: Ejecutor, id: number, cambios: Partial<NuevoProfesor>): Promise<boolean> {
@@ -102,4 +111,35 @@ export async function buscarPorcentajeVigente(
     .orderBy(desc(porcentajeProfesor.vigenteDesde))
     .limit(1);
   return fila?.porcentajeBp ?? null;
+}
+
+export async function buscarVigenciaSiguiente(
+  ej: Ejecutor,
+  profesorId: number,
+  fecha: FechaDia,
+): Promise<FechaDia | null> {
+  const [fila] = await ej
+    .select({ vigenteDesde: porcentajeProfesor.vigenteDesde })
+    .from(porcentajeProfesor)
+    .where(and(eq(porcentajeProfesor.profesorId, profesorId), gt(porcentajeProfesor.vigenteDesde, fecha)))
+    .orderBy(asc(porcentajeProfesor.vigenteDesde))
+    .limit(1);
+  return fila?.vigenteDesde ?? null;
+}
+
+function clasesDelProfesorEntre(ej: Ejecutor, profesorId: number, desde: FechaDia, hasta: FechaDia | null) {
+  return ej
+    .select({ id: clase.id })
+    .from(clase)
+    .where(and(eq(clase.profesorId, profesorId), gte(clase.fecha, desde), hasta === null ? undefined : lt(clase.fecha, hasta)));
+}
+
+export async function pasarAsistenciasAlPorcentaje(
+  ej: Ejecutor,
+  datos: { profesorId: number; porcentajeBp: number; desde: FechaDia; hasta: FechaDia | null },
+): Promise<void> {
+  await ej
+    .update(asistencia)
+    .set({ porcentajeBp: datos.porcentajeBp })
+    .where(inArray(asistencia.claseId, clasesDelProfesorEntre(ej, datos.profesorId, datos.desde, datos.hasta)));
 }

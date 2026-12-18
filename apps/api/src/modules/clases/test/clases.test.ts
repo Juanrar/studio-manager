@@ -1,15 +1,16 @@
-import { and, asc, eq, lte } from 'drizzle-orm';
+import { and, asc, eq, lte, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { Horario, Profesor } from '@studio/shared';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ADMIN, RECEPCION, crearAppDeTest, crearUsuarioDeTest, loguear } from '../../../../test/app.ts';
+import { esperarConsultasBloqueadas } from '../../../../test/bloqueos.ts';
 import { levantarBaseDeTest, type BaseDeTest } from '../../../../test/db.ts';
 import { crearAlumnoDeTest, crearClaseDeTest, crearHorarioDeTest, crearPackDeTest, crearProfesorDeTest } from '../../../../test/fabricas.ts';
 import { db } from '../../../db/client.ts';
-import { clase } from '../../../db/schema.ts';
+import { asistencia, clase, porcentajeProfesor } from '../../../db/schema.ts';
 import { registrarAsistencia } from '../../asistencias/asistencias.service.ts';
 import { registrarPago } from '../../pagos/pagos.service.ts';
-import { actualizarProfesor } from '../../profesores/profesores.service.ts';
+import { actualizarProfesor, agregarPorcentaje } from '../../profesores/profesores.service.ts';
 import { actualizarClase } from '../clases.service.ts';
 import { generarClases } from '../../horarios/horarios.service.ts';
 
@@ -850,6 +851,107 @@ describe('el titular de cada clase', () => {
         profesorTitular: erikResumen(),
       });
     });
+  });
+});
+
+describe('el porcentaje de las asistencias de una clase que cambia', () => {
+  let delDiecisiete: number;
+
+  beforeEach(async () => {
+    await generarClases(db, MARTES);
+    delDiecisiete = await claseDe(hipHopMartes.id, '2026-03-17');
+    const recepcion = await crearUsuarioDeTest({ ...RECEPCION, email: 'otra@estudio.test' });
+    const martina = await crearAlumnoDeTest({ nombre: 'Martina', apellido: 'García' });
+    const pack = await crearPackDeTest({ nombre: 'Pack x4', cantidadClases: 4, precio: 5200 });
+    const ahora = new Date(`${MARTES}T15:00:00Z`);
+    await registrarPago({ alumnoId: martina.id, packId: pack.id, medio: 'efectivo' }, recepcion.id, ahora, MARTES);
+    await registrarAsistencia(delDiecisiete, { alumnoId: martina.id }, recepcion.id, ahora, MARTES);
+  });
+
+  function asistenciasGuardadas() {
+    return db
+      .select({ fecha: clase.fecha, profesorId: clase.profesorId, porcentajeBp: asistencia.porcentajeBp })
+      .from(asistencia)
+      .innerJoin(clase, eq(clase.id, asistencia.claseId));
+  }
+
+  it('con 5000 hasta el 18 y 6000 desde el 19, mover la clase del 17 al 19 le da 6000 a la asistencia y el detalle del 19 paga 780', async () => {
+    await agregarPorcentaje(erik.id, { porcentajeBp: 6000, vigenteDesde: '2026-03-19' }, MARTES);
+
+    const respuesta = await app.inject({
+      method: 'PATCH',
+      url: `/api/clases/${delDiecisiete}`,
+      payload: { fecha: '2026-03-19' },
+      headers: { cookie: cookieAdmin },
+    });
+    const detalle = await app.inject({
+      method: 'GET',
+      url: `/api/liquidaciones/detalle?profesorId=${erik.id}&periodo=2026-03`,
+      headers: { cookie: cookieAdmin },
+    });
+
+    expect(respuesta.statusCode).toBe(200);
+    expect(await asistenciasGuardadas()).toEqual([{ fecha: '2026-03-19', profesorId: erik.id, porcentajeBp: 6000 }]);
+    expect(detalle.json()).toEqual({
+      items: [{ claseId: delDiecisiete, fecha: '2026-03-19', estilo: 'Hip-Hop', asistentes: 1, monto: 780 }],
+    });
+  });
+
+  it('pasar la clase de Erik a Lucía mientras se carga un porcentaje nuevo de Erik deja la asistencia con el de Lucía', async () => {
+    const lucia = await crearProfesorDeTest({ nombre: 'Lucía', apellido: 'Paz', porcentajeBp: 4000 });
+    const cargarPorcentajeDeErik = () =>
+      app.inject({
+        method: 'POST',
+        url: `/api/profesores/${erik.id}/porcentajes`,
+        payload: { porcentajeBp: 6000, vigenteDesde: '2026-03-15' },
+        headers: { cookie: cookieAdmin },
+      });
+    let cambio: Promise<void> | undefined;
+    let carga: ReturnType<typeof cargarPorcentajeDeErik> | undefined;
+
+    await db.transaction(async (test) => {
+      await test.execute(sql`lock table ${clase} in share mode`);
+      cambio = actualizarClase(delDiecisiete, { profesorId: lucia.id }, MARTES);
+      await esperarConsultasBloqueadas(1);
+      carga = cargarPorcentajeDeErik();
+      await Promise.race([carga, esperarConsultasBloqueadas(2)]);
+    });
+    await cambio;
+
+    expect((await carga!).statusCode).toBe(201);
+    expect(await asistenciasGuardadas()).toEqual([{ fecha: '2026-03-17', profesorId: lucia.id, porcentajeBp: 4000 }]);
+  });
+
+  it('pasar la clase a Lucía cuando el porcentaje nuevo de Erik ya bloqueó a Erik espera sin trabarse y deja el de Lucía', async () => {
+    const lucia = await crearProfesorDeTest({ nombre: 'Lucía', apellido: 'Paz', porcentajeBp: 4000 });
+    const cargarPorcentajeDeErik = () =>
+      app.inject({
+        method: 'POST',
+        url: `/api/profesores/${erik.id}/porcentajes`,
+        payload: { porcentajeBp: 6000, vigenteDesde: '2026-03-15' },
+        headers: { cookie: cookieAdmin },
+      });
+    const pasarALucia = () =>
+      app.inject({
+        method: 'PATCH',
+        url: `/api/clases/${delDiecisiete}`,
+        payload: { profesorId: lucia.id },
+        headers: { cookie: cookieAdmin },
+      });
+    let carga: ReturnType<typeof cargarPorcentajeDeErik> | undefined;
+    let cambio: ReturnType<typeof pasarALucia> | undefined;
+
+    await db.transaction(async (test) => {
+      await test.execute(sql`lock table ${porcentajeProfesor} in share mode`);
+      carga = cargarPorcentajeDeErik();
+      await esperarConsultasBloqueadas(1);
+      cambio = pasarALucia();
+      await esperarConsultasBloqueadas(2);
+    });
+
+    expect((await carga!).statusCode).toBe(201);
+    expect((await cambio!).statusCode).toBe(200);
+    expect(await asistenciasGuardadas()).toEqual([{ fecha: '2026-03-17', profesorId: lucia.id, porcentajeBp: 4000 }]);
   });
 });
 

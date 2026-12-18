@@ -45,6 +45,6 @@ export async function rutasProfesores(app: FastifyInstance): Promise<void> {
   app.post('/api/profesores/:id/porcentajes', { preHandler: requerirRol('admin') }, async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
     const datos = nuevoPorcentajeSchema.parse(request.body);
-    return reply.status(201).send(await agregarPorcentaje(id, datos));
+    return reply.status(201).send(await agregarPorcentaje(id, datos, app.hoy()));
   });
 }

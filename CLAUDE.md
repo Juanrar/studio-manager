@@ -69,7 +69,8 @@ Estas reglas se rompen fácil y cuestan caro. Están explicadas en [docs/estruct
 - **El dinero son pesos enteros.** No hay centavos. Las columnas de dinero son `bigint`. Toda cuenta con dinero pasa por `apps/api/src/lib/dinero.ts`.
 - **Los porcentajes son enteros en puntos básicos**: `porcentaje_bp`, de 1 a 10000. 50% es 5000.
 - **Las clases restantes se calculan**, contando asistencias del pago. No hay contador guardado.
-- **Lo que ya pasó no cambia.** `pago.monto`, `asistencia.valor_clase` y `asistencia.porcentaje_bp` se copian al momento de registrar. Un cambio de precio no altera meses anteriores.
+- **Lo que ya pasó no cambia.** `pago.monto` y `asistencia.valor_clase` se copian al momento de registrar. Un cambio de precio no altera meses anteriores.
+- **`asistencia.porcentaje_bp` es el porcentaje que rige para el profesor de la clase en la fecha de la clase.** Se recalcula si se carga un porcentaje nuevo que la alcanza o si cambian la fecha o el profesor de la clase. Un porcentaje nuevo rige desde hoy o desde un día posterior, nunca desde uno anterior. Un mes liquidado no cambia. El detalle está en la decisión 3 de `docs/estructura de base de datos.md`.
 - **`horario` es lo que se repite cada semana; `clase` es la de una fecha.** La asistencia apunta a la clase, nunca al horario. "Sesión" es solo la del login (`sesion_usuario`).
 - **Nada con historial se borra.** Se usa `activo = false` o `anulado_en`.
 - **Las fechas del negocio son días** (`YYYY-MM-DD`) en la zona `America/Argentina/Buenos_Aires`. La cuenta con días vive en `packages/shared/src/fechas.ts`: la API la usa a través de `apps/api/src/lib/fechas.ts` y la web la importa de `@studio/shared`.

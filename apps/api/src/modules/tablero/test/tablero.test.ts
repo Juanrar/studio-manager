@@ -110,7 +110,7 @@ beforeEach(async () => {
   await asistir(clase3DeMarzo, martina);
   await asistir(clase10DeMarzo, joaquin);
   asistenciaDeMartinaConIaru = await asistir(clase12DeMarzo, martina);
-  await agregarPorcentaje(erik.id, { porcentajeBp: 8000, vigenteDesde: '2026-04-01' });
+  await agregarPorcentaje(erik.id, { porcentajeBp: 8000, vigenteDesde: '2026-04-01' }, '2026-03-10');
 });
 
 afterEach(async () => {
