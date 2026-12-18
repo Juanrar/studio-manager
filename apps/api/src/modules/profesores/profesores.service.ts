@@ -115,8 +115,12 @@ export async function listarPorcentajes(profesorId: number): Promise<PorcentajeP
   return repo.listarPorcentajes(db, profesorId);
 }
 
-export async function porcentajeVigente(ej: Ejecutor, profesorId: number, fecha: FechaDia): Promise<number> {
+export async function bloquearCambiosDePorcentaje(ej: Ejecutor, profesorId: number): Promise<void> {
   await repo.bloquearParaLeerPorcentaje(ej, profesorId);
+}
+
+export async function porcentajeVigente(ej: Ejecutor, profesorId: number, fecha: FechaDia): Promise<number> {
+  await bloquearCambiosDePorcentaje(ej, profesorId);
   const porcentaje = await repo.buscarPorcentajeVigente(ej, profesorId, fecha);
   if (porcentaje === null) {
     throw new ReglaDeNegocioError(`El profesor no tiene un porcentaje vigente el ${fecha}`);
