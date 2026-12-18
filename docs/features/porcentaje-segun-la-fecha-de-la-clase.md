@@ -67,7 +67,7 @@ El arreglo es que `actualizarClase` y `seguirAlHorario` tomen `for key share` so
 
 - [x] Test: con 5000 hasta el 18 y 6000 desde el 19, mover la clase del 17 al 19 deja la asistencia de Martina con 6000 y el detalle del 19 con 780.
 - [x] Test: pasar una clase de Erik a Lucía mientras se carga un porcentaje nuevo de Erik deja la asistencia con el porcentaje de Lucía, en `actualizarClase` y en `seguirAlHorario`. El test frena la operación después de que actualiza las asistencias y lanza el porcentaje. Antes decía "después de que bloquea la clase": frenada ahí, la operación todavía no tocó las asistencias, el porcentaje termina primero y la operación lo pisa con el de Lucía, así que el test pasa también sin el arreglo. `actualizarClase` se frena con `lock table clase in share mode`, que la deja esperar en su último `update` de la clase. `seguirAlHorario` actualiza las clases antes que las asistencias, así que se frena con `for update` sobre la asistencia de Sofía en la clase del 24, y un porcentaje de Erik ya cargado desde el 24 deja esa clase afuera del porcentaje que se carga.
-- [x] Test: pasar una clase de Erik a Lucía cuando un porcentaje nuevo de Erik ya tomó `for update` sobre Erik responde 200, el porcentaje 201, y la asistencia queda con el de Lucía, en `actualizarClase` y en `seguirAlHorario`. Se agregó en la revisión de la tarea 2 y se hizo en el commit de la tarea 3: ningún test fijaba que el bloqueo del profesor anterior fuera antes de actualizar las asistencias, y tomado después hay deadlock. El test frena el porcentaje con `lock table porcentaje_profesor in share mode`, que lo deja esperando en su `insert` con Erik bloqueado, y lanza el cambio. En `seguirAlHorario` la asistencia está en la clase del 10, la primera que recorre el bucle: con la asistencia del 17, la clase del 10, sin asistencias, ya se frena en Erik antes de tocar nada y el test pasa también con el bloqueo después del `update`.
+- [x] Test: pasar una clase de Erik a Lucía cuando un porcentaje nuevo de Erik ya tomó `for update` sobre Erik responde 200, el porcentaje 201, y la asistencia queda con el de Lucía, en `actualizarClase` y en `seguirAlHorario`. Se agregó en la revisión de la tarea 2 y se hizo en el commit de la tarea 3: ningún test fijaba que el bloqueo del profesor anterior fuera antes de actualizar las asistencias, y tomado después hay deadlock. El test frena el porcentaje con `lock table porcentaje_profesor in share mode`, que lo deja esperando en su `insert` con Erik bloqueado, y lanza el cambio. En `seguirAlHorario` la asistencia está en la clase del 10, la primera que recorre el bucle: con la asistencia del 17, la clase del 10, sin asistencias, ya se frena en Erik antes de tocar una asistencia y el test pasa también con el bloqueo después del `update`.
 
 ### Tarea 3: cambiar el día del horario recalcula el porcentaje
 
@@ -75,12 +75,12 @@ Hoy `seguirAlHorario` (`clases.service.ts:136-139`) recalcula el porcentaje solo
 
 Después del arreglo, también lo recalcula si cambia la fecha de la clase. La condición es una sola, "cambia el profesor o cambia la fecha", con el bloqueo del profesor anterior adentro y antes de actualizar las asistencias, igual que en `actualizarClase`.
 
-- [x] Test: con 6000 desde el jueves 19, pasar el horario de los martes al jueves deja con 6000 la asistencia de la clase que pasa del 17 al 19, y el detalle de marzo de Erik paga 780 por esa clase.
+- [x] Test: con 6000 desde el jueves 19, pasar el horario de los martes al jueves deja con 6000 la asistencia de la clase que pasa del 17 al 19, y el detalle de marzo de Erik paga 780 por esa clase. Antes terminaba en "del 17 al 19": se sumó el detalle para que el test fije también lo que paga la liquidación, como el de la tarea 2.
 
 ### Tarea 4: las reglas escritas
 
-- [ ] `CLAUDE.md` ("Lo que ya pasó no cambia"), `docs/estructura de base de datos.md` y `docs/features/profesores.md` dicen que `asistencia.porcentaje_bp` es el porcentaje que rige en la fecha de la clase, y que se recalcula si el porcentaje o la fecha cambian antes de que la clase pase.
-- [ ] En "Decisiones tomadas" del índice, "Las sesiones se crean cuando recepción abre la clase del día, no por adelantado" pasa a decir que las clases se generan por adelantado (feature 25).
+- [x] `CLAUDE.md` ("Lo que ya pasó no cambia"), `docs/estructura de base de datos.md` y `docs/features/profesores.md` dicen que `asistencia.porcentaje_bp` es el porcentaje que rige para el profesor de la clase en la fecha de la clase, y que se recalcula si se carga un porcentaje nuevo que la alcanza o si cambian la fecha o el profesor de la clase. Antes decía "si el porcentaje o la fecha cambian antes de que la clase pase". El código no sigue ese límite: un porcentaje cargado hoy alcanza a las clases de hoy que ya se dieron (ver "Para decidir"), y una suplencia en una clase que ya pasó recalcula si el mes no está liquidado. Las reglas dicen lo que hace el código.
+- [x] En "Decisiones tomadas" del índice, "Las sesiones se crean cuando recepción abre la clase del día, no por adelantado" pasa a decir que las clases se generan por adelantado (feature 25).
 
 ## Tests
 
@@ -100,6 +100,8 @@ Después del arreglo, también lo recalcula si cambia la fecha de la clase. La c
 | `modules/horarios/test/propagacion.test.ts`, cambio de día cruzando el cambio | Recalcular solo cuando cambia el profesor, en `seguirAlHorario` |
 | `modules/clases/test/clases.test.ts` y `modules/horarios/test/propagacion.test.ts`, cambio de profesor mientras se carga un porcentaje | No tomar el bloqueo de lectura del profesor anterior, o tomar el del profesor nuevo en su lugar |
 | `modules/clases/test/clases.test.ts` y `modules/horarios/test/propagacion.test.ts`, cambio de profesor cuando el porcentaje ya bloqueó al profesor | Tomar el bloqueo del profesor anterior después de actualizar las asistencias |
+
+La fila de `propagacion.test.ts`, cambio de día cruzando el cambio, antes decía "Lo mismo, en `seguirAlHorario`". Estaba debajo de la fila del bloqueo de lectura, así que "Lo mismo" apuntaba a esa fila y no a la de mover la clase cruzando el cambio. La tarea 3 la pasó debajo de la de mover la clase y escribió el cambio que la rompe.
 
 ## Verificación final
 

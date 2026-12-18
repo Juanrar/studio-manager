@@ -14,7 +14,14 @@ Diseño de la base para la versión web del sistema de gestión del estudio de d
 
 1. **Separar el horario de la clase dictada.** `horario` es lo que se repite cada semana ("Hip-Hop, martes 19:00"). `clase` es la de una fecha, con el profesor que la dio de verdad. La asistencia apunta a la clase. Así se pueden registrar suplencias y cancelaciones, y el historial no cambia si mañana se modifica el horario.
 2. **El pago guarda lo que se cobró.** `pago.monto` es lo que pagó el alumno ese día. Si el precio del pack sube, los pagos anteriores y los sueldos ya calculados no cambian.
-3. **El valor de cada asistencia se fija al registrarla.** `asistencia.valor_clase` = `pago.monto / pago.cantidad_clases`, redondeado. `asistencia.porcentaje_bp` copia el porcentaje vigente del profesor en ese momento. El sueldo es la suma de `valor_clase * porcentaje_bp / 10000` y no depende de datos que puedan cambiar después.
+3. **El valor de cada asistencia se fija al registrarla, y el porcentaje sigue a la clase.** `asistencia.valor_clase` = `pago.monto / pago.cantidad_clases`, redondeado, y no cambia después. `asistencia.porcentaje_bp` es el porcentaje que rige para el profesor de la clase en la fecha de la clase. Se guarda al registrar la asistencia y se recalcula en tres casos:
+   - Se carga un porcentaje nuevo del profesor. Su `vigente_desde` es hoy o un día posterior: la API rechaza una fecha anterior a hoy. Pasan al porcentaje nuevo las asistencias de las clases que el profesor da desde ese día, incluidas las de ese mismo día, hasta el día anterior al porcentaje siguiente si ya hay uno cargado. Las clases anteriores a hoy no cambian.
+   - Una clase cambia de fecha, porque se mueve o porque su horario cambia de día. Solo se mueve una clase de hoy en adelante, a un día de hoy en adelante. Un cambio de horario alcanza solo a las clases sin cambios propios que no empezaron.
+   - Una clase cambia de profesor, por una suplencia o porque su horario cambia de profesor. Una suplencia se puede cargar en una clase que ya pasó si el mes no está liquidado para ninguno de los dos profesores.
+
+   Un mes liquidado no cambia. Un mes se cierra recién desde el primer día del mes siguiente, y los porcentajes nuevos y las clases movidas son de hoy en adelante, así que nunca alcanzan a un mes cerrado. Un porcentaje cargado hoy cambia también las asistencias de una clase de hoy que ya se dio. Ese caso está abierto en "Para decidir" de [porcentaje según la fecha de la clase](features/porcentaje-segun-la-fecha-de-la-clase.md).
+
+   El sueldo es la suma de `valor_clase * porcentaje_bp / 10000`.
 4. **Las clases restantes se calculan, no se guardan.** Restantes = `pago.cantidad_clases - asistencias del pago`. Con un contador aparte (`cantidad_restante` en la app original) el número se desincronizaba al borrar o cambiar asistencias.
 5. **Nada que tenga historial se borra.** Packs, clases, profesores y alumnos se marcan `activo = false`. Un pago mal cargado se anula (`anulado_en`), no se elimina.
 6. **El pago copia los datos del pack.** `pago.cantidad_clases` copia `pack.cantidad_clases` al momento de la compra. Si el pack cambia, el pago conserva lo que el alumno compró.
@@ -252,7 +259,7 @@ create table profesor (
 
 ### porcentaje_profesor
 
-Historial del porcentaje que cobra cada profesor. El vigente es el de `vigente_desde` más reciente que no sea futuro. Si el porcentaje cambia en junio, las asistencias de mayo siguen con el anterior.
+Historial del porcentaje que cobra cada profesor. El vigente en una fecha es el de `vigente_desde` más reciente que no sea posterior a esa fecha. Una fila nueva rige desde hoy o desde un día posterior, y al cargarla pasan a ella las asistencias ya anotadas de las clases que cubre (decisión 3). Si el porcentaje cambia en junio, las asistencias de mayo siguen con el anterior.
 
 ```sql
 create table porcentaje_profesor (
@@ -343,7 +350,7 @@ create index clase_profesor_fecha_idx on clase (profesor_id, fecha);
 
 ### asistencia
 
-Un alumno que asistió a una clase y usó una de las clases de un pago. `valor_clase` y `porcentaje_bp` se copian al registrar la asistencia.
+Un alumno que asistió a una clase y usó una de las clases de un pago. `valor_clase` se copia al registrar la asistencia y no cambia. `porcentaje_bp` es el que rige para el profesor de la clase en la fecha de la clase, y se recalcula en los casos de la decisión 3.
 
 ```sql
 create table asistencia (

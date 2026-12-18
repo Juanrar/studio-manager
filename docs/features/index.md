@@ -165,7 +165,7 @@ Las decisiones de negocio y de diseño viven en los documentos de `docs/`. Estas
 - Los porcentajes son enteros en puntos básicos: 10000 es el 100%.
 - Las clases restantes de un pago se calculan contando asistencias. No hay contador guardado.
 - Un pago vence 1 mes después de la compra, y el admin puede extender la fecha.
-- Las sesiones se crean cuando recepción abre la clase del día, no por adelantado.
+- Las clases se generan por adelantado desde los horarios, desde hoy hasta el domingo de la semana que contiene el último día del mes siguiente (feature 25).
 - No existe la deuda: `asistencia.pago_id` es `not null`.
 
 ## Decisiones tomadas por defecto en v1
