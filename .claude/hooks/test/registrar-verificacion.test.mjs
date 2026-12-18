@@ -98,6 +98,21 @@ test('cuenta como código packages/ y e2e/ con Write, también con otra forma de
   assert.equal(leerEstadoDeSesion(carpeta, 'sesion-4').ultimoCambioDeCodigo, null);
 });
 
+test('guarda pnpm typecheck corrido con PowerShell, pero no uno en segundo plano', () => {
+  const carpeta = carpetaTemporal();
+  const enSegundoPlano = entradaBash('pnpm test', 'sesion-1', 'PowerShell');
+  enSegundoPlano.tool_input.run_in_background = true;
+
+  assert.deepEqual(registrar(entradaBash('pnpm typecheck', 'sesion-1', 'PowerShell'), carpeta), { codigo: 0 });
+  registrar(enSegundoPlano, carpeta);
+
+  assert.deepEqual(leerEstadoDeSesion(carpeta, 'sesion-1'), {
+    ultimoCambioDeCodigo: null,
+    comandos: { typecheck: HORA },
+    bloqueos: 0,
+  });
+});
+
 test('no guarda un pnpm test lanzado en segundo plano, que dispara PostToolUse al arrancar', () => {
   const carpeta = carpetaTemporal();
   const entrada = entradaBash('pnpm test && pnpm typecheck');

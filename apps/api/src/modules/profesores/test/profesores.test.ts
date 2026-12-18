@@ -180,7 +180,7 @@ describe('GET /api/profesores con las clases de la semana', () => {
       horaInicio: '19:00',
       horaFin: '20:30',
     });
-    await actualizarHorario(breakViernes.id, { activo: false }, hoyEnEstudio(AHORA));
+    await actualizarHorario(breakViernes.id, { activo: false }, AHORA);
 
     const respuesta = await pedirProfesores();
 
@@ -227,14 +227,14 @@ describe('GET /api/profesores con las clases de la semana', () => {
       horaInicio: '19:30',
       horaFin: '21:00',
     });
-    await actualizarHorario(breakLunes.id, { activo: false }, hoyEnEstudio(AHORA));
+    await actualizarHorario(breakLunes.id, { activo: false }, AHORA);
     const salsaViernes = await crearHorarioDeTest(lucia.id, {
       estilo: 'Salsa',
       diaSemana: 5,
       horaInicio: '19:00',
       horaFin: '20:30',
     });
-    await actualizarHorario(salsaViernes.id, { activo: false }, hoyEnEstudio(AHORA));
+    await actualizarHorario(salsaViernes.id, { activo: false }, AHORA);
     await actualizarProfesor(lucia.id, { activo: false }, hoyEnEstudio(AHORA));
 
     const respuesta = await pedirProfesores('?incluirInactivos=true');

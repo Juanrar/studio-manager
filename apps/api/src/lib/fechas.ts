@@ -8,13 +8,16 @@ export {
   horaEnEstudio,
   hoyEnEstudio,
   lunesDe,
+  momentoEnEstudio,
   periodoDe,
   primerDiaDelMes,
   rangoDelPeriodo,
   sumarDias,
   sumarMeses,
   sumarUnMes,
+  yaEmpezo,
   type FechaDia,
+  type MomentoDelEstudio,
   type Periodo,
 } from '@studio/shared';
 

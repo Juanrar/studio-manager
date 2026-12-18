@@ -1,7 +1,7 @@
 import type { ActualizarClaseInput, Clase, ClasesDelRango, CrearClaseUnicaInput } from '@studio/shared';
 import { db, type Ejecutor } from '../../db/client.ts';
 import { NoEncontradoError, ReglaDeNegocioError } from '../../lib/errores.ts';
-import { finDelHorizonte, lunesDe, sumarDias, type FechaDia } from '../../lib/fechas.ts';
+import { finDelHorizonte, lunesDe, sumarDias, yaEmpezo, type FechaDia, type MomentoDelEstudio } from '../../lib/fechas.ts';
 import { sinIndefinidos } from '../../lib/objetos.ts';
 import { esViolacionCheck } from '../../lib/postgres.ts';
 import { verificarMesAbierto } from '../liquidaciones/liquidaciones.service.ts';
@@ -48,7 +48,7 @@ export async function actualizarClase(id: number, datos: ActualizarClaseInput, h
     if (datos.profesorId !== undefined && datos.profesorId !== actual.profesorId) {
       await verificarMesAbierto(tx, actual.profesorId, actual.fecha);
       await verificarMesAbierto(tx, datos.profesorId, actual.fecha);
-      await verificarProfesorActivo(tx, datos.profesorId);
+      if (datos.profesorId !== actual.profesorTitularId) await verificarProfesorActivo(tx, datos.profesorId);
       const porcentajeBp = await porcentajeVigente(tx, datos.profesorId, fecha);
       await repo.actualizarPorcentajeDeAsistencias(tx, id, porcentajeBp);
     }
@@ -107,17 +107,21 @@ export async function crearClasesQueFaltan(
 
 export async function seguirAlHorario(
   ej: Ejecutor,
-  horarioId: number,
+  horario: { id: number; profesorId: number },
   inicio: FechaDia,
-  hoy: FechaDia,
-  cambiarElHorario: () => Promise<{ diaSemana: number; profesorId: number }>,
+  ahora: MomentoDelEstudio,
+  cambiarElHorario: () => Promise<{ diaSemana: number; horaInicio: string; profesorId: number }>,
 ): Promise<void> {
-  const clases = await repo.sinCambiosPropiosDesde(ej, horarioId, inicio);
+  const noEmpezaron = (await repo.delHorarioDesde(ej, horario.id, inicio))
+    .filter((clase) => !yaEmpezo(clase, ahora))
+    .map((clase) => clase.id);
+  const clases = (await repo.bloquearSinCambiosPropiosDesde(ej, horario.id, inicio)).filter((clase) => !yaEmpezo(clase, ahora));
   const nuevo = await cambiarElHorario();
+  if (nuevo.profesorId !== horario.profesorId) await repo.cambiarTitular(ej, noEmpezaron, nuevo.profesorId);
 
   for (const clase of clases) {
     const fecha = sumarDias(clase.semana, nuevo.diaSemana - 1);
-    if (fecha < hoy) continue;
+    if (yaEmpezo({ fecha, horaInicio: nuevo.horaInicio }, ahora)) continue;
     if (fecha > clase.fecha && (await repo.hayAnotadosConPackQueVenceAntes(ej, clase.id, fecha))) {
       throw new ReglaDeNegocioError(
         `La clase del ${clase.fecha} tiene alumnos anotados con un pack que vence antes del ${fecha}`,
@@ -134,14 +138,18 @@ export async function quitarClasesDesde(
   ej: Ejecutor,
   horario: { id: number; estilo: string },
   desde: FechaDia,
+  ahora: MomentoDelEstudio,
 ): Promise<void> {
-  const conAnotados = await repo.primeraConAsistenciasDesde(ej, horario.id, desde);
+  const ids = (await repo.bloquearDelHorarioDesde(ej, horario.id, desde))
+    .filter((clase) => !yaEmpezo(clase, ahora))
+    .map((clase) => clase.id);
+  const conAnotados = await repo.primeraConAsistencias(ej, ids);
   if (conAnotados !== null) {
     throw new ReglaDeNegocioError(
       `El horario de ${horario.estilo} tiene alumnos anotados el ${conAnotados}. Quitalos antes de darlo de baja`,
     );
   }
-  await repo.borrarDesde(ej, horario.id, desde);
+  await repo.borrarVarias(ej, ids);
 }
 
 export async function adoptarClaseUnica(ej: Ejecutor, claseId: number, horarioId: number, semana: FechaDia): Promise<void> {

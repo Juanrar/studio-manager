@@ -10,6 +10,7 @@ import {
 } from './estado.mjs';
 
 const HERRAMIENTAS_DE_EDICION = ['Edit', 'Write', 'MultiEdit', 'NotebookEdit'];
+const HERRAMIENTAS_DE_TERMINAL = ['Bash', 'PowerShell'];
 
 function archivoEditado(entrada) {
   const { file_path, notebook_path } = entrada.tool_input ?? {};
@@ -26,7 +27,7 @@ export function registrarVerificacion(entrada, { carpeta, raiz, ahora }) {
     guardarEstado(carpeta, sesion, { ...estado, ultimoCambioDeCodigo: ahora() });
     return { codigo: 0 };
   }
-  if (entrada.tool_name === 'Bash') {
+  if (HERRAMIENTAS_DE_TERMINAL.includes(entrada.tool_name)) {
     if (entrada.tool_input?.run_in_background === true) return { codigo: 0 };
     const comandos = comandosDeVerificacion(entrada.tool_input?.command ?? '');
     if (comandos.length === 0) return { codigo: 0 };

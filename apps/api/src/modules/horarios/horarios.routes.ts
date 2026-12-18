@@ -17,6 +17,6 @@ export async function rutasHorarios(app: FastifyInstance): Promise<void> {
 
   app.patch('/api/horarios/:id', { preHandler: requerirRol('admin') }, async (request) => {
     const { id } = idParamSchema.parse(request.params);
-    return actualizarHorario(id, actualizarHorarioSchema.parse(request.body), app.hoy());
+    return actualizarHorario(id, actualizarHorarioSchema.parse(request.body), app.reloj());
   });
 }

@@ -23,6 +23,16 @@ export function horaEnEstudio(ahora: Date = new Date(), tz: string = TZ_ESTUDIO_
   }).format(ahora);
 }
 
+export type MomentoDelEstudio = { dia: FechaDia; hora: string };
+
+export function momentoEnEstudio(ahora: Date, tz: string = TZ_ESTUDIO_POR_DEFECTO): MomentoDelEstudio {
+  return { dia: hoyEnEstudio(ahora, tz), hora: horaEnEstudio(ahora, tz) };
+}
+
+export function yaEmpezo(clase: { fecha: FechaDia; horaInicio: string }, ahora: MomentoDelEstudio): boolean {
+  return clase.fecha < ahora.dia || (clase.fecha === ahora.dia && clase.horaInicio <= ahora.hora);
+}
+
 export function esFechaDia(valor: string): boolean {
   if (!PATRON.test(valor)) return false;
   const [anio, mes, dia] = valor.split('-').map(Number) as [number, number, number];

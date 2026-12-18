@@ -1,7 +1,8 @@
 import type { ActualizarHorarioInput, CrearHorarioInput, Horario } from '@studio/shared';
+import { config } from '../../config.ts';
 import { db, type Ejecutor } from '../../db/client.ts';
 import { NoEncontradoError, ReglaDeNegocioError } from '../../lib/errores.ts';
-import { lunesDe, semanasDelHorizonte, type FechaDia } from '../../lib/fechas.ts';
+import { lunesDe, momentoEnEstudio, semanasDelHorizonte, sumarDias, type FechaDia } from '../../lib/fechas.ts';
 import { sinIndefinidos } from '../../lib/objetos.ts';
 import { esViolacionCheck } from '../../lib/postgres.ts';
 import { adoptarClaseUnica, crearClasesQueFaltan, quitarClasesDesde, seguirAlHorario } from '../clases/clases.service.ts';
@@ -21,21 +22,24 @@ export async function crearHorarioEn(ej: Ejecutor, datos: CrearHorarioInput, hoy
   return creado;
 }
 
-export async function actualizarHorario(id: number, datos: ActualizarHorarioInput, hoy: FechaDia): Promise<Horario> {
+export async function actualizarHorario(id: number, datos: ActualizarHorarioInput, instante: Date): Promise<Horario> {
+  const ahora = momentoEnEstudio(instante, config.tzEstudio);
+  const hoy = ahora.dia;
   return db.transaction(async (tx) => {
+    if (!(await repo.bloquear(tx, id))) throw new NoEncontradoError(`No existe el horario ${id}`);
     const viejo = await obtenerHorario(id, tx);
     const { activo, desde, ...cambios } = datos;
     const inicio = desde !== undefined && desde > hoy ? desde : hoy;
 
     if (Object.values(cambios).some((valor) => valor !== undefined)) {
-      await seguirAlHorario(tx, id, inicio, hoy, async () => {
-        const nuevo = await actualizarFila(tx, id, cambios);
-        return { diaSemana: nuevo.diaSemana, profesorId: nuevo.profesor.id };
+      await seguirAlHorario(tx, { id, profesorId: viejo.profesor.id }, inicio, ahora, async () => {
+        const nuevo = await actualizarFila(tx, viejo, cambios);
+        return { diaSemana: nuevo.diaSemana, horaInicio: nuevo.horaInicio, profesorId: nuevo.profesor.id };
       });
     }
-    if (activo === false && viejo.activo) {
-      await quitarClasesDesde(tx, viejo, inicio);
-      await actualizarFila(tx, id, { activo: false });
+    if (activo === false) {
+      await quitarClasesDesde(tx, viejo, inicio, ahora);
+      if (viejo.activo) await actualizarFila(tx, viejo, { activo: false });
     }
     if (activo === true && !viejo.activo) {
       await reactivar(tx, id, lunesDe(hoy));
@@ -47,12 +51,17 @@ export async function actualizarHorario(id: number, datos: ActualizarHorarioInpu
 }
 
 export async function generarClases(ej: Ejecutor, hoy: FechaDia, horarioId?: number): Promise<number> {
-  const horarios = await repo.listarParaGenerar(ej, horarioId);
   const semanas = semanasDelHorizonte(hoy);
   let creadas = 0;
-  for (const horario of horarios) {
-    const suyas = semanas.filter((lunes) => lunes >= horario.vigenteDesde);
-    creadas += await crearClasesQueFaltan(ej, [horario], suyas);
+  for (const id of await repo.idsParaGenerar(ej, horarioId)) {
+    creadas += await ej.transaction(async (tx) => {
+      const horario = await repo.bloquearParaGenerar(tx, id);
+      if (horario === null) return 0;
+      const suyas = semanas.filter(
+        (lunes) => lunes >= horario.vigenteDesde && sumarDias(lunes, horario.diaSemana - 1) >= hoy,
+      );
+      return crearClasesQueFaltan(tx, [horario], suyas);
+    });
   }
   return creadas;
 }
@@ -76,8 +85,15 @@ async function insertarFila(ej: Ejecutor, datos: CrearHorarioInput, hoy: FechaDi
   return obtenerHorario(id, ej);
 }
 
-async function actualizarFila(ej: Ejecutor, id: number, cambios: Omit<ActualizarHorarioInput, 'desde'>): Promise<Horario> {
-  if (cambios.profesorId !== undefined) await verificarProfesorActivo(ej, cambios.profesorId);
+async function actualizarFila(
+  ej: Ejecutor,
+  viejo: Pick<Horario, 'id' | 'profesor'>,
+  cambios: Omit<ActualizarHorarioInput, 'desde'>,
+): Promise<Horario> {
+  const { id } = viejo;
+  if (cambios.profesorId !== undefined && cambios.profesorId !== viejo.profesor.id) {
+    await verificarProfesorActivo(ej, cambios.profesorId);
+  }
   let existe: boolean;
   try {
     existe = await repo.actualizar(ej, id, sinIndefinidos(cambios));

@@ -133,6 +133,7 @@ erDiagram
         text estilo
         text nivel
         bigint profesor_id FK
+        bigint profesor_titular_id FK
         estado_clase estado
     }
     asistencia {
@@ -319,7 +320,7 @@ create table horario (
 
 ### clase
 
-La clase de un horario en una fecha concreta. Se crea por adelantado, desde la semana actual hasta la que contiene el último día del mes siguiente (ver *Clases por adelantado* en las reglas). Copia la hora, el estilo y el nivel de su horario: si el horario cambia, las semanas que ya pasaron siguen mostrando lo que pasó. `profesor_id` arranca con el titular y se cambia si hay una suplencia. `semana` es el lunes de su semana: un horario tiene una sola clase por semana aunque se mueva de día. `horario_id` es nulo en una clase única, que no sale de ningún horario.
+La clase de un horario en una fecha concreta. Se crea por adelantado, desde la semana actual hasta la que contiene el último día del mes siguiente (ver *Clases por adelantado* en las reglas). Copia la hora, el estilo y el nivel de su horario: si el horario cambia, las semanas que ya pasaron siguen mostrando lo que pasó. `profesor_id` arranca con el titular y se cambia si hay una suplencia. `profesor_titular_id` es el titular del horario al generar la clase. Cuando el horario cambia de titular, pasa al nuevo en todas las clases desde el corte que todavía no empezaron, aunque tengan cambios propios. Una clase que ya se dio conserva al titular de ese día. Es nulo en una clase única. Una clase es una suplencia si `profesor_id` es distinto de `profesor_titular_id`. `semana` es el lunes de su semana: un horario tiene una sola clase por semana aunque se mueva de día. `horario_id` es nulo en una clase única, que no sale de ningún horario.
 
 ```sql
 create table clase (
@@ -332,6 +333,7 @@ create table clase (
   estilo       text   not null,
   nivel        text,
   profesor_id  bigint not null references profesor (id),
+  profesor_titular_id bigint references profesor (id),
   estado       estado_clase not null default 'programada',
   unique (horario_id, semana)
 );
@@ -396,10 +398,10 @@ La base no puede validar todas las reglas con `check`. Estas quedan en el backen
 
 **Clases por adelantado**
 
-1. Cada horario activo tiene su clase en cada semana del horizonte, desde su `vigente_desde`: de la semana actual a la que contiene el último día del mes siguiente. La API las crea al arrancar, cada hora y al crear o reactivar un horario. Nunca pisa una clase que ya existe.
+1. Cada horario activo tiene su clase en cada semana del horizonte, desde su `vigente_desde`: de la semana actual a la que contiene el último día del mes siguiente. La API las crea al arrancar, cada hora y al crear o reactivar un horario. Nunca pisa una clase que ya existe ni crea una con fecha anterior a hoy: un horario de los martes creado el miércoles tiene su primera clase el martes siguiente, aunque `vigente_desde` sea el lunes de esta semana.
 2. Una clase tiene cambios propios si su día, sus horas, su estilo, su nivel, su profesor o su estado difieren de su horario. Se calcula, no se guarda, y solo de la semana actual en adelante.
-3. Cambiar un horario cambia sus clases desde hoy que todavía son iguales a él. Una clase de esta semana no pasa a un día que ya pasó. Si un alumno anotado tiene un pack que vence antes de la fecha nueva, no cambia nada.
-4. Dar de baja un horario borra sus clases desde hoy. Si alguna tiene un alumno anotado, no se puede.
+3. Cambiar un horario cambia sus clases que todavía son iguales a él, desde la primera que no empezó. Una clase empezó si su fecha es anterior a hoy, o si es hoy y su hora de inicio ya llegó en la zona del estudio. Una clase no pasa a un momento que ya pasó. Si un alumno anotado tiene un pack que vence antes de la fecha nueva, no cambia nada.
+4. Dar de baja un horario borra sus clases desde la primera que no empezó. Si alguna de esas tiene un alumno anotado, no se puede.
 
 **Cancelar una clase**
 

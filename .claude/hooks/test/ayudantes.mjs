@@ -28,12 +28,12 @@ export function escribirModo(carpeta, modo) {
   return archivo;
 }
 
-export function entradaBash(comando, sesion = 'sesion-1') {
+export function entradaBash(comando, sesion = 'sesion-1', herramienta = 'Bash') {
   return {
     session_id: sesion,
     cwd: RAIZ,
     hook_event_name: 'PreToolUse',
-    tool_name: 'Bash',
+    tool_name: herramienta,
     tool_input: { command: comando, description: 'x' },
   };
 }

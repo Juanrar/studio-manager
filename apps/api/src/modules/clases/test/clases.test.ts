@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq, lte } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { Horario, Profesor } from '@studio/shared';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -9,6 +9,7 @@ import { db } from '../../../db/client.ts';
 import { clase } from '../../../db/schema.ts';
 import { registrarAsistencia } from '../../asistencias/asistencias.service.ts';
 import { registrarPago } from '../../pagos/pagos.service.ts';
+import { actualizarProfesor } from '../../profesores/profesores.service.ts';
 import { actualizarClase } from '../clases.service.ts';
 import { generarClases } from '../../horarios/horarios.service.ts';
 
@@ -441,6 +442,414 @@ describe('DELETE /api/clases/:id', () => {
 
     expect([conAsistencias.statusCode, comoRecepcion.statusCode]).toEqual([422, 403]);
     expect(conAsistencias.json()).toEqual({ error: 'La clase tiene asistencias registradas. Borralas antes de quitarla' });
+  });
+});
+
+describe('el titular de cada clase', () => {
+  const hipHopSinCambios = () => ({
+    horarioId: hipHopMartes.id,
+    horaInicio: '19:00',
+    horaFin: '20:30',
+    estilo: 'Hip-Hop',
+    nivel: 'Inicial',
+    estado: 'programada',
+    tieneCambios: false,
+    asistentes: 0,
+  });
+
+  it('una clase generada guarda el titular de su horario, y una clase única guarda null', async () => {
+    await generarClases(db, MARTES);
+    const unica = await app.inject({
+      method: 'POST',
+      url: '/api/clases',
+      payload: { fecha: '2026-03-14', horaInicio: '18:00', horaFin: '20:00', estilo: 'Tango', nivel: null, profesorId: erik.id },
+      headers: { cookie: cookieAdmin },
+    });
+
+    const guardadas = await db
+      .select({ id: clase.id, fecha: clase.fecha, profesorTitularId: clase.profesorTitularId })
+      .from(clase)
+      .where(lte(clase.fecha, '2026-03-17'))
+      .orderBy(asc(clase.fecha));
+
+    expect(guardadas).toEqual([
+      { id: await claseDe(hipHopMartes.id, MARTES), fecha: MARTES, profesorTitularId: erik.id },
+      { id: unica.json().id, fecha: '2026-03-14', profesorTitularId: null },
+      { id: await claseDe(hipHopMartes.id, '2026-03-17'), fecha: '2026-03-17', profesorTitularId: erik.id },
+    ]);
+  });
+
+  it('una clase única que pasa a ser la primera de un horario nuevo toma el titular del horario', async () => {
+    const unica = await app.inject({
+      method: 'POST',
+      url: '/api/clases',
+      payload: { fecha: '2026-03-14', horaInicio: '18:00', horaFin: '20:00', estilo: 'Tango', nivel: null, profesorId: erik.id },
+      headers: { cookie: cookieAdmin },
+    });
+    const id = unica.json().id as number;
+    const tango = await app.inject({
+      method: 'POST',
+      url: '/api/horarios',
+      payload: { estilo: 'Tango', nivel: null, diaSemana: 6, horaInicio: '18:00', horaFin: '20:00', profesorId: erik.id, claseId: id },
+      headers: { cookie: cookieAdmin },
+    });
+
+    const respuesta = await app.inject({ method: 'GET', url: `/api/clases/${id}`, headers: { cookie } });
+
+    expect(respuesta.json()).toEqual({
+      id,
+      horarioId: tango.json().id,
+      fecha: '2026-03-14',
+      horaInicio: '18:00',
+      horaFin: '20:00',
+      estilo: 'Tango',
+      nivel: null,
+      estado: 'programada',
+      profesor: erikResumen(),
+      profesorTitular: erikResumen(),
+      tieneCambios: false,
+      asistentes: 0,
+    });
+  });
+
+  describe('con el horario pasado de Erik a Lucía desde el 24', () => {
+    let lucia: Profesor;
+
+    beforeEach(async () => {
+      lucia = await crearProfesorDeTest({ nombre: 'Lucía', apellido: 'Paz' });
+      await crearClaseDeTest(hipHopMartes.id, '2026-03-03');
+      await generarClases(db, MARTES);
+      const cambio = await app.inject({
+        method: 'PATCH',
+        url: `/api/horarios/${hipHopMartes.id}`,
+        payload: { profesorId: lucia.id, desde: '2026-03-23' },
+        headers: { cookie: cookieAdmin },
+      });
+      expect(cambio.statusCode).toBe(200);
+    });
+
+    const luciaResumen = () => ({ id: lucia.id, nombre: 'Lucía', apellido: 'Paz' });
+
+    it('las clases anteriores al 24 siguen con Erik de titular y sin cambios propios, y desde el 24 son de Lucía', async () => {
+      const respuesta = await pedirClases('?desde=2026-03-03&hasta=2026-03-31');
+
+      expect(respuesta.json().items).toEqual([
+        {
+          ...hipHopSinCambios(),
+          id: await claseDe(hipHopMartes.id, '2026-03-03'),
+          fecha: '2026-03-03',
+          profesor: erikResumen(),
+          profesorTitular: erikResumen(),
+        },
+        {
+          ...hipHopSinCambios(),
+          id: await claseDe(hipHopMartes.id, MARTES),
+          fecha: MARTES,
+          profesor: erikResumen(),
+          profesorTitular: erikResumen(),
+        },
+        {
+          ...hipHopSinCambios(),
+          id: await claseDe(hipHopMartes.id, '2026-03-17'),
+          fecha: '2026-03-17',
+          profesor: erikResumen(),
+          profesorTitular: erikResumen(),
+        },
+        {
+          ...hipHopSinCambios(),
+          id: await claseDe(hipHopMartes.id, '2026-03-24'),
+          fecha: '2026-03-24',
+          profesor: luciaResumen(),
+          profesorTitular: luciaResumen(),
+        },
+        {
+          ...hipHopSinCambios(),
+          id: await claseDe(hipHopMartes.id, '2026-03-31'),
+          fecha: '2026-03-31',
+          profesor: luciaResumen(),
+          profesorTitular: luciaResumen(),
+        },
+      ]);
+    });
+
+    it('cambiar después la hora sin desde no les pasa a Lucía las clases del 10 y del 17', async () => {
+      const cambio = await app.inject({
+        method: 'PATCH',
+        url: `/api/horarios/${hipHopMartes.id}`,
+        payload: { horaInicio: '20:00', horaFin: '21:30' },
+        headers: { cookie: cookieAdmin },
+      });
+
+      expect(cambio.statusCode).toBe(200);
+      const respuesta = await pedirClases(`?desde=${MARTES}&hasta=2026-03-31`);
+      expect(respuesta.json().items).toEqual([
+        {
+          ...hipHopSinCambios(),
+          id: await claseDe(hipHopMartes.id, MARTES),
+          fecha: MARTES,
+          profesor: erikResumen(),
+          profesorTitular: erikResumen(),
+          tieneCambios: true,
+        },
+        {
+          ...hipHopSinCambios(),
+          id: await claseDe(hipHopMartes.id, '2026-03-17'),
+          fecha: '2026-03-17',
+          profesor: erikResumen(),
+          profesorTitular: erikResumen(),
+          tieneCambios: true,
+        },
+        {
+          ...hipHopSinCambios(),
+          id: await claseDe(hipHopMartes.id, '2026-03-24'),
+          fecha: '2026-03-24',
+          horaInicio: '20:00',
+          horaFin: '21:30',
+          profesor: luciaResumen(),
+          profesorTitular: luciaResumen(),
+        },
+        {
+          ...hipHopSinCambios(),
+          id: await claseDe(hipHopMartes.id, '2026-03-31'),
+          fecha: '2026-03-31',
+          horaInicio: '20:00',
+          horaFin: '21:30',
+          profesor: luciaResumen(),
+          profesorTitular: luciaResumen(),
+        },
+      ]);
+    });
+
+    it('con Iaru de suplente en la clase del 17, volver al titular la devuelve a Erik y Lucía no la cobra', async () => {
+      const iaru = await crearProfesorDeTest({ nombre: 'Iaru', apellido: 'Speroni' });
+      const recepcion = await crearUsuarioDeTest({ ...RECEPCION, email: 'otra@estudio.test' });
+      const martina = await crearAlumnoDeTest({ nombre: 'Martina', apellido: 'García' });
+      const pack = await crearPackDeTest({ nombre: 'Pack x4', cantidadClases: 4, precio: 5200 });
+      const ahora = new Date(`${MARTES}T15:00:00Z`);
+      await registrarPago({ alumnoId: martina.id, packId: pack.id, medio: 'efectivo' }, recepcion.id, ahora, MARTES);
+      const id = await claseDe(hipHopMartes.id, '2026-03-17');
+      await registrarAsistencia(id, { alumnoId: martina.id }, recepcion.id, ahora, MARTES);
+      await actualizarClase(id, { profesorId: iaru.id }, MARTES);
+      const conSuplente = await app.inject({ method: 'GET', url: `/api/clases/${id}`, headers: { cookie } });
+
+      const respuesta = await app.inject({
+        method: 'PATCH',
+        url: `/api/clases/${id}`,
+        payload: { profesorId: conSuplente.json().profesorTitular.id },
+        headers: { cookie },
+      });
+
+      expect(respuesta.statusCode).toBe(200);
+      expect(respuesta.json()).toEqual({
+        id,
+        horarioId: hipHopMartes.id,
+        fecha: '2026-03-17',
+        horaInicio: '19:00',
+        horaFin: '20:30',
+        estilo: 'Hip-Hop',
+        nivel: 'Inicial',
+        estado: 'programada',
+        profesor: erikResumen(),
+        profesorTitular: erikResumen(),
+        tieneCambios: false,
+        asistentes: 1,
+      });
+      const detalleDeMarzo = (profesorId: number) =>
+        app.inject({
+          method: 'GET',
+          url: `/api/liquidaciones/detalle?profesorId=${profesorId}&periodo=2026-03`,
+          headers: { cookie: cookieAdmin },
+        });
+      expect((await detalleDeMarzo(lucia.id)).json()).toEqual({ items: [] });
+      expect((await detalleDeMarzo(erik.id)).json()).toEqual({
+        items: [{ claseId: id, fecha: '2026-03-17', estilo: 'Hip-Hop', asistentes: 1, monto: 650 }],
+      });
+    });
+  });
+
+  describe('con un cambio propio en la clase del 31 antes de pasar el horario a Lucía desde el 24', () => {
+    let lucia: Profesor;
+    let delTreintaYUno: number;
+
+    beforeEach(async () => {
+      lucia = await crearProfesorDeTest({ nombre: 'Lucía', apellido: 'Paz' });
+      await generarClases(db, MARTES);
+      delTreintaYUno = await claseDe(hipHopMartes.id, '2026-03-31');
+    });
+
+    const luciaResumen = () => ({ id: lucia.id, nombre: 'Lucía', apellido: 'Paz' });
+
+    function cambiarElHorario(cambios: Record<string, unknown>) {
+      return app.inject({
+        method: 'PATCH',
+        url: `/api/horarios/${hipHopMartes.id}`,
+        payload: cambios,
+        headers: { cookie: cookieAdmin },
+      });
+    }
+
+    function cambiarLaClase(cambios: Record<string, unknown>) {
+      return app.inject({ method: 'PATCH', url: `/api/clases/${delTreintaYUno}`, payload: cambios, headers: { cookie: cookieAdmin } });
+    }
+
+    function pedirLaClase() {
+      return app.inject({ method: 'GET', url: `/api/clases/${delTreintaYUno}`, headers: { cookie } });
+    }
+
+    function detalleDeMarzo(profesorId: number) {
+      return app.inject({
+        method: 'GET',
+        url: `/api/liquidaciones/detalle?profesorId=${profesorId}&periodo=2026-03`,
+        headers: { cookie: cookieAdmin },
+      });
+    }
+
+    it('con Iaru de suplente, sale suplente de Lucía y volver al titular se la da a Lucía', async () => {
+      const iaru = await crearProfesorDeTest({ nombre: 'Iaru', apellido: 'Speroni' });
+      const recepcion = await crearUsuarioDeTest({ ...RECEPCION, email: 'otra@estudio.test' });
+      const martina = await crearAlumnoDeTest({ nombre: 'Martina', apellido: 'García' });
+      const pack = await crearPackDeTest({ nombre: 'Pack x4', cantidadClases: 4, precio: 5200 });
+      const ahora = new Date(`${MARTES}T15:00:00Z`);
+      await registrarPago({ alumnoId: martina.id, packId: pack.id, medio: 'efectivo' }, recepcion.id, ahora, MARTES);
+      await registrarAsistencia(delTreintaYUno, { alumnoId: martina.id }, recepcion.id, ahora, MARTES);
+      await cambiarLaClase({ profesorId: iaru.id });
+      expect((await cambiarElHorario({ profesorId: lucia.id, desde: '2026-03-23' })).statusCode).toBe(200);
+
+      const conSuplente = await pedirLaClase();
+      const respuesta = await cambiarLaClase({ profesorId: conSuplente.json().profesorTitular.id });
+
+      expect(conSuplente.json()).toEqual({
+        ...hipHopSinCambios(),
+        id: delTreintaYUno,
+        fecha: '2026-03-31',
+        profesor: { id: iaru.id, nombre: 'Iaru', apellido: 'Speroni' },
+        profesorTitular: luciaResumen(),
+        tieneCambios: true,
+        asistentes: 1,
+      });
+      expect(respuesta.statusCode).toBe(200);
+      expect(respuesta.json()).toEqual({
+        ...hipHopSinCambios(),
+        id: delTreintaYUno,
+        fecha: '2026-03-31',
+        profesor: luciaResumen(),
+        profesorTitular: luciaResumen(),
+        asistentes: 1,
+      });
+      expect((await detalleDeMarzo(erik.id)).json()).toEqual({ items: [] });
+      expect((await detalleDeMarzo(lucia.id)).json()).toEqual({
+        items: [{ claseId: delTreintaYUno, fecha: '2026-03-31', estilo: 'Hip-Hop', asistentes: 1, monto: 650 }],
+      });
+    });
+
+    it('con Lucía puesta a mano, queda Lucía de titular sin cambios propios y sigue el cambio de hora siguiente', async () => {
+      await cambiarLaClase({ profesorId: lucia.id });
+      expect((await cambiarElHorario({ profesorId: lucia.id, desde: '2026-03-23' })).statusCode).toBe(200);
+
+      expect((await cambiarElHorario({ horaInicio: '20:00', horaFin: '21:30' })).statusCode).toBe(200);
+
+      expect((await pedirLaClase()).json()).toEqual({
+        ...hipHopSinCambios(),
+        id: delTreintaYUno,
+        fecha: '2026-03-31',
+        horaInicio: '20:00',
+        horaFin: '21:30',
+        profesor: luciaResumen(),
+        profesorTitular: luciaResumen(),
+      });
+    });
+
+    it('con una hora propia, sale con Lucía de titular y volverla a la hora del horario y a Lucía la deja sin cambios propios', async () => {
+      await cambiarLaClase({ horaInicio: '20:00', horaFin: '21:30' });
+      expect((await cambiarElHorario({ profesorId: lucia.id, desde: '2026-03-23' })).statusCode).toBe(200);
+      const conHoraPropia = await pedirLaClase();
+
+      const respuesta = await cambiarLaClase({ horaInicio: '19:00', horaFin: '20:30', profesorId: lucia.id });
+
+      expect(conHoraPropia.json()).toEqual({
+        ...hipHopSinCambios(),
+        id: delTreintaYUno,
+        fecha: '2026-03-31',
+        horaInicio: '20:00',
+        horaFin: '21:30',
+        profesor: erikResumen(),
+        profesorTitular: luciaResumen(),
+        tieneCambios: true,
+      });
+      expect(respuesta.statusCode).toBe(200);
+      expect(respuesta.json()).toEqual({
+        ...hipHopSinCambios(),
+        id: delTreintaYUno,
+        fecha: '2026-03-31',
+        profesor: luciaResumen(),
+        profesorTitular: luciaResumen(),
+      });
+    });
+  });
+
+  describe('con Erik dado de baja', () => {
+    let delDiecisiete: number;
+
+    beforeEach(async () => {
+      await generarClases(db, MARTES);
+      delDiecisiete = await claseDe(hipHopMartes.id, '2026-03-17');
+    });
+
+    function cambiarLaClase(cambios: Record<string, unknown>) {
+      return app.inject({ method: 'PATCH', url: `/api/clases/${delDiecisiete}`, payload: cambios, headers: { cookie } });
+    }
+
+    it('con Iaru puesta por error, volver a Erik responde 200 y la asistencia vuelve a su porcentaje', async () => {
+      const iaru = await crearProfesorDeTest({ nombre: 'Iaru', apellido: 'Speroni', porcentajeBp: 4000 });
+      const recepcion = await crearUsuarioDeTest({ ...RECEPCION, email: 'otra@estudio.test' });
+      const martina = await crearAlumnoDeTest({ nombre: 'Martina', apellido: 'García' });
+      const pack = await crearPackDeTest({ nombre: 'Pack x4', cantidadClases: 4, precio: 5200 });
+      const ahora = new Date(`${MARTES}T15:00:00Z`);
+      await registrarPago({ alumnoId: martina.id, packId: pack.id, medio: 'efectivo' }, recepcion.id, ahora, MARTES);
+      await registrarAsistencia(delDiecisiete, { alumnoId: martina.id }, recepcion.id, ahora, MARTES);
+      await actualizarProfesor(erik.id, { activo: false }, MARTES);
+      expect((await cambiarLaClase({ profesorId: iaru.id })).statusCode).toBe(200);
+
+      const respuesta = await cambiarLaClase({ profesorId: erik.id });
+
+      expect(respuesta.statusCode).toBe(200);
+      expect(respuesta.json()).toEqual({
+        ...hipHopSinCambios(),
+        id: delDiecisiete,
+        fecha: '2026-03-17',
+        profesor: erikResumen(),
+        profesorTitular: erikResumen(),
+        asistentes: 1,
+      });
+      const detalleDeMarzo = (profesorId: number) =>
+        app.inject({
+          method: 'GET',
+          url: `/api/liquidaciones/detalle?profesorId=${profesorId}&periodo=2026-03`,
+          headers: { cookie: cookieAdmin },
+        });
+      expect((await detalleDeMarzo(iaru.id)).json()).toEqual({ items: [] });
+      expect((await detalleDeMarzo(erik.id)).json()).toEqual({
+        items: [{ claseId: delDiecisiete, fecha: '2026-03-17', estilo: 'Hip-Hop', asistentes: 1, monto: 650 }],
+      });
+    });
+
+    it('asignarle otro profesor dado de baja que no es su titular sigue respondiendo 422', async () => {
+      const iaru = await crearProfesorDeTest({ nombre: 'Iaru', apellido: 'Speroni' });
+      await actualizarProfesor(erik.id, { activo: false }, MARTES);
+      await actualizarProfesor(iaru.id, { activo: false }, MARTES);
+
+      const respuesta = await cambiarLaClase({ profesorId: iaru.id });
+
+      expect(respuesta.statusCode).toBe(422);
+      expect(respuesta.json()).toEqual({ error: 'El profesor Iaru Speroni está dado de baja' });
+      expect((await app.inject({ method: 'GET', url: `/api/clases/${delDiecisiete}`, headers: { cookie } })).json()).toEqual({
+        ...hipHopSinCambios(),
+        id: delDiecisiete,
+        fecha: '2026-03-17',
+        profesor: erikResumen(),
+        profesorTitular: erikResumen(),
+      });
+    });
   });
 });
 

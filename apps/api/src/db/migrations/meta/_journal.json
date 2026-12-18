@@ -36,6 +36,13 @@
       "when": 1791479358864,
       "tag": "0004_clases_por_adelantado",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797516944399,
+      "tag": "0005_clase_profesor_titular",
+      "breakpoints": true
     }
   ]
 }
