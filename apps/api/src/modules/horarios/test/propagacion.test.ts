@@ -1,4 +1,4 @@
-import { asc, eq } from 'drizzle-orm';
+import { asc, eq, sql } from 'drizzle-orm';
 import type { Clase, Profesor } from '@studio/shared';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
@@ -7,7 +7,7 @@ import { esperarConsultasBloqueadas } from '../../../../test/bloqueos.ts';
 import { levantarBaseDeTest, type BaseDeTest } from '../../../../test/db.ts';
 import { crearAlumnoDeTest, crearClaseDeTest, crearHorarioDeTest, crearPackDeTest, crearProfesorDeTest } from '../../../../test/fabricas.ts';
 import { db } from '../../../db/client.ts';
-import { asistencia, clase } from '../../../db/schema.ts';
+import { asistencia, clase, porcentajeProfesor } from '../../../db/schema.ts';
 import { registrarAsistencia } from '../../asistencias/asistencias.service.ts';
 import { actualizarClase } from '../../clases/clases.service.ts';
 import { registrarPago } from '../../pagos/pagos.service.ts';
@@ -476,6 +476,32 @@ describe('PATCH /api/horarios/:id', () => {
     ]);
   });
 
+  it('pasar el horario a Lucía cuando el porcentaje nuevo de Erik ya bloqueó a Erik espera sin trabarse y deja el de Lucía', async () => {
+    const lucia = await crearProfesorDeTest({ nombre: 'Lucía', apellido: 'Paz', porcentajeBp: 4000 });
+    await anotarAMartinaEl(MARTES);
+    const cargarPorcentajeDeErik = () =>
+      app.inject({
+        method: 'POST',
+        url: `/api/profesores/${erik.id}/porcentajes`,
+        payload: { porcentajeBp: 6000, vigenteDesde: MARTES },
+        headers: { cookie },
+      });
+    let carga: ReturnType<typeof cargarPorcentajeDeErik> | undefined;
+    let cambio: ReturnType<typeof cambiarHorario> | undefined;
+
+    await db.transaction(async (test) => {
+      await test.execute(sql`lock table ${porcentajeProfesor} in share mode`);
+      carga = cargarPorcentajeDeErik();
+      await esperarConsultasBloqueadas(1);
+      cambio = cambiarHorario({ profesorId: lucia.id });
+      await esperarConsultasBloqueadas(2);
+    });
+
+    expect((await carga!).statusCode).toBe(201);
+    expect((await cambio!).statusCode).toBe(200);
+    expect(await asistenciasGuardadas()).toEqual([{ fecha: MARTES, profesorId: lucia.id, porcentajeBp: 4000 }]);
+  });
+
   it('el martes 10 a las 12, pasar el horario al jueves mueve la clase de las 19 al 12 con su asistencia', async () => {
     await anotarAMartinaEl(MARTES);
 
@@ -484,6 +510,19 @@ describe('PATCH /api/horarios/:id', () => {
     expect(respuesta.statusCode).toBe(200);
     expect((await clasesGuardadas()).map((c) => c.fecha)).toEqual(['2026-03-03', ...JUEVES_DESDE_EL_12]);
     expect(await asistenciasGuardadas()).toEqual([{ fecha: '2026-03-12', profesorId: erik.id, porcentajeBp: 5000 }]);
+  });
+
+  it('con 6000 desde el jueves 19, pasar el horario al jueves le da 6000 a la asistencia de la clase que pasa del 17 al 19', async () => {
+    await anotarAMartinaEl('2026-03-17');
+    await agregarPorcentaje(erik.id, { porcentajeBp: 6000, vigenteDesde: '2026-03-19' }, MARTES);
+
+    const respuesta = await cambiarHorario({ diaSemana: 4 });
+
+    expect(respuesta.statusCode).toBe(200);
+    expect(await asistenciasGuardadas()).toEqual([{ fecha: '2026-03-19', profesorId: erik.id, porcentajeBp: 6000 }]);
+    expect((await detalleDeMarzo(erik.id)).json()).toEqual({
+      items: [{ claseId: (await claseDel('2026-03-19')).id, fecha: '2026-03-19', estilo: 'Hip-Hop', asistentes: 1, monto: 780 }],
+    });
   });
 
   it('el martes 10 a las 12, adelantar la hora a las 11 deja la clase del 10 a las 19', async () => {

@@ -133,7 +133,7 @@ export async function seguirAlHorario(
       );
     }
     await repo.copiarDelHorario(ej, clase.id, fecha);
-    if (nuevo.profesorId !== clase.profesorId) {
+    if (nuevo.profesorId !== clase.profesorId || fecha !== clase.fecha) {
       await bloquearCambiosDePorcentaje(ej, clase.profesorId);
       await repo.actualizarPorcentajeDeAsistencias(ej, clase.id, await porcentajeVigente(ej, nuevo.profesorId, fecha));
     }

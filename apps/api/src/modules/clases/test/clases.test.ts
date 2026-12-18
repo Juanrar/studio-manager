@@ -7,7 +7,7 @@ import { esperarConsultasBloqueadas } from '../../../../test/bloqueos.ts';
 import { levantarBaseDeTest, type BaseDeTest } from '../../../../test/db.ts';
 import { crearAlumnoDeTest, crearClaseDeTest, crearHorarioDeTest, crearPackDeTest, crearProfesorDeTest } from '../../../../test/fabricas.ts';
 import { db } from '../../../db/client.ts';
-import { asistencia, clase } from '../../../db/schema.ts';
+import { asistencia, clase, porcentajeProfesor } from '../../../db/schema.ts';
 import { registrarAsistencia } from '../../asistencias/asistencias.service.ts';
 import { registrarPago } from '../../pagos/pagos.service.ts';
 import { actualizarProfesor, agregarPorcentaje } from '../../profesores/profesores.service.ts';
@@ -919,6 +919,38 @@ describe('el porcentaje de las asistencias de una clase que cambia', () => {
     await cambio;
 
     expect((await carga!).statusCode).toBe(201);
+    expect(await asistenciasGuardadas()).toEqual([{ fecha: '2026-03-17', profesorId: lucia.id, porcentajeBp: 4000 }]);
+  });
+
+  it('pasar la clase a Lucía cuando el porcentaje nuevo de Erik ya bloqueó a Erik espera sin trabarse y deja el de Lucía', async () => {
+    const lucia = await crearProfesorDeTest({ nombre: 'Lucía', apellido: 'Paz', porcentajeBp: 4000 });
+    const cargarPorcentajeDeErik = () =>
+      app.inject({
+        method: 'POST',
+        url: `/api/profesores/${erik.id}/porcentajes`,
+        payload: { porcentajeBp: 6000, vigenteDesde: '2026-03-15' },
+        headers: { cookie: cookieAdmin },
+      });
+    const pasarALucia = () =>
+      app.inject({
+        method: 'PATCH',
+        url: `/api/clases/${delDiecisiete}`,
+        payload: { profesorId: lucia.id },
+        headers: { cookie: cookieAdmin },
+      });
+    let carga: ReturnType<typeof cargarPorcentajeDeErik> | undefined;
+    let cambio: ReturnType<typeof pasarALucia> | undefined;
+
+    await db.transaction(async (test) => {
+      await test.execute(sql`lock table ${porcentajeProfesor} in share mode`);
+      carga = cargarPorcentajeDeErik();
+      await esperarConsultasBloqueadas(1);
+      cambio = pasarALucia();
+      await esperarConsultasBloqueadas(2);
+    });
+
+    expect((await carga!).statusCode).toBe(201);
+    expect((await cambio!).statusCode).toBe(200);
     expect(await asistenciasGuardadas()).toEqual([{ fecha: '2026-03-17', profesorId: lucia.id, porcentajeBp: 4000 }]);
   });
 });
