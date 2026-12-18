@@ -163,6 +163,7 @@ Las decisiones de negocio y de diseño viven en los documentos de `docs/`. Estas
 
 - El dinero son pesos enteros. No hay centavos en ninguna parte del sistema.
 - Los porcentajes son enteros en puntos básicos: 10000 es el 100%.
+- El porcentaje de una asistencia es el que rige para el profesor de la clase en la fecha de la clase (feature 45).
 - Las clases restantes de un pago se calculan contando asistencias. No hay contador guardado.
 - Un pago vence 1 mes después de la compra, y el admin puede extender la fecha.
 - Las clases se generan por adelantado desde los horarios, desde hoy hasta el domingo de la semana que contiene el último día del mes siguiente (feature 25).

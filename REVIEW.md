@@ -52,10 +52,10 @@ Controles para revisar un diff de Studio Manager. Cada control tiene un disparad
 - Revisar: alumno, profesor, pack, horario y usuario se dan de baja con `activo = false`, y un pago se anula con `anulado_en`. Se borran solo asistencias de un mes sin liquidar, clases futuras sin anotados y filas de `sesion_usuario`.
 - Origen: `CLAUDE.md`, "Reglas del dominio"; `docs/estructura de base de datos.md`, decisión 5 y "Reglas de negocio".
 
-### 6. Lo que ya pasó se copia al registrar
+### 6. Lo que ya pasó no cambia y el porcentaje sigue a la clase
 
-- Disparador: el diff toca `modules/pagos/`, `modules/asistencias/`, `modules/liquidaciones/` o `modules/tablero/` en `apps/api/src/`, líneas agregadas con `porcentajeBp` en `modules/profesores/` o `modules/clases/`, o líneas de `schema.ts` con `monto`, `valor_clase`, `valorClase` o `porcentaje_bp`.
-- Revisar: `pago.monto` y `pago.cantidad_clases` copian el pack al comprar. `asistencia.valor_clase` sale de `dividirEnPartes` y `asistencia.porcentaje_bp` es el porcentaje que rige para el profesor de la clase en la fecha de la clase. Se guarda al registrar y se recalcula solo cuando se carga un porcentaje nuevo que la alcanza o cuando cambian la fecha o el profesor de la clase (decisión 3 de `docs/estructura de base de datos.md`). Un `update` de `porcentaje_bp` fuera de esos casos es un hallazgo. Sueldos e ingresos leen esas columnas guardadas, no `pack.precio` ni el porcentaje actual.
+- Disparador: el diff toca `modules/pagos/`, `modules/asistencias/`, `modules/liquidaciones/` o `modules/tablero/` en `apps/api/src/`; `clases.service.ts`, `profesores.service.ts` o `profesores.repository.ts`; líneas agregadas o quitadas con `porcentajeBp`, `porcentaje_bp`, `actualizarPorcentajeDeAsistencias` o `pasarAsistenciasAlPorcentaje` en `apps/api/src/`; o líneas de `schema.ts` con `monto`, `valor_clase`, `valorClase` o `porcentaje_bp`.
+- Revisar: `pago.monto` y `pago.cantidad_clases` copian el pack al comprar. `asistencia.valor_clase` sale de `dividirEnPartes` y `asistencia.porcentaje_bp` es el porcentaje que rige para el profesor de la clase en la fecha de la clase. Se guarda al registrar y se recalcula solo cuando se carga un porcentaje nuevo que la alcanza o cuando cambian la fecha o el profesor de la clase (decisión 3 de `docs/estructura de base de datos.md`). Un `update` de `porcentaje_bp` fuera de esos casos es un hallazgo. Quitar el recálculo de uno de esos casos también es un hallazgo. Ningún recálculo toca un mes liquidado. Sueldos e ingresos leen esas columnas guardadas, no `pack.precio` ni el porcentaje actual.
 - Origen: `CLAUDE.md`, "Reglas del dominio"; `docs/estructura de base de datos.md`, decisiones 2, 3 y 6.
 
 ### 7. Clases restantes calculadas, sin contador
