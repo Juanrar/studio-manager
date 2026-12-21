@@ -56,7 +56,14 @@ describe('POST /api/auth/login', () => {
     expect(login.statusCode).toBe(200);
     expect(login.json()).toEqual(ADMIN_PUBLICO);
     const cookie = login.cookies.find((c) => c.name === 'sid');
-    expect(cookie?.httpOnly).toBe(true);
+    expect(cookie).toEqual({
+      name: 'sid',
+      value: expect.any(String),
+      path: '/',
+      httpOnly: true,
+      sameSite: 'Lax',
+      expires: new Date('2026-03-17T15:00:00Z'),
+    });
 
     const yo = await app.inject({
       method: 'GET',

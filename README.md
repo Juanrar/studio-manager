@@ -32,7 +32,7 @@ ADMIN_PASSWORD='una-clave-larga' pnpm --filter @studio/api usuario:admin admin@t
 
 ## Producción
 
-En el servidor, `apps/api/.env` no puede quedar con los valores de `.env.example`. Hay que cambiar dos:
+En el servidor, `apps/api/.env` no puede quedar con los valores de `.env.example`. Hay que cambiar tres:
 
 - `NODE_ENV=production`. Con ese valor, la cookie de sesión sale con `Secure` y el navegador la manda solo por HTTPS.
 - `SESSION_SECRET`, con un valor propio. La API firma la cookie con él, y el de `.env.example` es público. En producción, la API no arranca con ese valor. Este comando genera uno:
@@ -40,6 +40,10 @@ En el servidor, `apps/api/.env` no puede quedar con los valores de `.env.example
 ```bash
 node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 ```
+
+- `DATABASE_URL`, con la base de producción y una clave propia. El usuario y la clave `studio:studio` del ejemplo son públicos.
+
+El `docker-compose.yml` del repositorio es para desarrollo: publica Postgres en el puerto 5433 con esa clave. No se usa en el servidor.
 
 La API sirve el frontend compilado, así la app corre en un solo proceso:
 

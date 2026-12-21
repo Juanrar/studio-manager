@@ -117,6 +117,7 @@ Cómo quedó:
 - [x] Test: con `NODE_ENV=development` y los mismos valores, la configuración carga.
 - [x] Test: con la app en producción, la cookie `sid` del login sale con `Secure`.
 - [x] La sección "Producción" del README explica lo de arriba.
+- [x] Test: fuera de producción, la cookie del login sale sin `Secure`. Salió de la revisión, igual que pedir una `DATABASE_URL` propia en el README.
 
 ### Tarea 5: lo que la API le manda a recepción de los profesores
 
@@ -166,6 +167,7 @@ Cómo quedó:
 | `apps/api/src/test/app.test.ts`, secreto de ejemplo en producción | Sacar el control del secreto, o cambiar el secreto de `.env.example` y no el del control |
 | `apps/api/src/test/app.test.ts`, secreto de ejemplo en desarrollo | Rechazar el secreto de ejemplo también fuera de producción |
 | `modules/auth/test/auth.test.ts`, cookie con `Secure` en producción | Sacar `secure` de las opciones de la cookie |
+| `modules/auth/test/auth.test.ts`, cookie completa del login en desarrollo | Poner `secure` siempre: por HTTP el navegador no guarda la cookie |
 | `modules/profesores/test/profesores.test.ts`, profesores para recepción | Volver a mandarle a recepción los datos completos, en el listado o en la ficha, o recortarle los datos al admin |
 | `modules/asistencias/test/asistencias.test.ts`, asistencias para recepción | Volver a mandarle a recepción el porcentaje, al listar o al anotar, o sacárselo al admin |
 
