@@ -24,9 +24,14 @@ Hoy `apps/web/src/features/agenda/MostradorDeAsistencia.tsx:37-39` usa `keepPrev
 
 Después del arreglo, mientras la lista no corresponde a lo escrito, no hay ningún botón "Anotar" habilitado.
 
-- [ ] Test: apenas se escribe "sofi" sobre los resultados de "mart", no hay botón para anotar a Martín.
-- [ ] Test: pasada la demora, mientras viaja el pedido de "sofi", tampoco.
-- [ ] Test: cuando llega la respuesta de "sofi", Sofía tiene "Anotar".
+Lo mismo vale para "Cobrar" y para el nombre, que abre la ficha: mientras la lista no corresponde a lo escrito, el panel no muestra la lista. Los tests lo miran con todos los botones del panel, con Martín con pack ("Anotar") y Marta sin pack ("Cobrar") en los resultados de "mart". La consulta se habilita solo cuando el texto demorado es igual a lo escrito, y la lista se muestra solo si no es la de la búsqueda anterior (`isPlaceholderData`). `useAlumnos` sigue con `keepPreviousData`, porque el listado de alumnos lo usa para no parpadear al paginar.
+
+- [x] Test: apenas se escribe "sofi" sobre los resultados de "mart", no hay botón para anotar a Martín.
+- [x] Test: pasada la demora, mientras viaja el pedido de "sofi", tampoco.
+- [x] Test: cuando llega la respuesta de "sofi", Sofía tiene "Anotar".
+- [x] Test: al borrar "mart" y escribir "sofi", la búsqueda no vuelve a pedir "mart". Este paso no estaba en el plan; se sumó porque el texto de arriba cuenta el error y ningún test lo cubría.
+
+El test de la respuesta de "sofi" pasa también con el código anterior: cuida que el arreglo no deje los botones deshabilitados para siempre.
 
 ### Tarea 2: errores de carga que no se muestran (W8)
 
@@ -62,6 +67,7 @@ Después del arreglo, la agenda pide siempre el día que muestra.
 | `features/agenda/test/clase.test.tsx`, "sofi" sobre "mart" | Volver a habilitar "Anotar" sobre la lista anterior |
 | `features/agenda/test/clase.test.tsx`, pedido de "sofi" en viaje | Habilitar "Anotar" cuando vence la demora y no cuando llega la respuesta |
 | `features/agenda/test/clase.test.tsx`, respuesta de "sofi" | Dejar los botones deshabilitados para siempre |
+| `features/agenda/test/clase.test.tsx`, borrar "mart" y escribir "sofi" | Habilitar la consulta con el texto demorado aunque ya no sea el escrito, que vuelve a pedir "mart" |
 | `features/agenda/test/clase.test.tsx`, asistencias caídas | No mostrar el error, o volver a ofrecer "Anotar" |
 | `features/agenda/test/clase.test.tsx`, búsqueda caída | No mostrar el error de la búsqueda |
 | `features/pagos/test/pagos.test.tsx`, packs caídos | No mostrar el error de los packs |

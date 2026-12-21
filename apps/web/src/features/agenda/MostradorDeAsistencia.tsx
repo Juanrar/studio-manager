@@ -34,9 +34,11 @@ export function MostradorDeAsistencia({ clase }: { clase: Clase }) {
   const [hecho, setHecho] = useState<Anotado | null>(null);
   const registrar = useRegistrarAsistencia(clase.id);
   const asistencias = useAsistencias(clase.id);
-  const q = useDemorado(texto.trim());
-  const buscando = q.length >= 2 && texto.trim().length >= 2;
+  const buscado = texto.trim();
+  const q = useDemorado(buscado);
+  const buscando = q.length >= 2 && q === buscado;
   const resultados = useAlumnos({ q, pagina: 1, incluirInactivos: true }, { habilitado: buscando });
+  const encontrados = buscando && !resultados.isPlaceholderData ? resultados.data?.items : undefined;
   const error = registrar.isError && !esSinClasesDisponibles(registrar.error) ? registrar.error : null;
   const estaEnLaClase = (alumno: AlumnoEnListado) =>
     asistencias.data?.some((asistencia) => asistencia.alumno.id === alumno.id) ?? false;
@@ -118,9 +120,9 @@ export function MostradorDeAsistencia({ clase }: { clase: Clase }) {
             value={texto}
             onChange={(evento) => escribir(evento.target.value)}
           />
-          {buscando && resultados.data && (
+          {encontrados && (
             <ul className="-mx-2 flex flex-col">
-              {resultados.data.items.slice(0, MAXIMO_DE_RESULTADOS).map((alumno) => (
+              {encontrados.slice(0, MAXIMO_DE_RESULTADOS).map((alumno) => (
                 <ResultadoParaAnotar
                   key={alumno.id}
                   alumno={alumno}
@@ -130,7 +132,7 @@ export function MostradorDeAsistencia({ clase }: { clase: Clase }) {
                   alAnotar={() => anotar(alumno)}
                 />
               ))}
-              {resultados.data.items.length === 0 && <li className="px-2 text-apagado">No hay coincidencias.</li>}
+              {encontrados.length === 0 && <li className="px-2 text-apagado">No hay coincidencias.</li>}
             </ul>
           )}
         </>

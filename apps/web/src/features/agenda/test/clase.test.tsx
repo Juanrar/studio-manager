@@ -430,6 +430,100 @@ describe('/clases/:id', () => {
     expect(buscadorDe(panel)).toHaveFocus();
   });
 
+  describe('mientras la lista no corresponde a lo escrito', () => {
+    const MARTIN_CON_PACK = unAlumnoEnListado({ id: 11, nombre: 'Martín', apellido: 'Gómez', ...CON_PACK_X8 });
+    const MARTA_SIN_PACK = unAlumnoEnListado({ id: 12, nombre: 'Marta', apellido: 'Ruiz' });
+    const SOFIA_CON_PACK = unAlumnoEnListado({ id: 13, nombre: 'Sofía', apellido: 'Paz', ...CON_PACK_X8 });
+
+    function conLaBusquedaDeSofiRetenida() {
+      const pedidos: (string | null)[] = [];
+      let avisarQueLlegoSofi = () => {};
+      const llegoElPedidoDeSofi = new Promise<void>((resolver) => {
+        avisarQueLlegoSofi = resolver;
+      });
+      let soltarLaRespuestaDeSofi = () => {};
+      const respuestaDeSofi = new Promise<void>((resolver) => {
+        soltarLaRespuestaDeSofi = resolver;
+      });
+      servidor.use(
+        http.get('/api/alumnos', async ({ request }) => {
+          const q = new URL(request.url).searchParams.get('q');
+          pedidos.push(q);
+          if (q !== 'sofi') return HttpResponse.json(unListadoDeAlumnos([MARTIN_CON_PACK, MARTA_SIN_PACK]));
+          avisarQueLlegoSofi();
+          await respuestaDeSofi;
+          return HttpResponse.json(unListadoDeAlumnos([SOFIA_CON_PACK]));
+        }),
+      );
+      return { pedidos, llegoElPedidoDeSofi, soltarLaRespuestaDeSofi };
+    }
+
+    async function buscarMartYEscribirSofiEncima(usuario: Usuario, panel: HTMLElement) {
+      await usuario.type(buscadorDe(panel), 'mart');
+      await within(panel).findByRole('button', { name: 'Anotar a Martín Gómez' });
+      expect(within(panel).getAllByRole('button')).toEqual([
+        within(panel).getByRole('button', { name: 'Gómez, Martín' }),
+        within(panel).getByRole('button', { name: 'Anotar a Martín Gómez' }),
+        within(panel).getByRole('button', { name: 'Ruiz, Marta' }),
+        within(panel).getByRole('button', { name: 'Cobrar a Marta Ruiz' }),
+      ]);
+      await usuario.type(buscadorDe(panel), 'sofi', { initialSelectionStart: 0, initialSelectionEnd: 4 });
+      expect(buscadorDe(panel)).toHaveValue('sofi');
+    }
+
+    it('apenas se escribe "sofi" sobre los resultados de "mart", el panel no tiene botones para Martín ni para Marta', async () => {
+      const { usuario } = claseDeHipHop([]);
+      conLaBusquedaDeSofiRetenida();
+      const panel = await panelParaAnotar();
+
+      await buscarMartYEscribirSofiEncima(usuario, panel);
+
+      expect(within(panel).queryAllByRole('button')).toEqual([]);
+    });
+
+    it('pasada la demora, mientras viaja el pedido de "sofi", el panel tampoco tiene botones para Martín ni para Marta', async () => {
+      const { usuario } = claseDeHipHop([]);
+      const { llegoElPedidoDeSofi } = conLaBusquedaDeSofiRetenida();
+      const panel = await panelParaAnotar();
+
+      await buscarMartYEscribirSofiEncima(usuario, panel);
+      await llegoElPedidoDeSofi;
+
+      expect(within(panel).queryAllByRole('button')).toEqual([]);
+    });
+
+    it('cuando llega la respuesta de "sofi", Sofía Paz tiene "Anotar"', async () => {
+      const { usuario } = claseDeHipHop([]);
+      const { llegoElPedidoDeSofi, soltarLaRespuestaDeSofi } = conLaBusquedaDeSofiRetenida();
+      const panel = await panelParaAnotar();
+
+      await buscarMartYEscribirSofiEncima(usuario, panel);
+      await llegoElPedidoDeSofi;
+      soltarLaRespuestaDeSofi();
+
+      expect(await within(panel).findByRole('button', { name: 'Anotar a Sofía Paz' })).toBeEnabled();
+      expect(within(panel).getAllByRole('button')).toEqual([
+        within(panel).getByRole('button', { name: 'Paz, Sofía' }),
+        within(panel).getByRole('button', { name: 'Anotar a Sofía Paz' }),
+      ]);
+    });
+
+    it('al borrar "mart" y escribir "sofi", la búsqueda no vuelve a pedir "mart"', async () => {
+      const { usuario } = claseDeHipHop([]);
+      const { pedidos, soltarLaRespuestaDeSofi } = conLaBusquedaDeSofiRetenida();
+      soltarLaRespuestaDeSofi();
+      const panel = await panelParaAnotar();
+
+      await usuario.type(buscadorDe(panel), 'mart');
+      await within(panel).findByRole('button', { name: 'Anotar a Martín Gómez' });
+      await usuario.clear(buscadorDe(panel));
+      await usuario.type(buscadorDe(panel), 'sofi');
+      await within(panel).findByRole('button', { name: 'Anotar a Sofía Paz' });
+
+      expect(pedidos).toEqual(['mart', 'sofi']);
+    });
+  });
+
   describe('el aviso de anotado', () => {
     beforeEach(() => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
