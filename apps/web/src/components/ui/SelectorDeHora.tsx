@@ -174,6 +174,7 @@ export function SelectorDeHora({ valor, alCambiar, etiqueta, id }: Props) {
       completar();
       cerrar();
     } else if (evento.key === 'Escape') {
+      evento.stopPropagation();
       cerrar();
     }
   }

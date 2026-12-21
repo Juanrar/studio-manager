@@ -56,6 +56,8 @@ El campo es un combobox (`getByRole('combobox', { name: 'Empieza' })`) y la list
 
 `alCambiar` avisa de cada tecla, así que el valor puede ser "1" o "hola". Al salir del campo o con Enter, el selector completa la hora ("9" pasa a "09:00") o muestra "Escribí la hora como 19:00". Quien guarda pasa la hora por `normalizarHora` de `lib/hora.ts` y, si da `null`, no manda nada ni muestra otro error.
 
+Con la lista abierta, Escape cierra solo la lista: el selector corta la propagación y el `Flotante`, que escucha en `window`, no lo recibe. Con la lista cerrada, Escape cierra el editor.
+
 ## Listas que se reemplazan enteras
 
 Una lista que se reemplaza entera (las clases del mes en el resumen) no lleva una clave que se pueda repetir, como la fecha: con dos filas de la misma clave React deja una fila vieja al cambiar los datos. Se le pone `key` al contenedor para que se remonte.

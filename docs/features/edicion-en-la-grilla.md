@@ -108,7 +108,7 @@ Cómo quedó:
 
 Hoy `SelectorDeHora.tsx:161-163` no corta la propagación de Escape, y el `Flotante` de la grilla escucha Escape en `window`. Con la lista de horas abierta, Escape cierra el editor entero y se pierde lo cargado. `BuscadorDeOpciones` sí corta la propagación, y "Termina" usa el mismo selector.
 
-- [ ] Test: con la lista de "Termina" abierta, Escape cierra solo la lista, y el editor sigue abierto con el estilo cambiado.
+- [x] Test: con la lista de "Termina" abierta, Escape cierra solo la lista, y el editor sigue abierto con el estilo cambiado. Con la lista cerrada, Escape cierra el editor.
 
 ### Tarea 5: la franja de estirar abre el editor en otro lugar (G5)
 
@@ -148,7 +148,7 @@ Hoy el editor toma su posición de una referencia que solo actualiza `alApretarC
 | `features/grilla/test/grilla-edicion.test.tsx`, cambiar de semana con un cambio pendiente | No escribir la respuesta en los rangos guardados |
 | `features/grilla/test/grilla-edicion.test.tsx`, dos "Aplicar a todas" que fallan | Pasar el error en las opciones de `mutate` del horario |
 | `features/grilla/test/grilla-edicion.test.tsx`, volver a dictar una clase | Dejar en pantalla el aviso de un cambio que ya no vale |
-| `features/grilla/test/grilla-edicion.test.tsx`, Escape en la lista de horas | Sacar el corte de la propagación en `SelectorDeHora` |
+| `features/grilla/test/grilla-edicion.test.tsx`, Escape en la lista de horas | Sacar el corte de la propagación en `SelectorDeHora`, o cortarla también con la lista cerrada |
 | `features/grilla/test/grilla-edicion.test.tsx`, tocar la franja de estirar | Volver a tomar la posición solo en `alApretarClase` |
 
 ## Verificación final

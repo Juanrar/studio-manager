@@ -448,6 +448,28 @@ describe('/grilla: editar una semana', () => {
     expect(pedidos).toEqual([]);
   });
 
+  it('Escape con la lista de horas abierta cierra solo la lista; con la lista cerrada, cierra el editor', async () => {
+    const { usuario, pedidos } = grillaEditable();
+
+    await usuario.click(await screen.findByRole('button', { name: /^Hip-Hop/ }));
+    const editor = await screen.findByRole('dialog', { name: 'Hip-Hop Inicial' });
+    await usuario.clear(within(editor).getByRole('textbox', { name: 'Estilo' }));
+    await usuario.type(within(editor).getByRole('textbox', { name: 'Estilo' }), 'Dancehall');
+    await usuario.click(within(editor).getByRole('button', { name: 'Elegir el horario (Termina)' }));
+    expect(screen.getByRole('listbox', { name: 'Horarios' })).toBeInTheDocument();
+    await usuario.keyboard('{Escape}');
+
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(editor).toBeInTheDocument();
+    expect(within(editor).getByRole('textbox', { name: 'Estilo' })).toHaveValue('Dancehall');
+    expect(within(editor).getByRole('combobox', { name: 'Termina' })).toHaveFocus();
+
+    await usuario.keyboard('{Escape}');
+
+    expect(editor).not.toBeInTheDocument();
+    expect(pedidos).toEqual([]);
+  });
+
   it('apretar "Quitar" con una hora mal escrita no muestra el error, que correría el botón antes de soltar el clic', async () => {
     const { usuario, pedidos } = grillaEditable();
 
