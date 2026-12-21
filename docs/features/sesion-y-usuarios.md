@@ -1,6 +1,6 @@
 # Sesión y usuarios
 
-**Estado:** pendiente  
+**Estado:** en curso  
 **Depende de:** verificacion-de-agentes  
 **Listo cuando:** `pnpm test` y `pnpm typecheck` pasan; un 401 lleva al login; el sistema no puede quedar sin un admin activo; un cambio de contraseña o una baja no dejan viva la sesión de un login en curso; el README publica la app con `NODE_ENV=production`.
 
@@ -22,7 +22,7 @@ Hay cuatro errores en la sesión y los usuarios:
 - La app se publica con HTTPS (estudio, 2026-12-15). En producción corre con `NODE_ENV=production`, y así la cookie de sesión sale con `Secure`.
 - Recepción no crea ni edita profesores, ni les cambia el porcentaje (estudio, 2026-12-15). Ya es así en la web (`rutas.tsx`, dentro de `SoloAdmin`), en la API (`profesores.routes.ts`) y en el asistente (`herramientas.ts`). Esta feature no lo cambia.
 - Siempre queda un admin activo. La API rechaza con 422 un cambio de rol o una baja que dejaría al sistema sin admins activos. También cubre la autodesactivación del último admin, que estaba anotada como pendiente.
-- Queda una decisión pendiente del estudio, en la tarea 5: si la API deja de mandarle a recepción el porcentaje, el DNI y el alias de los profesores.
+- Recepción recibe de los profesores solo `id`, `nombre`, `apellido` y `activo`, y las asistencias sin `porcentajeBp`. El admin recibe todo (estudio, 2026-12-21).
 
 ## Qué no se hace
 
@@ -73,13 +73,13 @@ Después del arreglo, la sección "Producción" del README pide `NODE_ENV=produc
 - [ ] Test: con la app en producción, la cookie `sid` del login sale con `Secure`.
 - [ ] La sección "Producción" del README explica lo de arriba.
 
-### Tarea 5: lo que la API le manda a recepción de los profesores (decisión pendiente)
+### Tarea 5: lo que la API le manda a recepción de los profesores 
 
-Antes de empezar esta tarea hay que confirmar la decisión con el estudio.
+El estudio eligió el 2026-12-21 lo que este plan recomendaba.
 
 Hoy `GET /api/profesores` y `GET /api/profesores/:id` le devuelven a recepción el porcentaje, el DNI y el alias de cada profesor, y `GET /api/clases/:id/asistencias` le devuelve el `porcentajeBp` de cada asistencia. Ninguna pantalla de recepción los muestra, pero se ven con las herramientas de desarrollo del navegador. `docs/arquitectura backend.md` y el control 11 de `REVIEW.md` dicen que los porcentajes son solo del admin, y `profesores.md` se los manda a los dos roles.
 
-Lo recomendado es que, para recepción, los profesores traigan solo lo que usan sus pantallas (`id`, `nombre`, `apellido` y `activo`), y que las asistencias no traigan `porcentajeBp`.
+Después del arreglo, para recepción, los profesores traen solo lo que usan sus pantallas (`id`, `nombre`, `apellido` y `activo`), y las asistencias no traen `porcentajeBp`.
 
 - [ ] La decisión del estudio queda anotada acá y en `profesores.md`.
 - [ ] Test: recepción recibe los profesores sin porcentaje, DNI ni alias, y el admin los recibe completos.

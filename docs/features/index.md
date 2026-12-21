@@ -89,7 +89,7 @@ Salen de la revisión de errores con subagentes del 2026-12-14: 42 errores confi
 | 44 | [Cambios de horario y clases ya dadas](cambios-de-horario-y-clases-dadas.md) | lista | 39 |
 | 45 | [Porcentaje según la fecha de la clase](porcentaje-segun-la-fecha-de-la-clase.md) | lista | 44 |
 | 46 | [Edición en la grilla](edicion-en-la-grilla.md) | lista | 39 |
-| 47 | [Sesión y usuarios](sesion-y-usuarios.md) | pendiente | 39 |
+| 47 | [Sesión y usuarios](sesion-y-usuarios.md) | en curso | 39 |
 | 48 | [Cierre y tablero de liquidaciones](cierre-y-tablero-de-liquidaciones.md) | pendiente | 39 |
 | 49 | [Agenda y mostrador](agenda-y-mostrador.md) | pendiente | 39 |
 | 50 | [Reglas de pagos y asistencias](reglas-de-pagos-y-asistencias.md) | pendiente | 39 |
