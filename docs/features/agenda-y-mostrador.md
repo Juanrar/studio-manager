@@ -69,7 +69,12 @@ Hoy la agenda sin `fecha` (`AgendaPage.tsx:23-28`) guarda los datos bajo la clav
 
 Después del arreglo, la agenda pide siempre el día que muestra.
 
-- [ ] Test: al pasar la medianoche sin `fecha`, el pedido lleva `desde` y `hasta` con el día nuevo, y la barra muestra ese día.
+- [x] Test: al pasar la medianoche sin `fecha`, el pedido lleva `desde` y `hasta` con el día nuevo, y la barra muestra ese día.
+- [x] Test: "Hoy" pide el día de hoy con `desde` y `hasta`, y la barra muestra ese día. Este paso no estaba en el plan; se sumó porque el texto de arriba dice que "Hoy" no lo arreglaba y ningún test lo miraba.
+
+`AgendaPage` calcula el día una sola vez: la `fecha` de la dirección si es válida, y si no, hoy según `useAhora`. Ese valor va en el pedido (`desde` y `hasta`), en la clave de la caché (`['agenda', dia]`), en la barra, en las flechas y en la línea de ahora. La barra y los botones ya no esperan la respuesta: se ven también mientras carga y con un error. `/agenda` y `/agenda?fecha=<hoy>` comparten la caché.
+
+El test del 2026-12-14 "sin fecha, al pasar la medianoche…" simula un servidor con el reloj atrasado: sin `desde` responde el día 10, y con `desde=2026-03-11` el día 11 vacío. Ahora mira el pedido y la barra antes y después del tic. Otros dos tests viejos esperaban un pedido sin parámetros y ahora esperan `?desde=…&hasta=…`: "sin fecha en la dirección…", que además fija el reloj el día 10 para que la respuesta sea la de hoy, y "con la fecha inválida…", con sus tres casos. En el de fecha inválida, la espera pasó del día de la barra a "No hay clases este día.", porque la barra ya está antes de la respuesta.
 
 ## Tests
 
@@ -90,7 +95,9 @@ Después del arreglo, la agenda pide siempre el día que muestra.
 | `modules/clases/test/clases.test.ts`, profesor de una clase única | Dejar que recepción cambie el profesor de una clase única |
 | `modules/clases/test/clases.test.ts`, el admin le cambia el profesor a una clase única | Negarle al admin el cambio de profesor de una clase única |
 | `modules/clases/test/clases.test.ts`, recepción cancela una clase única | Negarle a recepción cualquier PATCH de una clase única |
-| `features/agenda/test/agenda.test.tsx`, medianoche sin fecha | Volver a pedir sin `desde` |
+| `features/agenda/test/agenda.test.tsx`, medianoche sin fecha | Volver a pedir sin `desde`, o mostrar en la barra el día de la respuesta y no el pedido |
+| `features/agenda/test/agenda.test.tsx`, "Hoy" | Que "Hoy" vuelva a pedir sin `desde` y muestre el día que responde la API |
+| `features/agenda/test/agenda.test.tsx`, sin fecha en la dirección | Pedir hoy sin `desde` y `hasta` |
 
 ## Verificación final
 

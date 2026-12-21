@@ -9,10 +9,10 @@ import type {
 } from '@studio/shared';
 import { api, conQuery } from '../../lib/api.ts';
 
-export function useAgenda(fecha: string | undefined, hoy: string) {
+export function useAgenda(dia: string) {
   return useQuery({
-    queryKey: ['agenda', fecha ?? `hoy-${hoy}`],
-    queryFn: () => api.get<ClasesDelRango>(conQuery('/clases', { desde: fecha, hasta: fecha })),
+    queryKey: ['agenda', dia],
+    queryFn: () => api.get<ClasesDelRango>(conQuery('/clases', { desde: dia, hasta: dia })),
   });
 }
 

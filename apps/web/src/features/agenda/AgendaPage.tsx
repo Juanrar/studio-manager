@@ -21,12 +21,12 @@ import { agruparPorHora, type GrupoDeClases } from './grupos.ts';
 
 export function AgendaPage() {
   const [parametros, setParametros] = useSearchParams();
-  const fecha = fechaValida(parametros.get('fecha'));
   const ahora = useAhora();
-  const agenda = useAgenda(fecha, hoyEnEstudio(ahora));
+  const hoy = hoyEnEstudio(ahora);
+  const dia = fechaValida(parametros.get('fecha')) ?? hoy;
+  const agenda = useAgenda(dia);
   const irA = (nueva: string | undefined) => setParametros(nueva === undefined ? {} : { fecha: nueva });
-  const dia = agenda.data?.desde;
-  const esHoy = dia !== undefined && dia === hoyEnEstudio(ahora);
+  const esHoy = dia === hoy;
   const hora = esHoy ? horaEnEstudio(ahora) : null;
   const hayClases = agenda.data !== undefined && agenda.data.items.length > 0;
   const lineaDeAhora = useRef<HTMLLIElement>(null);
@@ -39,17 +39,15 @@ export function AgendaPage() {
     <Pagina
       titulo="Agenda"
       acciones={
-        dia !== undefined && (
-          <>
-            <BotonIcono icono="anterior" etiqueta="Día anterior" onClick={() => irA(sumarDias(dia, -1))} />
-            <Boton variante="secundario" onClick={() => irA(undefined)}>
-              Hoy
-            </Boton>
-            <BotonIcono icono="siguiente" etiqueta="Día siguiente" onClick={() => irA(sumarDias(dia, 1))} />
-          </>
-        )
+        <>
+          <BotonIcono icono="anterior" etiqueta="Día anterior" onClick={() => irA(sumarDias(dia, -1))} />
+          <Boton variante="secundario" onClick={() => irA(undefined)}>
+            Hoy
+          </Boton>
+          <BotonIcono icono="siguiente" etiqueta="Día siguiente" onClick={() => irA(sumarDias(dia, 1))} />
+        </>
       }
-      barra={dia !== undefined && <p className="font-medium first-letter:uppercase">{formatearFechaLarga(dia)}</p>}
+      barra={<p className="font-medium first-letter:uppercase">{formatearFechaLarga(dia)}</p>}
     >
       {agenda.isPending && <Cargando />}
       {agenda.isError && <Aviso>{mensajeDeError(agenda.error)}</Aviso>}
