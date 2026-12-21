@@ -140,23 +140,23 @@ describe('la cookie de sesión en producción', () => {
   });
 });
 
-describe('un login en curso mientras cambia el usuario', () => {
-  function pedirLogin() {
-    return app.inject({
-      method: 'POST',
-      url: '/api/auth/login',
-      payload: { email: 'rita@estudio.test', password: 'clave-de-rita-1' },
-    });
-  }
+function pedirLoginDeRita() {
+  return app.inject({
+    method: 'POST',
+    url: '/api/auth/login',
+    payload: { email: 'rita@estudio.test', password: 'clave-de-rita-1' },
+  });
+}
 
+describe('un login en curso mientras cambia el usuario', () => {
   it('si la contraseña cambió mientras la verificaba, responde 401 y no deja ninguna sesión', async () => {
     const rita = await crearUsuarioDeTest(RECEPCION);
     const passwordHash = await hashearContrasena('clave-nueva-de-rita');
-    let login: ReturnType<typeof pedirLogin> | undefined;
+    let login: ReturnType<typeof pedirLoginDeRita> | undefined;
 
     await base.db.transaction(async (cambio) => {
       await cambio.update(usuario).set({ passwordHash }).where(eq(usuario.id, rita.id));
-      login = pedirLogin();
+      login = pedirLoginDeRita();
       await Promise.race([login, esperarConsultasBloqueadas()]);
     });
     const respuesta = await login!;
@@ -169,11 +169,11 @@ describe('un login en curso mientras cambia el usuario', () => {
 
   it('si lo dieron de baja mientras la verificaba, responde 401 y reactivarlo no revive ninguna sesión', async () => {
     const rita = await crearUsuarioDeTest(RECEPCION);
-    let login: ReturnType<typeof pedirLogin> | undefined;
+    let login: ReturnType<typeof pedirLoginDeRita> | undefined;
 
     await base.db.transaction(async (baja) => {
       await baja.update(usuario).set({ activo: false }).where(eq(usuario.id, rita.id));
-      login = pedirLogin();
+      login = pedirLoginDeRita();
       await Promise.race([login, esperarConsultasBloqueadas()]);
     });
     const respuesta = await login!;
@@ -206,6 +206,36 @@ describe('un cambio de contraseña mientras el login crea la sesión', () => {
     });
 
     await expect(login).resolves.toMatch(/^sid=/);
+  });
+
+  it('el cambio hecho desde la API responde 200 y no deja viva la sesión de ese login', async () => {
+    const rita = await crearUsuarioDeTest(RECEPCION);
+    await crearUsuarioDeTest(ADMIN);
+    const cookieDeAna = await loguear(app, 'ana@estudio.test', 'clave-de-ana-1');
+    function pedirCambioDeContrasena() {
+      return app.inject({
+        method: 'PATCH',
+        url: `/api/usuarios/${rita.id}`,
+        headers: { cookie: cookieDeAna },
+        payload: { password: 'clave-nueva-de-rita' },
+      });
+    }
+    let login: ReturnType<typeof pedirLoginDeRita> | undefined;
+    let cambio: ReturnType<typeof pedirCambioDeContrasena> | undefined;
+
+    await base.db.transaction(async (test) => {
+      await test.execute(sql`lock table sesion_usuario in share mode`);
+      login = pedirLoginDeRita();
+      await esperarConsultasBloqueadas(1);
+      cambio = pedirCambioDeContrasena();
+      await esperarConsultasBloqueadas(2);
+    });
+    const respuestas = await Promise.all([login!, cambio!]);
+
+    expect(respuestas.map((respuesta) => respuesta.statusCode)).toEqual([200, 200]);
+    expect(
+      await base.db.select().from(sesionUsuario).where(eq(sesionUsuario.usuarioId, rita.id)),
+    ).toEqual([]);
   });
 });
 
