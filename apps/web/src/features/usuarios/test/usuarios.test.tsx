@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { ADMIN, RECEPCION, conSesion, renderizarEn } from '../../../../test/render.tsx';
 import { servidor } from '../../../../test/servidor.ts';
+import { celdasDe } from '../../../../test/tabla.ts';
 
 describe('/usuarios', () => {
   it('crear un usuario manda el rol elegido', async () => {
@@ -83,7 +84,7 @@ describe('/usuarios', () => {
     });
   });
 
-  it('cambiarse el nombre actualiza el menú lateral', async () => {
+  it('cambiarse el nombre actualiza el menú lateral y la fila de la tabla', async () => {
     let ana = ADMIN;
     servidor.use(
       http.get('/api/auth/yo', () => HttpResponse.json(ana)),
@@ -105,5 +106,34 @@ describe('/usuarios', () => {
     const menuLateral = screen.getByRole('complementary');
     expect(await within(menuLateral).findByText('Ana Directora')).toBeInTheDocument();
     expect(within(menuLateral).queryByText('Ana Admin')).not.toBeInTheDocument();
+    const filaPropia = await screen.findByRole('row', { name: /Ana Directora/ });
+    expect(celdasDe(filaPropia)).toEqual(['Ana Directora', 'ana@estudio.test', 'Administración', 'Activo', 'Editar']);
+    expect(screen.queryByRole('row', { name: /Ana Admin/ })).not.toBeInTheDocument();
+  });
+
+  it('si la sesión no se puede volver a pedir después de editarse, la app sigue a la vista', async () => {
+    let pedidosDeSesion = 0;
+    servidor.use(
+      http.get('/api/auth/yo', () => {
+        pedidosDeSesion += 1;
+        return pedidosDeSesion === 1
+          ? HttpResponse.json(ADMIN)
+          : HttpResponse.json({ error: 'Error interno del servidor' }, { status: 500 });
+      }),
+      http.get('/api/usuarios', () => HttpResponse.json({ items: [ADMIN] })),
+      http.patch('/api/usuarios/1', () => HttpResponse.json(ADMIN)),
+    );
+    const { router, usuario } = renderizarEn('/usuarios');
+
+    await usuario.click(await screen.findByRole('button', { name: 'Editar' }));
+    const dialogo = screen.getByRole('dialog', { name: 'Editar usuario' });
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(dialogo).not.toBeInTheDocument());
+
+    expect(pedidosDeSesion).toBe(2);
+    expect(screen.getByRole('navigation', { name: 'Menú' })).toBeInTheDocument();
+    expect(screen.getByRole('row', { name: /Ana Admin/ })).toBeInTheDocument();
+    expect(screen.queryByText(/No se pudo conectar con el servidor/)).not.toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/usuarios');
   });
 });

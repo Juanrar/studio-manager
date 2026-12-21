@@ -64,10 +64,18 @@ Cómo quedó:
 - "Editar" en la fila propia no manda el rol. Por eso el test "cambiar la propia contraseña lleva al login" de la tarea 1 ahora espera un cuerpo sin `rol`.
 - Ese mismo test simulaba una API que cerraba la sesión y seguía respondiendo 200 en `GET /auth/yo`. Ahora responde 401, como la API real. Sin eso, volver a pedir `['sesion']` devolvía al admin a la app. El 401 de la lista de usuarios y el de la sesión llevan al login por caminos distintos, y alcanza con uno.
 
+Después de la revisión de las tareas 1 y 2:
+
+- `RequiereSesion` muestra "No se pudo conectar con el servidor" solo si no hay datos de sesión. Antes miraba `isError`: si `GET /auth/yo` fallaba después de editar al propio usuario, toda la app desaparecía detrás de ese aviso. Ahora la app sigue con los datos que tenía.
+- Tres comportamientos no tenían test: un 403 no es un 401, la lista de usuarios se recarga después de editar, y el aviso de conexión aparece si la sesión falla al abrir la app.
+
 - [x] Test: el único admin que se pasa a recepción recibe 422 y sigue siendo admin.
 - [x] Test: el único admin no puede darse de baja (422). Con dos admins, uno puede pasar al otro a recepción.
 - [x] Test: "Editar" en la fila propia no ofrece el rol.
-- [x] Test: después de cambiarse el nombre, el menú lateral muestra el nombre nuevo.
+- [x] Test: después de cambiarse el nombre, el menú lateral y la fila de la tabla muestran el nombre nuevo.
+- [x] Test: si `GET /auth/yo` responde 500 después de editarse, el menú sigue a la vista.
+- [x] Test: un 403 muestra el error en la pantalla y no lleva a `/login`.
+- [x] Test: si `GET /auth/yo` responde 500 al abrir la app, se ve el aviso de conexión.
 
 ### Tarea 3: un login en curso sobrevive a un cambio de contraseña (C19)
 
@@ -117,6 +125,8 @@ Después del arreglo, para recepción, los profesores traen solo lo que usan sus
 |---|---|
 | `features/auth/test/auth.test.tsx`, 401 al pedir datos | Dejar de vaciar `['sesion']` ante un 401 de una lectura |
 | `features/auth/test/auth.test.tsx`, 401 al guardar un cambio | Escuchar solo los errores de las lecturas |
+| `features/auth/test/auth.test.tsx`, un 403 al pedir datos | Tratar un 403 como sesión vencida en `esNoAutenticado` |
+| `features/auth/test/auth.test.tsx`, la sesión falla al abrir la app | Sacar el aviso de conexión cuando no hay datos de sesión |
 | `features/auth/test/auth.test.tsx`, varios 401 juntos | Volver a pedir `['sesion']` en lugar de vaciarla |
 | `features/auth/test/auth.test.tsx`, entra otra persona | No borrar los datos guardados al entrar |
 | `features/auth/test/auth.test.tsx`, cambio de la propia contraseña | No recargar nada después de guardar el cambio, ni la lista ni `['sesion']` |
@@ -126,7 +136,8 @@ Después del arreglo, para recepción, los profesores traen solo lo que usan sus
 | `modules/usuarios/test/usuarios.test.ts`, baja del último admin | Controlar solo el cambio de rol, o cerrar sus sesiones aunque la baja se rechace |
 | `modules/usuarios/test/usuarios.test.ts`, un admin pasa a otro a recepción | Rechazar todo cambio a recepción, aunque quede otro admin activo |
 | `features/usuarios/test/usuarios.test.tsx`, fila propia sin rol | Volver a ofrecer o mandar el rol en la fila propia, o dejar de ofrecerlo en las demás |
-| `features/usuarios/test/usuarios.test.tsx`, nombre en el menú | No volver a pedir `['sesion']` después de editar al propio usuario |
+| `features/usuarios/test/usuarios.test.tsx`, nombre en el menú y en la tabla | No volver a pedir `['sesion']` después de editar al propio usuario, o no recargar la lista de usuarios |
+| `features/usuarios/test/usuarios.test.tsx`, la sesión falla después de editarse | Mirar `isError` antes que los datos en `RequiereSesion` |
 | `modules/auth/test/auth.test.ts`, clave cambiada durante el login | Crear la sesión sin bloquear al usuario ni volver a mirar la clave |
 | `modules/auth/test/auth.test.ts`, baja durante el login | No volver a mirar si el usuario sigue activo |
 | `modules/auth/test/auth.test.ts`, cambio de contraseña mientras se crea la sesión | Soltar el bloqueo del usuario antes de crear la sesión |

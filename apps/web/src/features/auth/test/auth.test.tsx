@@ -84,6 +84,29 @@ describe('sesión', () => {
     expect(screen.queryByRole('navigation', { name: 'Menú' })).not.toBeInTheDocument();
   });
 
+  it('un 403 muestra el error en la pantalla y no lleva al login', async () => {
+    conSesion(ADMIN);
+    servidor.use(
+      http.get('/api/packs', () => HttpResponse.json({ error: 'No tenés permiso para esta acción' }, { status: 403 })),
+    );
+    const { router } = renderizarEn('/packs');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No tenés permiso para esta acción');
+    expect(router.state.location.pathname).toBe('/packs');
+    expect(screen.getByRole('navigation', { name: 'Menú' })).toBeInTheDocument();
+  });
+
+  it('si la sesión no se puede pedir al abrir la app, muestra que no hay conexión', async () => {
+    servidor.use(http.get('/api/auth/yo', () => HttpResponse.json({ error: 'Error interno del servidor' }, { status: 500 })));
+    const { router } = renderizarEn('/packs');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No se pudo conectar con el servidor. Probá recargar la página.',
+    );
+    expect(router.state.location.pathname).toBe('/packs');
+    expect(screen.queryByRole('navigation', { name: 'Menú' })).not.toBeInTheDocument();
+  });
+
   it('varios 401 juntos llevan al login sin volver a pedir la sesión, y se puede entrar de nuevo', async () => {
     const pedidos: string[] = [];
     const responder = (ruta: string, respuesta: () => Response) =>

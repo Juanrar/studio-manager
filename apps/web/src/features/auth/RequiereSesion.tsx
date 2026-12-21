@@ -7,7 +7,7 @@ import { useSesion } from './api.ts';
 export function RequiereSesion() {
   const sesion = useSesion();
   if (sesion.isPending) return <Cargando />;
-  if (sesion.isError) return <Aviso>No se pudo conectar con el servidor. Probá recargar la página.</Aviso>;
+  if (sesion.data === undefined) return <Aviso>No se pudo conectar con el servidor. Probá recargar la página.</Aviso>;
   if (sesion.data === null) return <Navigate to="/login" replace />;
   return (
     <Layout usuario={sesion.data}>
