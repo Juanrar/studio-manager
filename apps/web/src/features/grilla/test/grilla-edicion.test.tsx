@@ -430,6 +430,24 @@ describe('/grilla: editar una semana', () => {
     expect(pedidos).toEqual([]);
   });
 
+  it.each([
+    ['anterior a la de inicio', '18:00'],
+    ['igual a la de inicio', '19:00'],
+  ])('con la hora de fin %s, la clase no se guarda y el editor queda abierto con el aviso', async (_caso, horaFin) => {
+    const { usuario, pedidos } = grillaEditable();
+
+    await usuario.click(await screen.findByRole('button', { name: /^Hip-Hop/ }));
+    const editor = await screen.findByRole('dialog', { name: 'Hip-Hop Inicial' });
+    expect(within(editor).getByRole('combobox', { name: 'Empieza' })).toHaveValue('19:00');
+    await tipearHora(usuario, 'Termina', horaFin);
+    await usuario.click(within(editor).getByRole('button', { name: 'Guardar' }));
+
+    expect(within(editor).getByRole('alert')).toHaveTextContent('La hora de fin tiene que ser posterior a la de inicio');
+    expect(within(editor).getByRole('combobox', { name: 'Termina' })).toHaveValue(horaFin);
+    expect(editor).toBeInTheDocument();
+    expect(pedidos).toEqual([]);
+  });
+
   it('apretar "Quitar" con una hora mal escrita no muestra el error, que correría el botón antes de soltar el clic', async () => {
     const { usuario, pedidos } = grillaEditable();
 

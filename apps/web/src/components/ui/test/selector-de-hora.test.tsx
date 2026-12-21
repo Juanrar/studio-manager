@@ -328,7 +328,7 @@ describe('SelectorDeHora', () => {
     });
   });
 
-  it('el error no aparece mientras se tipea y se va al corregir la hora', async () => {
+  it('el error no aparece mientras se tipea, tampoco al volver al campo a corregir la hora', async () => {
     const usuario = userEvent.setup();
     render(<CampoDeHora inicial="18:00" />);
 
@@ -339,9 +339,9 @@ describe('SelectorDeHora', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Escribí la hora como 19:00');
 
     await usuario.click(campo());
-    await usuario.keyboard('2');
+    await usuario.keyboard('19:3');
 
-    expect(campo()).toHaveValue('2');
+    expect(campo()).toHaveValue('19:3');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
