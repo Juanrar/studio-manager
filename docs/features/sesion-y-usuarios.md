@@ -1,6 +1,6 @@
 # Sesión y usuarios
 
-**Estado:** en curso  
+**Estado:** lista  
 **Depende de:** verificacion-de-agentes  
 **Listo cuando:** `pnpm test` y `pnpm typecheck` pasan; un 401 lleva al login; el sistema no puede quedar sin un admin activo; un cambio de contraseña o una baja no dejan viva la sesión de un login en curso; el README publica la app con `NODE_ENV=production`.
 
@@ -28,6 +28,10 @@ Hay cuatro errores en la sesión y los usuarios:
 
 - Un límite de intentos de login. Sigue pendiente.
 - Proteger el caso de dos admins que se quitan el rol el uno al otro en el mismo instante.
+
+## Limitaciones conocidas
+
+- Si otro admin pasa a recepción a un admin que tiene la app abierta, la web sigue mostrándole el menú de administración hasta que recarga. La API ya le responde como a recepción, así que `/profesores` muestra "No se pudo mostrar esta pantalla". No se filtra ningún dato.
 
 ## Tareas
 
