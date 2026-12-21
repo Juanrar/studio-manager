@@ -11,17 +11,30 @@ const columnasUsuario = {
   activo: usuario.activo,
 };
 
+type UsuarioConHash = { usuario: UsuarioPublico; passwordHash: string };
+
+function separarHash({ passwordHash, ...publico }: UsuarioPublico & { passwordHash: string }): UsuarioConHash {
+  return { usuario: publico, passwordHash };
+}
+
 export async function buscarUsuarioParaLogin(
   ej: Ejecutor,
   email: string,
-): Promise<{ usuario: UsuarioPublico; passwordHash: string } | null> {
+): Promise<UsuarioConHash | null> {
   const [fila] = await ej
     .select({ ...columnasUsuario, passwordHash: usuario.passwordHash })
     .from(usuario)
     .where(eq(usuario.email, email));
-  if (fila === undefined) return null;
-  const { passwordHash, ...publico } = fila;
-  return { usuario: publico, passwordHash };
+  return fila === undefined ? null : separarHash(fila);
+}
+
+export async function bloquearUsuarioParaLogin(ej: Ejecutor, id: number): Promise<UsuarioConHash | null> {
+  const [fila] = await ej
+    .select({ ...columnasUsuario, passwordHash: usuario.passwordHash })
+    .from(usuario)
+    .where(eq(usuario.id, id))
+    .for('share');
+  return fila === undefined ? null : separarHash(fila);
 }
 
 export async function crear(

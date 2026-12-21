@@ -1,16 +1,19 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   ADMIN,
   AHORA,
+  RECEPCION,
   crearAppDeTest,
   crearUsuarioDeTest,
   loguear,
   relojFijo,
 } from '../../../../test/app.ts';
+import { esperarConsultasBloqueadas } from '../../../../test/bloqueos.ts';
 import { levantarBaseDeTest, type BaseDeTest } from '../../../../test/db.ts';
-import { usuario } from '../../../db/schema.ts';
+import { sesionUsuario, usuario } from '../../../db/schema.ts';
+import { hashearContrasena } from '../../../lib/contrasenas.ts';
 
 let base: BaseDeTest;
 let app: FastifyInstance;
@@ -92,6 +95,75 @@ describe('POST /api/auth/login', () => {
     });
 
     expect(respuesta.statusCode).toBe(401);
+  });
+});
+
+describe('un login en curso mientras cambia el usuario', () => {
+  function pedirLogin() {
+    return app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { email: 'rita@estudio.test', password: 'clave-de-rita-1' },
+    });
+  }
+
+  it('si la contraseña cambió mientras la verificaba, responde 401 y no deja ninguna sesión', async () => {
+    const rita = await crearUsuarioDeTest(RECEPCION);
+    const passwordHash = await hashearContrasena('clave-nueva-de-rita');
+    let login: ReturnType<typeof pedirLogin> | undefined;
+
+    await base.db.transaction(async (cambio) => {
+      await cambio.update(usuario).set({ passwordHash }).where(eq(usuario.id, rita.id));
+      login = pedirLogin();
+      await Promise.race([login, esperarConsultasBloqueadas()]);
+    });
+    const respuesta = await login!;
+
+    expect(respuesta.statusCode).toBe(401);
+    expect(respuesta.json()).toEqual({ error: 'Email o contraseña incorrectos' });
+    expect(respuesta.cookies).toEqual([]);
+    expect(await base.db.select().from(sesionUsuario)).toEqual([]);
+  });
+
+  it('si lo dieron de baja mientras la verificaba, responde 401 y reactivarlo no revive ninguna sesión', async () => {
+    const rita = await crearUsuarioDeTest(RECEPCION);
+    let login: ReturnType<typeof pedirLogin> | undefined;
+
+    await base.db.transaction(async (baja) => {
+      await baja.update(usuario).set({ activo: false }).where(eq(usuario.id, rita.id));
+      login = pedirLogin();
+      await Promise.race([login, esperarConsultasBloqueadas()]);
+    });
+    const respuesta = await login!;
+    await base.db.update(usuario).set({ activo: true }).where(eq(usuario.id, rita.id));
+
+    expect(respuesta.statusCode).toBe(401);
+    expect(respuesta.json()).toEqual({ error: 'Email o contraseña incorrectos' });
+    expect(respuesta.cookies).toEqual([]);
+    expect(await base.db.select().from(sesionUsuario)).toEqual([]);
+  });
+});
+
+describe('un cambio de contraseña mientras el login crea la sesión', () => {
+  it('espera a que el login termine, y así encuentra la sesión para borrarla', async () => {
+    const rita = await crearUsuarioDeTest(RECEPCION);
+    const passwordHash = await hashearContrasena('clave-nueva-de-rita');
+    let login: ReturnType<typeof loguear> | undefined;
+
+    await base.db.transaction(async (test) => {
+      await test.execute(sql`lock table sesion_usuario in share mode`);
+      login = loguear(app, 'rita@estudio.test', 'clave-de-rita-1');
+      await esperarConsultasBloqueadas();
+
+      const cambio = base.db.transaction(async (tx) => {
+        await tx.execute(sql`set local lock_timeout = '50ms'`);
+        await tx.update(usuario).set({ passwordHash }).where(eq(usuario.id, rita.id));
+      });
+
+      await expect(cambio).rejects.toMatchObject({ cause: { code: '55P03' } });
+    });
+
+    await expect(login).resolves.toMatch(/^sid=/);
   });
 });
 

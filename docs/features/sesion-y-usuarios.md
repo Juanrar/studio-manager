@@ -77,8 +77,17 @@ Después del arreglo, el login crea la sesión en una transacción que bloquea l
 
 Los tests no usan esperas fijas. Una transacción del test hace el cambio, como explica `docs/entorno/tests-api.md` en "Errores y concurrencia", y confirma recién cuando `pg_stat_activity` muestra al login esperando un `Lock`.
 
-- [ ] Test: un login cuya clave cambió mientras verificaba responde 401 y no deja ninguna sesión.
-- [ ] Test: un login de un usuario dado de baja mientras verificaba responde 401, y reactivarlo no hace válida ninguna sesión vieja.
+Cómo quedó:
+
+- El login y `actualizarUsuario` toman los bloqueos en el mismo orden: primero la fila de `usuario`, después las de `sesion_usuario`. Por eso no se traban entre sí. La búsqueda de un admin activo no bloquea filas.
+- `scrypt` corre antes de abrir la transacción, así la fila no queda bloqueada mientras se verifica la clave.
+- `activo` se mira una sola vez, con la fila bloqueada. El login devuelve al usuario leído en ese momento, así que el rol y el nombre también son los actuales.
+- El cambio de contraseña y la baja ya compartían la transacción desde la tarea 2.
+- El plan tenía dos tests y se agregó un tercero. Los dos primeros pasan también si el bloqueo se suelta antes de crear la sesión, y en ese hueco el cambio de contraseña no encuentra la sesión para borrarla.
+
+- [x] Test: un login cuya clave cambió mientras verificaba responde 401 y no deja ninguna sesión.
+- [x] Test: un login de un usuario dado de baja mientras verificaba responde 401, y reactivarlo no hace válida ninguna sesión vieja.
+- [x] Test: un cambio de contraseña que llega mientras el login crea la sesión espera a que el login termine.
 
 ### Tarea 4: la producción del README deja la cookie sin `Secure` (C21)
 
@@ -120,6 +129,7 @@ Después del arreglo, para recepción, los profesores traen solo lo que usan sus
 | `features/usuarios/test/usuarios.test.tsx`, nombre en el menú | No volver a pedir `['sesion']` después de editar al propio usuario |
 | `modules/auth/test/auth.test.ts`, clave cambiada durante el login | Crear la sesión sin bloquear al usuario ni volver a mirar la clave |
 | `modules/auth/test/auth.test.ts`, baja durante el login | No volver a mirar si el usuario sigue activo |
+| `modules/auth/test/auth.test.ts`, cambio de contraseña mientras se crea la sesión | Soltar el bloqueo del usuario antes de crear la sesión |
 | `apps/api/src/test/app.test.ts`, secreto de ejemplo en producción | Sacar el control del secreto |
 | `modules/auth/test/auth.test.ts`, cookie con `Secure` en producción | Sacar `secure` de las opciones de la cookie |
 | `modules/profesores/test/profesores.test.ts`, profesores para recepción | Volver a mandarle a recepción los datos completos |
