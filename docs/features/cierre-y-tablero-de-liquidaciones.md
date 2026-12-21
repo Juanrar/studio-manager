@@ -181,7 +181,7 @@ Después del arreglo, una celda de texto que empieza con `=`, `+`, `-`, `@`, tab
 | `modules/tablero/test/tablero.test.ts`, cambio a mitad de mes | Agrupar solo por horario |
 | `modules/tablero/test/tablero.test.ts`, hora de un mes pasado | Volver a leer la hora del horario |
 | `modules/tablero/test/tablero.test.ts`, clase movida de día una sola semana | Agrupar solo por horario y estilo, o dejar de ordenar las filas por día |
-| `modules/tablero/test/tablero.test.ts`, dos estilos del mismo día y dos clases únicas | Sacar el orden por fecha de la consulta, o agrupar las clases únicas por su estilo, día u hora |
+| `modules/tablero/test/tablero.test.ts`, dos estilos del mismo día y dos clases únicas | Ordenar la consulta por fecha descendente, o agrupar las clases únicas por su estilo, día u hora. Sacar el `orderBy` no lo rompe: con estos datos Postgres ya devuelve las filas por fecha (revisión de la tarea 4) |
 | `features/liquidaciones/test/estadisticas.test.tsx`, dos filas del mismo horario | Volver a usar el id del horario como clave de React |
 | `features/liquidaciones/test/csv.test.ts`, celdas con fórmulas | Sacar el apóstrofo |
 | `features/liquidaciones/test/csv.test.ts`, monto negativo | Ponerle el apóstrofo también a los números |
