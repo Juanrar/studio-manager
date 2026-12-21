@@ -441,6 +441,27 @@ describe('/clases/:id', () => {
     expect(within(panel).queryByRole('list')).toBeNull();
   });
 
+  it('con más de 5 resultados, el mostrador muestra los primeros 5 y el estado de la búsqueda dice "5 alumnos encontrados."', async () => {
+    const { usuario } = claseDeHipHop([]);
+    conAlumnosEnLaBusqueda(
+      ['Ana', 'Bruno', 'Carla', 'Dante', 'Elena', 'Fabio'].map((nombre, indice) =>
+        unAlumnoEnListado({ id: 20 + indice, nombre, apellido: 'Paz', ...CON_PACK_X8 }),
+      ),
+    );
+    const panel = await panelParaAnotar();
+
+    await usuario.type(buscadorDe(panel), 'paz');
+    const resultados = await within(panel).findByRole('list');
+
+    expect(within(resultados).getAllByRole('button')).toEqual(
+      ['Ana', 'Bruno', 'Carla', 'Dante', 'Elena'].flatMap((nombre) => [
+        within(resultados).getByRole('button', { name: `Paz, ${nombre}` }),
+        within(resultados).getByRole('button', { name: `Anotar a ${nombre} Paz` }),
+      ]),
+    );
+    expect(within(panel).getByRole('status')).toHaveTextContent(/^5 alumnos encontrados\.$/);
+  });
+
   describe('mientras la lista no corresponde a lo escrito', () => {
     const MARTIN_CON_PACK = unAlumnoEnListado({ id: 11, nombre: 'Martín', apellido: 'Gómez', ...CON_PACK_X8 });
     const MARTA_SIN_PACK = unAlumnoEnListado({ id: 12, nombre: 'Marta', apellido: 'Ruiz' });
@@ -519,7 +540,7 @@ describe('/clases/:id', () => {
       ]);
     });
 
-    it('el estado de la búsqueda dice "Buscando…" hasta que llega la respuesta de "sofi", y después queda vacío', async () => {
+    it('el estado de la búsqueda dice "Buscando…" hasta que llega la respuesta de "sofi", y después "1 alumno encontrado."', async () => {
       const { usuario } = claseDeHipHop([]);
       const { llegoElPedidoDeSofi, soltarLaRespuestaDeSofi } = conLaBusquedaDeSofiRetenida();
       const panel = await panelParaAnotar();
@@ -531,7 +552,7 @@ describe('/clases/:id', () => {
       soltarLaRespuestaDeSofi();
 
       await within(panel).findByRole('button', { name: 'Anotar a Sofía Paz' });
-      expect(within(panel).getByRole('status')).toHaveTextContent(/^$/);
+      expect(within(panel).getByRole('status')).toHaveTextContent(/^1 alumno encontrado\.$/);
     });
 
     it('al borrar "mart" y escribir "sofi", la búsqueda no vuelve a pedir "mart"', async () => {
@@ -677,6 +698,7 @@ describe('/clases/:id', () => {
 
       expect(await screen.findByRole('alert')).toHaveTextContent(/^Error interno del servidor$/);
       expect(within(panel).queryAllByRole('button')).toEqual([]);
+      expect(within(panel).getByRole('status')).toHaveTextContent(/^$/);
     });
 
     it('con la búsqueda caída, el mostrador lo avisa', async () => {

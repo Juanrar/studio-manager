@@ -18,10 +18,11 @@ function esSinClasesDisponibles(error: unknown): boolean {
   return error instanceof ErrorDeApi && error.codigo === SIN_CLASES_DISPONIBLES;
 }
 
-function estadoDeLaBusqueda(encontrados: AlumnoEnListado[] | undefined, fallo: boolean): string {
+function estadoDeLaBusqueda(mostrados: AlumnoEnListado[] | undefined, fallo: boolean): string {
   if (fallo) return '';
-  if (encontrados === undefined) return 'Buscando…';
-  return encontrados.length === 0 ? 'No hay coincidencias.' : '';
+  if (mostrados === undefined) return 'Buscando…';
+  if (mostrados.length === 0) return 'No hay coincidencias.';
+  return mostrados.length === 1 ? '1 alumno encontrado.' : `${mostrados.length} alumnos encontrados.`;
 }
 
 function anotadoDe(asistencia: AsistenciaRegistradaParaRecepcion, pidioCobrar: boolean, numero: number): Anotado {
@@ -46,6 +47,7 @@ export function MostradorDeAsistencia({ clase }: { clase: Clase }) {
   const resultados = useAlumnos({ q, pagina: 1, incluirInactivos: true }, { habilitado: buscando });
   const encontrados =
     buscando && !resultados.isPlaceholderData && asistencias.isSuccess ? resultados.data?.items : undefined;
+  const mostrados = encontrados?.slice(0, MAXIMO_DE_RESULTADOS);
   const errorDeBusqueda = buscando && resultados.isError ? resultados.error : null;
   const error = registrar.isError && !esSinClasesDisponibles(registrar.error) ? registrar.error : null;
   const estaEnLaClase = (alumno: AlumnoEnListado) =>
@@ -132,12 +134,12 @@ export function MostradorDeAsistencia({ clase }: { clase: Clase }) {
           {errorDeBusqueda !== null && <Aviso>{mensajeDeError(errorDeBusqueda)}</Aviso>}
           {buscado.length >= 2 && (
             <p role="status" className="text-apagado empty:absolute">
-              {estadoDeLaBusqueda(encontrados, errorDeBusqueda !== null || asistencias.isError)}
+              {estadoDeLaBusqueda(mostrados, errorDeBusqueda !== null || asistencias.isError)}
             </p>
           )}
-          {encontrados && encontrados.length > 0 && (
+          {mostrados && mostrados.length > 0 && (
             <ul className="-mx-2 flex flex-col">
-              {encontrados.slice(0, MAXIMO_DE_RESULTADOS).map((alumno) => (
+              {mostrados.map((alumno) => (
                 <ResultadoParaAnotar
                   key={alumno.id}
                   alumno={alumno}

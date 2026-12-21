@@ -47,8 +47,12 @@ Los avisos usan `Aviso` de `components/ui`, como las demás cargas que fallan. C
 - [x] Test: con la búsqueda caída, el mostrador lo avisa.
 - [x] Test: con los packs caídos, "Registrar pago" lo avisa. El test va en `features/alumnos/test/ficha.test.tsx`, donde están los demás tests de "Registrar pago": `features/pagos/` no tiene carpeta de tests.
 - [x] Test: mientras se espera la respuesta, el estado de la búsqueda dice "Buscando…", y "No hay coincidencias." si llega vacía. Este paso salió de la revisión de la Tarea 1: mientras la lista no corresponde a lo escrito el panel quedaba solo con el buscador, sin señal, y un lector de pantalla no se enteraba de los resultados.
+- [x] Test: con la lista de asistencias que falla al recargarse, el estado de la búsqueda queda vacío y no dice "Buscando…" para siempre junto al aviso de error. Sale de la revisión de la Tarea 2: ningún test cuidaba que el estado mirara también el error de las asistencias.
+- [x] Test: con resultados, el estado de la búsqueda dice cuántos se muestran: "1 alumno encontrado." o "5 alumnos encontrados.". Sale de la revisión de la Tarea 2: al pasar de "Buscando…" a vacío, un lector de pantalla no anunciaba nada. Cuenta los que se muestran, hasta 5, y no los que trae la página de la API (hasta 20), para que el número coincida con la lista que se recorre.
 
-El estado de la búsqueda es un solo `<p role="status">`, que reemplaza el `<li>` de "No hay coincidencias.". Con resultados o con un error queda vacío; el error va en su propio `Aviso` (`role="alert"`). Se monta desde la segunda letra y no antes, porque el aviso de anotado también es `role="status"` y los tests y el e2e lo buscan con `getByRole('status')` en el panel. Los dos nunca están a la vez: el aviso de anotado aparece con el buscador vacío y se va al escribir. Vacío lleva `empty:absolute` para no sumar el espacio del `gap` entre el buscador y la lista.
+El estado de la búsqueda es un solo `<p role="status">`, que reemplaza el `<li>` de "No hay coincidencias.". Con resultados dice cuántos se muestran. Con un error queda vacío; el error va en su propio `Aviso` (`role="alert"`). Se monta desde la segunda letra y no antes, porque el aviso de anotado también es `role="status"` y los tests y el e2e lo buscan con `getByRole('status')` en el panel. Los dos nunca están a la vez: el aviso de anotado aparece con el buscador vacío y se va al escribir. Vacío lleva `empty:absolute` para no sumar el espacio del `gap` entre el buscador y la lista.
+
+Con la lista de asistencias caída, la ficha de un alumno ya abierta en el mostrador queda como está, porque la ficha no lee las asistencias: solo se abre desde un resultado, y los resultados se muestran con las asistencias cargadas. Si el alumno ya estaba en la clase, la API rechaza el duplicado y revierte el cobro y la asistencia en la misma transacción.
 
 ### Tarea 3: suplencia en una clase única (W7)
 
@@ -76,9 +80,10 @@ Después del arreglo, la agenda pide siempre el día que muestra.
 | `features/agenda/test/clase.test.tsx`, respuesta de "sofi" | Dejar los botones deshabilitados para siempre |
 | `features/agenda/test/clase.test.tsx`, borrar "mart" y escribir "sofi" | Habilitar la consulta con el texto demorado aunque ya no sea el escrito, que vuelve a pedir "mart" |
 | `features/agenda/test/clase.test.tsx`, asistencias caídas al abrir | No mostrar el error, o dejar el buscador habilitado |
-| `features/agenda/test/clase.test.tsx`, asistencias caídas al recargar | Mostrar los resultados con la lista de asistencias en error, que vuelve a ofrecer "Anotar" |
+| `features/agenda/test/clase.test.tsx`, asistencias caídas al recargar | Mostrar los resultados con la lista de asistencias en error, que vuelve a ofrecer "Anotar", o dejar "Buscando…" en el estado de la búsqueda junto al aviso de error |
 | `features/agenda/test/clase.test.tsx`, búsqueda caída | No mostrar el error de la búsqueda, o dejar "Buscando…" con el error a la vista |
-| `features/agenda/test/clase.test.tsx`, "Buscando…" hasta la respuesta de "sofi" | Sacar la región de estado o no decir que se está buscando mientras la lista no corresponde a lo escrito |
+| `features/agenda/test/clase.test.tsx`, "Buscando…" hasta la respuesta de "sofi" | Sacar la región de estado, no decir que se está buscando mientras la lista no corresponde a lo escrito, o no decir "1 alumno encontrado." cuando llega |
+| `features/agenda/test/clase.test.tsx`, más de 5 resultados | Mostrar más de 5 resultados, dejar vacío el estado de la búsqueda con resultados, o contar los que llegaron y no los que se muestran |
 | `features/agenda/test/clase.test.tsx`, búsqueda sin resultados | Volver a poner "No hay coincidencias." fuera de la región de estado |
 | `features/alumnos/test/ficha.test.tsx`, packs caídos | No mostrar el error de los packs |
 | `features/agenda/test/clase.test.tsx`, menú de una clase única | Volver a ofrecer "Registrar suplencia…" en una clase única, o esconder también "Cancelar clase…" |
