@@ -1,6 +1,6 @@
 import { eq, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ADMIN,
   AHORA,
@@ -95,6 +95,48 @@ describe('POST /api/auth/login', () => {
     });
 
     expect(respuesta.statusCode).toBe(401);
+  });
+});
+
+describe('la cookie de sesión en producción', () => {
+  async function levantarEnProduccion() {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.resetModules();
+    const { crearAppDeTest: crearApp } = await import('../../../../test/app.ts');
+    const { levantarBaseDeTest: levantarBase } = await import('../../../../test/db.ts');
+    vi.unstubAllEnvs();
+    return { app: await crearApp(), base: await levantarBase() };
+  }
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it('sale con Secure', async () => {
+    await crearUsuarioDeTest(ADMIN);
+    const produccion = await levantarEnProduccion();
+
+    const login = await produccion.app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { email: 'ana@estudio.test', password: 'clave-de-ana-1' },
+    });
+    await produccion.app.close();
+    await produccion.base.cerrar();
+
+    expect(login.statusCode).toBe(200);
+    expect(login.cookies).toEqual([
+      {
+        name: 'sid',
+        value: expect.any(String),
+        path: '/',
+        expires: new Date('2026-03-17T15:00:00Z'),
+        httpOnly: true,
+        secure: true,
+        sameSite: 'Lax',
+      },
+    ]);
   });
 });
 

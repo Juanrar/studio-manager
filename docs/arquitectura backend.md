@@ -110,7 +110,7 @@ Los services lanzan errores. No devuelven `null` ni códigos para indicar fallas
 
 ## Autenticación y roles
 
-- Login con email y contraseña. Se crea una fila en una tabla `sesion_usuario` y se devuelve una cookie httpOnly, `Secure`, `SameSite=Lax`.
+- Login con email y contraseña. Se crea una fila en una tabla `sesion_usuario` y se devuelve una cookie httpOnly, `SameSite=Lax` y, con `NODE_ENV=production`, `Secure`. En desarrollo la app corre por HTTP y la cookie sale sin `Secure`.
 - Un plugin carga el usuario de la sesión en cada request.
 - Cada ruta declara el rol mínimo: `admin` o `recepcion`.
 - `recepcion`: alumnos, pagos, asistencias, consulta de clases.
@@ -142,7 +142,10 @@ DATABASE_URL=postgres://...
 SESSION_SECRET=...
 TZ_ESTUDIO=America/Argentina/Buenos_Aires
 PORT=3000
+NODE_ENV=development
 ```
+
+Con `NODE_ENV=production`, la API no arranca si `SESSION_SECRET` es el valor de `.env.example`.
 
 `.env` no se sube al repositorio. Se sube `.env.example` con las claves y sin valores reales.
 

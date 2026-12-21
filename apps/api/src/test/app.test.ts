@@ -1,6 +1,38 @@
+import { readFileSync } from 'node:fs';
+import { parseEnv } from 'node:util';
 import { z } from 'zod';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../app.ts';
+
+describe('configuración con los valores de .env.example', () => {
+  function cargarConfigDeEjemplo(nodeEnv: string) {
+    const ejemplo = parseEnv(readFileSync(new URL('../../../../.env.example', import.meta.url), 'utf8'));
+    for (const [clave, valor] of Object.entries(ejemplo)) vi.stubEnv(clave, valor);
+    vi.stubEnv('NODE_ENV', nodeEnv);
+    vi.resetModules();
+    return import('../config.ts');
+  }
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it('en producción no arranca, porque el secreto de sesión es público', async () => {
+    await expect(cargarConfigDeEjemplo('production')).rejects.toThrow(
+      new Error(
+        'Variables de entorno inválidas:\nSESSION_SECRET: es el valor de .env.example, que es público. En producción hace falta uno propio',
+      ),
+    );
+  });
+
+  it('en desarrollo arranca', async () => {
+    const { config } = await cargarConfigDeEjemplo('development');
+
+    expect(config.nodeEnv).toBe('development');
+    expect(config.sessionSecret).toBe('cambiar-por-un-valor-aleatorio-largo');
+  });
+});
 
 describe('GET /api/health', () => {
   it('responde 200 con estado ok', async () => {

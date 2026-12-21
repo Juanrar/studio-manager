@@ -103,9 +103,18 @@ Hoy el README copia `.env.example`, que trae `NODE_ENV=development` y un `SESSIO
 
 Después del arreglo, la sección "Producción" del README pide `NODE_ENV=production`, un `SESSION_SECRET` propio (con el comando para generarlo) y HTTPS adelante de la API. La API no arranca en producción con el secreto de `.env.example`.
 
-- [ ] Test: con `NODE_ENV=production` y el secreto de `.env.example`, cargar la configuración falla con un mensaje que lo dice.
-- [ ] Test: con la app en producción, la cookie `sid` del login sale con `Secure`.
-- [ ] La sección "Producción" del README explica lo de arriba.
+Cómo quedó:
+
+- El control está en el esquema de `config.ts`, así que también frena `db:seed` y `usuario:admin`.
+- El test del secreto lee el archivo `.env.example`. Si alguien cambia el secreto de ejemplo y no el control, el test falla.
+- Un segundo test carga los mismos valores en desarrollo. `pnpm dev`, `pnpm e2e`, `pnpm mirar` y el CI usan una copia de `.env.example` con `NODE_ENV=development`, y tienen que seguir arrancando.
+- El código ya ponía `Secure` en producción, así que el test de la cookie pasó de entrada. Se comprobó que falla sin `secure`.
+- La API no necesita `trustProxy`. `@fastify/cookie` mira el protocolo del pedido solo con `secure: 'auto'`. Con `secure: true` manda la cookie también cuando el proxy le habla por HTTP, y ningún otro código usa el protocolo ni la IP del pedido.
+
+- [x] Test: con `NODE_ENV=production` y el secreto de `.env.example`, cargar la configuración falla con un mensaje que lo dice.
+- [x] Test: con `NODE_ENV=development` y los mismos valores, la configuración carga.
+- [x] Test: con la app en producción, la cookie `sid` del login sale con `Secure`.
+- [x] La sección "Producción" del README explica lo de arriba.
 
 ### Tarea 5: lo que la API le manda a recepción de los profesores 
 
@@ -141,7 +150,8 @@ Después del arreglo, para recepción, los profesores traen solo lo que usan sus
 | `modules/auth/test/auth.test.ts`, clave cambiada durante el login | Crear la sesión sin bloquear al usuario ni volver a mirar la clave |
 | `modules/auth/test/auth.test.ts`, baja durante el login | No volver a mirar si el usuario sigue activo |
 | `modules/auth/test/auth.test.ts`, cambio de contraseña mientras se crea la sesión | Soltar el bloqueo del usuario antes de crear la sesión |
-| `apps/api/src/test/app.test.ts`, secreto de ejemplo en producción | Sacar el control del secreto |
+| `apps/api/src/test/app.test.ts`, secreto de ejemplo en producción | Sacar el control del secreto, o cambiar el secreto de `.env.example` y no el del control |
+| `apps/api/src/test/app.test.ts`, secreto de ejemplo en desarrollo | Rechazar el secreto de ejemplo también fuera de producción |
 | `modules/auth/test/auth.test.ts`, cookie con `Secure` en producción | Sacar `secure` de las opciones de la cookie |
 | `modules/profesores/test/profesores.test.ts`, profesores para recepción | Volver a mandarle a recepción los datos completos |
 | `modules/asistencias/test/asistencias.test.ts`, asistencias para recepción | Volver a mandarle a recepción el porcentaje |
