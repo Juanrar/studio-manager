@@ -13,18 +13,18 @@ import {
   agregarPorcentaje,
   crearProfesor,
   listarPorcentajes,
-  obtenerProfesor,
+  verProfesor,
 } from './profesores.service.ts';
 
 export async function rutasProfesores(app: FastifyInstance): Promise<void> {
   app.get('/api/profesores', { preHandler: requerirRol('recepcion') }, async (request) => {
     const { incluirInactivos } = listadoQuerySchema.parse(request.query);
-    return { items: await listarProfesoresConClases(incluirInactivos, app.hoy()) };
+    return { items: await listarProfesoresConClases(incluirInactivos, app.hoy(), request.usuario!.rol) };
   });
 
   app.get('/api/profesores/:id', { preHandler: requerirRol('recepcion') }, async (request) => {
     const { id } = idParamSchema.parse(request.params);
-    return obtenerProfesor(id, app.hoy());
+    return verProfesor(id, app.hoy(), request.usuario!.rol);
   });
 
   app.post('/api/profesores', { preHandler: requerirRol('admin') }, async (request, reply) => {

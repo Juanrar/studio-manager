@@ -16,7 +16,7 @@ El listado de clases acepta un filtro nuevo por profesor. Sin el parámetro resp
 
 ### `GET /api/profesores`
 
-Cada profesor del listado suma dos campos calculados a partir de sus clases **activas**:
+Cada profesor del listado suma dos campos calculados a partir de sus clases **activas**. Los recibe solo el admin (ver [profesores.md](profesores.md)):
 
 - `clasesPorSemana`: cuántas clases activas tiene en el horario semanal.
 - `diasConClase`: los días ISO en los que da clase, de 1 (lunes) a 7 (domingo), ordenados y sin repetir.

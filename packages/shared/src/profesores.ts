@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { dniOpcional, emailOpcional, fechaDiaSchema, nombreSchema, textoOpcional } from './comun.ts';
+import { dniOpcional, emailOpcional, fechaDiaSchema, nombreSchema, textoOpcional, type PersonaResumen } from './comun.ts';
 
 export const porcentajeBpSchema = z
   .number({ invalid_type_error: 'El porcentaje tiene que ser un número' })
@@ -50,6 +50,8 @@ export type Profesor = {
   activo: boolean;
   porcentajeVigenteBp: number | null;
 };
+
+export type ProfesorParaRecepcion = PersonaResumen & { activo: boolean };
 
 export type ProfesorEnListado = Profesor & { clasesPorSemana: number; diasConClase: number[] };
 

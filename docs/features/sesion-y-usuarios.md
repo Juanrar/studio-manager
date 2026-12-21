@@ -118,7 +118,7 @@ Cómo quedó:
 - [x] Test: con la app en producción, la cookie `sid` del login sale con `Secure`.
 - [x] La sección "Producción" del README explica lo de arriba.
 
-### Tarea 5: lo que la API le manda a recepción de los profesores 
+### Tarea 5: lo que la API le manda a recepción de los profesores
 
 El estudio eligió el 2026-12-21 lo que este plan recomendaba.
 
@@ -126,9 +126,19 @@ Hoy `GET /api/profesores` y `GET /api/profesores/:id` le devuelven a recepción 
 
 Después del arreglo, para recepción, los profesores traen solo lo que usan sus pantallas (`id`, `nombre`, `apellido` y `activo`), y las asistencias no traen `porcentajeBp`.
 
-- [ ] La decisión del estudio queda anotada acá y en `profesores.md`.
-- [ ] Test: recepción recibe los profesores sin porcentaje, DNI ni alias, y el admin los recibe completos.
-- [ ] Test: recepción recibe las asistencias de una clase sin `porcentajeBp`.
+Cómo quedó:
+
+- El recorte lo hace el service según el rol, igual que "Total pagado" en el resumen del alumno. Todo rol que no es `admin` recibe la versión recortada.
+- Los datos de recepción se arman campo por campo en los profesores (`paraRecepcion`). Un campo nuevo de `profesor` no le llega si nadie lo agrega ahí.
+- El listado de recepción tampoco trae `clasesPorSemana` ni `diasConClase`. Ninguna pantalla suya los usa.
+- La respuesta de `POST /api/clases/:id/asistencias` también traía `porcentajeBp`, y el plan no la nombraba. `registrarAsistencia` sigue devolviendo la asistencia completa, porque la usan los tests de otros módulos; la ruta llama a `registrarAsistenciaComo`, que recorta.
+- Las demás respuestas que recepción puede pedir ya traían del profesor solo `id`, `nombre` y `apellido`: clases, horarios, actividad y resumen del alumno, y las herramientas `buscar_profesores` y `listar_clases` del asistente. No se tocaron.
+- En la web, `useProfesores` y los pedidos de asistencias tienen el tipo de recepción, también cuando entra un admin. Una pantalla compartida que use el porcentaje no compila. El listado de Profesores usa `useProfesoresConClases`.
+- Tests viejos que cambiaron: los de `profesores.test.ts` que miran el porcentaje y las clases por semana ahora piden como admin. En `asistencias.test.ts`, tres altas y el orden de llegada piden como recepción y ya no esperan `porcentajeBp`; el valor lo siguen mirando el alta con un pack vigente y la suplencia, que piden como admin.
+
+- [x] La decisión del estudio queda anotada acá y en `profesores.md`.
+- [x] Test: recepción recibe los profesores sin porcentaje, DNI ni alias, y el admin los recibe completos.
+- [x] Test: recepción recibe las asistencias de una clase sin `porcentajeBp`, también en la respuesta al anotar.
 
 ## Tests
 
@@ -156,8 +166,8 @@ Después del arreglo, para recepción, los profesores traen solo lo que usan sus
 | `apps/api/src/test/app.test.ts`, secreto de ejemplo en producción | Sacar el control del secreto, o cambiar el secreto de `.env.example` y no el del control |
 | `apps/api/src/test/app.test.ts`, secreto de ejemplo en desarrollo | Rechazar el secreto de ejemplo también fuera de producción |
 | `modules/auth/test/auth.test.ts`, cookie con `Secure` en producción | Sacar `secure` de las opciones de la cookie |
-| `modules/profesores/test/profesores.test.ts`, profesores para recepción | Volver a mandarle a recepción los datos completos |
-| `modules/asistencias/test/asistencias.test.ts`, asistencias para recepción | Volver a mandarle a recepción el porcentaje |
+| `modules/profesores/test/profesores.test.ts`, profesores para recepción | Volver a mandarle a recepción los datos completos, en el listado o en la ficha, o recortarle los datos al admin |
+| `modules/asistencias/test/asistencias.test.ts`, asistencias para recepción | Volver a mandarle a recepción el porcentaje, al listar o al anotar, o sacárselo al admin |
 
 ## Verificación final
 

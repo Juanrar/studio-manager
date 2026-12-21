@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { SIN_CLASES_DISPONIBLES, type AlumnoEnListado, type AsistenciaRegistrada, type Clase } from '@studio/shared';
+import { SIN_CLASES_DISPONIBLES, type AlumnoEnListado, type AsistenciaRegistradaParaRecepcion, type Clase } from '@studio/shared';
 import { Avatar, Aviso, Boton, Entrada, Icono, Insignia, enfoque } from '../../components/ui/index.tsx';
 import { ErrorDeApi, mensajeDeError } from '../../lib/api.ts';
 import { useDemorado } from '../../lib/useDemorado.ts';
@@ -18,7 +18,7 @@ function esSinClasesDisponibles(error: unknown): boolean {
   return error instanceof ErrorDeApi && error.codigo === SIN_CLASES_DISPONIBLES;
 }
 
-function anotadoDe(asistencia: AsistenciaRegistrada, pidioCobrar: boolean, numero: number): Anotado {
+function anotadoDe(asistencia: AsistenciaRegistradaParaRecepcion, pidioCobrar: boolean, numero: number): Anotado {
   return {
     numero,
     alumno: `${asistencia.alumno.nombre} ${asistencia.alumno.apellido}`,

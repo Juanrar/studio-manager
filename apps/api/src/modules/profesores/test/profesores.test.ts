@@ -63,8 +63,8 @@ function crearProfesor(cookie: string, datos: Record<string, unknown>) {
   return app.inject({ method: 'POST', url: '/api/profesores', payload: datos, headers: { cookie } });
 }
 
-function pedirProfesores(consulta = '') {
-  return app.inject({ method: 'GET', url: `/api/profesores${consulta}`, headers: { cookie: cookieRecepcion } });
+function pedirProfesores(cookie: string, consulta = '') {
+  return app.inject({ method: 'GET', url: `/api/profesores${consulta}`, headers: { cookie } });
 }
 
 describe('/api/profesores', () => {
@@ -96,11 +96,11 @@ describe('/api/profesores', () => {
     const erik = await crearProfesorDeTest({ nombre: 'Erik', apellido: 'Zapata', porcentajeBp: 5000 });
     const malena = (await crearProfesor(cookieAdmin, MALENA)).json();
 
-    const listado = await pedirProfesores();
+    const listado = await pedirProfesores(cookieAdmin);
     const fichaDeErik = await app.inject({
       method: 'GET',
       url: `/api/profesores/${erik.id}`,
-      headers: { cookie: cookieRecepcion },
+      headers: { cookie: cookieAdmin },
     });
 
     const datosDeErik = {
@@ -137,11 +137,48 @@ describe('/api/profesores', () => {
   });
 
   it('recepción puede listar profesores pero no crearlos', async () => {
-    const listado = await app.inject({ method: 'GET', url: '/api/profesores', headers: { cookie: cookieRecepcion } });
+    const listado = await pedirProfesores(cookieRecepcion);
     const alta = await crearProfesor(cookieRecepcion, MALENA);
 
     expect(listado.statusCode).toBe(200);
     expect(alta.statusCode).toBe(403);
+  });
+
+  it('recepción recibe solo id, nombre, apellido y activo, y el admin recibe todo', async () => {
+    const malena = await crearProfesorDeTest({
+      nombre: 'Malena',
+      apellido: 'Rosas',
+      dni: '30123456',
+      email: 'malena@estudio.test',
+      telefono: '11 5555-0001',
+      aliasCbu: 'malena.rosas.mp',
+      porcentajeBp: 5250,
+    });
+    await crearHorarioDeTest(malena.id, { estilo: 'Jazz', diaSemana: 1, horaInicio: '21:00', horaFin: '22:30' });
+    const pedirFicha = (cookie: string) =>
+      app.inject({ method: 'GET', url: `/api/profesores/${malena.id}`, headers: { cookie } });
+
+    const listadoDeRecepcion = await pedirProfesores(cookieRecepcion);
+    const fichaDeRecepcion = await pedirFicha(cookieRecepcion);
+    const listadoDelAdmin = await pedirProfesores(cookieAdmin);
+    const fichaDelAdmin = await pedirFicha(cookieAdmin);
+
+    const paraRecepcion = { id: malena.id, nombre: 'Malena', apellido: 'Rosas', activo: true };
+    const completa = {
+      id: malena.id,
+      nombre: 'Malena',
+      apellido: 'Rosas',
+      dni: '30123456',
+      email: 'malena@estudio.test',
+      telefono: '11 5555-0001',
+      aliasCbu: 'malena.rosas.mp',
+      activo: true,
+      porcentajeVigenteBp: 5250,
+    };
+    expect(listadoDeRecepcion.json()).toEqual({ items: [paraRecepcion] });
+    expect(fichaDeRecepcion.json()).toEqual(paraRecepcion);
+    expect(listadoDelAdmin.json()).toEqual({ items: [{ ...completa, clasesPorSemana: 1, diasConClase: [1] }] });
+    expect(fichaDelAdmin.json()).toEqual(completa);
   });
 
   it('responde 400 con un porcentaje de más de 10000 puntos básicos', async () => {
@@ -199,7 +236,7 @@ describe('GET /api/profesores con las clases de la semana', () => {
     });
     await actualizarHorario(breakViernes.id, { activo: false }, AHORA);
 
-    const respuesta = await pedirProfesores();
+    const respuesta = await pedirProfesores(cookieAdmin);
 
     expect(respuesta.statusCode).toBe(200);
     expect(respuesta.json()).toEqual({
@@ -254,7 +291,7 @@ describe('GET /api/profesores con las clases de la semana', () => {
     await actualizarHorario(salsaViernes.id, { activo: false }, AHORA);
     await actualizarProfesor(lucia.id, { activo: false }, hoyEnEstudio(AHORA));
 
-    const respuesta = await pedirProfesores('?incluirInactivos=true');
+    const respuesta = await pedirProfesores(cookieAdmin, '?incluirInactivos=true');
 
     expect(respuesta.statusCode).toBe(200);
     expect(respuesta.json()).toEqual({

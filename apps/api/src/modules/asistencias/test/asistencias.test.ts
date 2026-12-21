@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { Alumno, Horario, Pack, Profesor, UsuarioPublico } from '@studio/shared';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { AHORA, RECEPCION, crearAppDeTest, crearUsuarioDeTest, loguear } from '../../../../test/app.ts';
+import { ADMIN, AHORA, RECEPCION, crearAppDeTest, crearUsuarioDeTest, loguear } from '../../../../test/app.ts';
 import { levantarBaseDeTest, type BaseDeTest } from '../../../../test/db.ts';
 import {
   crearAlumnoDeTest,
@@ -20,6 +20,7 @@ import { anularPago, listarPagosDeAlumno, obtenerPago, registrarPago } from '../
 let base: BaseDeTest;
 let app: FastifyInstance;
 let cookie: string;
+let cookieAdmin: string;
 let recepcion: UsuarioPublico;
 let erik: Profesor;
 let hipHop: Horario;
@@ -42,7 +43,9 @@ beforeEach(async () => {
   await base.limpiar();
   app = await crearAppDeTest();
   recepcion = await crearUsuarioDeTest(RECEPCION);
+  await crearUsuarioDeTest(ADMIN);
   cookie = await loguear(app, RECEPCION.email, RECEPCION.password);
+  cookieAdmin = await loguear(app, ADMIN.email, ADMIN.password);
   erik = await crearProfesorDeTest({ nombre: 'Erik', apellido: 'Zapata', porcentajeBp: 5000 });
   hipHop = await crearHorarioDeTest(erik.id, { estilo: 'Hip-Hop', diaSemana: 2, horaInicio: '19:00', horaFin: '20:30' });
   clase = await crearClaseDeTest(hipHop.id, MARTES);
@@ -64,12 +67,20 @@ async function pagar(pack: Pack, dia = MARTES) {
   );
 }
 
-function registrar(claseId: number, cuerpo: Record<string, unknown>) {
+function registrar(claseId: number, cuerpo: Record<string, unknown>, cookieDeQuienAnota = cookie) {
   return app.inject({
     method: 'POST',
     url: `/api/clases/${claseId}/asistencias`,
     payload: cuerpo,
-    headers: { cookie },
+    headers: { cookie: cookieDeQuienAnota },
+  });
+}
+
+function pedirAsistencias(claseId: number, cookieDeQuienMira: string) {
+  return app.inject({
+    method: 'GET',
+    url: `/api/clases/${claseId}/asistencias`,
+    headers: { cookie: cookieDeQuienMira },
   });
 }
 
@@ -86,7 +97,7 @@ describe('POST /api/clases/:id/asistencias', () => {
   it('con un pack vigente fija valor y porcentaje, y descuenta una clase', async () => {
     const pago = await pagar(packX4);
 
-    const respuesta = await registrar(clase.id, { alumnoId: martina.id });
+    const respuesta = await registrar(clase.id, { alumnoId: martina.id }, cookieAdmin);
 
     expect(respuesta.statusCode).toBe(201);
     expect(respuesta.json()).toEqual({
@@ -141,7 +152,6 @@ describe('POST /api/clases/:id/asistencias', () => {
       pagoId: expect.any(Number),
       pack: 'Clase suelta',
       valorClase: 1500,
-      porcentajeBp: 5000,
       cobro: { monto: 1500, medio: 'transferencia' },
     });
     expect(await restantes(respuesta.json().pagoId)).toBe(0);
@@ -161,7 +171,6 @@ describe('POST /api/clases/:id/asistencias', () => {
       pagoId: expect.any(Number),
       pack: 'Pack x4',
       valorClase: 1300,
-      porcentajeBp: 5000,
       cobro: { monto: 5200, medio: 'mercado_pago' },
     });
   });
@@ -182,7 +191,6 @@ describe('POST /api/clases/:id/asistencias', () => {
       pagoId: pago.id,
       pack: 'Pack x4',
       valorClase: 1300,
-      porcentajeBp: 5000,
       cobro: null,
     });
     expect((await listarPagosDeAlumno(martina.id, MARTES)).map((p) => p.id)).toEqual([pago.id]);
@@ -244,11 +252,7 @@ describe('GET /api/clases/:id/asistencias', () => {
       await registrar(clase.id, { alumnoId: llegada.id, cobrar: { packId: claseSuelta.id, medio: 'efectivo' } });
     }
 
-    const respuesta = await app.inject({
-      method: 'GET',
-      url: `/api/clases/${clase.id}/asistencias`,
-      headers: { cookie },
-    });
+    const respuesta = await pedirAsistencias(clase.id, cookie);
 
     const asistente = (alumno: Alumno) => ({
       id: expect.any(Number),
@@ -257,10 +261,29 @@ describe('GET /api/clases/:id/asistencias', () => {
       pagoId: expect.any(Number),
       pack: 'Clase suelta',
       valorClase: 1500,
-      porcentajeBp: 5000,
     });
     expect(respuesta.statusCode).toBe(200);
     expect(respuesta.json()).toEqual({ items: [asistente(lucas), asistente(sofia), asistente(martina)] });
+  });
+
+  it('recepción recibe las asistencias sin porcentajeBp, y el admin las recibe completas', async () => {
+    const pago = await pagar(packX4);
+    const anotada = await registrar(clase.id, { alumnoId: martina.id });
+
+    const deRecepcion = await pedirAsistencias(clase.id, cookie);
+    const delAdmin = await pedirAsistencias(clase.id, cookieAdmin);
+
+    const paraRecepcion = {
+      id: expect.any(Number),
+      claseId: clase.id,
+      alumno: { id: martina.id, nombre: 'Martina', apellido: 'García' },
+      pagoId: pago.id,
+      pack: 'Pack x4',
+      valorClase: 1300,
+    };
+    expect(anotada.json()).toEqual({ ...paraRecepcion, cobro: null });
+    expect(deRecepcion.json()).toEqual({ items: [paraRecepcion] });
+    expect(delAdmin.json()).toEqual({ items: [{ ...paraRecepcion, porcentajeBp: 5000 }] });
   });
 });
 
@@ -309,11 +332,7 @@ describe('reglas que dependen de las asistencias', () => {
       payload: { profesorId: iaru.id },
       headers: { cookie },
     });
-    const asistencias = await app.inject({
-      method: 'GET',
-      url: `/api/clases/${clase.id}/asistencias`,
-      headers: { cookie },
-    });
+    const asistencias = await pedirAsistencias(clase.id, cookieAdmin);
 
     expect(asistencias.json().items.map((a: { porcentajeBp: number }) => a.porcentajeBp)).toEqual([6000]);
   });

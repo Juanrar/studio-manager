@@ -5,7 +5,7 @@ import { requerirRol } from '../../plugins/autenticacion.ts';
 import {
   borrarAsistencia,
   listarAsistenciasDeClase,
-  registrarAsistencia,
+  registrarAsistenciaComo,
 } from './asistencias.service.ts';
 
 export async function rutasAsistencias(app: FastifyInstance): Promise<void> {
@@ -13,13 +13,13 @@ export async function rutasAsistencias(app: FastifyInstance): Promise<void> {
 
   app.get('/api/clases/:id/asistencias', async (request) => {
     const { id } = idParamSchema.parse(request.params);
-    return { items: await listarAsistenciasDeClase(id) };
+    return { items: await listarAsistenciasDeClase(id, request.usuario!.rol) };
   });
 
   app.post('/api/clases/:id/asistencias', async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
     const datos = registrarAsistenciaSchema.parse(request.body);
-    const asistencia = await registrarAsistencia(id, datos, request.usuario!.id, app.reloj(), app.hoy());
+    const asistencia = await registrarAsistenciaComo(request.usuario!, id, datos, app.reloj(), app.hoy());
     return reply.status(201).send(asistencia);
   });
 

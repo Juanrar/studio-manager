@@ -4,29 +4,27 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   SIN_CLASES_DISPONIBLES,
   type AlumnoEnListado,
-  type Asistencia,
-  type AsistenciaRegistrada,
+  type AsistenciaParaRecepcion,
+  type AsistenciaRegistradaParaRecepcion,
   type Clase,
   type Pack,
+  type PersonaResumen,
+  type ProfesorParaRecepcion,
   type RegistrarAsistenciaInput,
 } from '@studio/shared';
-import { unAlumnoEnListado, unaAsistencia, unaClase, unListadoDeAlumnos, unPack, unProfesor } from '../../../../test/datos.ts';
+import { unAlumnoEnListado, unaAsistencia, unaClase, unListadoDeAlumnos, unPack } from '../../../../test/datos.ts';
 import { RECEPCION, conSesion, renderizarEn } from '../../../../test/render.tsx';
 import { servidor } from '../../../../test/servidor.ts';
 import { celdasDe } from '../../../../test/tabla.ts';
 
 const HIP_HOP_DEL_10 = unaClase();
 
-function claseDeHipHop(asistencias: Asistencia[], clase: Clase = HIP_HOP_DEL_10) {
+function claseDeHipHop(asistencias: AsistenciaParaRecepcion[], clase: Clase = HIP_HOP_DEL_10) {
   conSesion(RECEPCION);
   servidor.use(
     http.get('/api/clases/50', () => HttpResponse.json(clase)),
     http.get('/api/clases/50/asistencias', () => HttpResponse.json({ items: asistencias })),
-    http.get('/api/profesores', () =>
-      HttpResponse.json({
-        items: [unProfesor({ id: 1, nombre: 'Erik', apellido: 'Zapata' }), unProfesor({ id: 2, nombre: 'Iaru', apellido: 'Speroni' })],
-      }),
-    ),
+    http.get('/api/profesores', () => HttpResponse.json({ items: [ERIK, IARU].map(activo) })),
     http.get('/api/alumnos', () =>
       HttpResponse.json(unListadoDeAlumnos([unAlumnoEnListado({ id: 10, nombre: 'Martina', apellido: 'García' })])),
     ),
@@ -59,7 +57,7 @@ function conPacksALaVenta(packs: Pack[]) {
   servidor.use(http.get('/api/packs', () => HttpResponse.json({ items: packs })));
 }
 
-function unaAsistenciaRegistrada(datos: Partial<AsistenciaRegistrada> = {}): AsistenciaRegistrada {
+function unaAsistenciaRegistrada(datos: Partial<AsistenciaRegistradaParaRecepcion> = {}): AsistenciaRegistradaParaRecepcion {
   return { ...unaAsistencia({ id: 901 }), cobro: null, ...datos };
 }
 
@@ -81,8 +79,12 @@ const SUPLENCIA_DE_MARTA = unaClase({ profesor: MARTA, profesorTitular: LUCIA, t
 const ERIK = { id: 1, nombre: 'Erik', apellido: 'Zapata' };
 const IARU = { id: 2, nombre: 'Iaru', apellido: 'Speroni' };
 
-function conProfesoresActivos(profesores: { id: number; nombre: string; apellido: string }[]) {
-  servidor.use(http.get('/api/profesores', () => HttpResponse.json({ items: profesores.map((profesor) => unProfesor(profesor)) })));
+function activo(persona: PersonaResumen): ProfesorParaRecepcion {
+  return { ...persona, activo: true };
+}
+
+function conProfesoresActivos(profesores: PersonaResumen[]) {
+  servidor.use(http.get('/api/profesores', () => HttpResponse.json({ items: profesores.map(activo) })));
 }
 
 function textosDeLosBotones(contenedor: HTMLElement) {
@@ -145,7 +147,7 @@ describe('/clases/:id', () => {
   });
 
   it('elegir a una alumna con pack abre su ficha, y "Anotar" la suma a la tabla y deja el buscador vacío y con foco', async () => {
-    const asistencias: Asistencia[] = [];
+    const asistencias: AsistenciaParaRecepcion[] = [];
     let cuerpoRecibido: unknown;
     servidor.use(
       http.post('/api/clases/50/asistencias', async ({ request }) => {
@@ -404,7 +406,7 @@ describe('/clases/:id', () => {
   });
 
   it('"Anotar a Martina García" en la lista la anota en un clic, y deja el buscador vacío y con foco', async () => {
-    const asistencias: Asistencia[] = [];
+    const asistencias: AsistenciaParaRecepcion[] = [];
     let cuerpoRecibido: unknown;
     servidor.use(
       http.post('/api/clases/50/asistencias', async ({ request }) => {
@@ -557,7 +559,7 @@ describe('/clases/:id', () => {
   });
 
   it('después de anotar, buscar lo mismo vuelve a pedir los alumnos y muestra la clase que se usó', async () => {
-    const asistencias: Asistencia[] = [];
+    const asistencias: AsistenciaParaRecepcion[] = [];
     let busquedasDeMart = 0;
     servidor.use(
       http.post('/api/clases/50/asistencias', () => {
