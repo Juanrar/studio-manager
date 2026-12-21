@@ -122,9 +122,20 @@ Qué responde cada lugar en un mes anterior al alta:
 
 Hoy la ficha del profesor en el tablero arma "Por horario" con el estilo, el día y la hora actuales del horario (`apps/api/src/modules/tablero/tablero.repository.ts:44-47`), y ordena las filas por ellos (`tablero.service.ts:145-152`). Si en abril el horario pasó de "Hip-Hop" los martes a "Hip-Hop Avanzado" los jueves, marzo muestra "Hip-Hop Avanzado · Jueves · 19:00" para clases que fueron "Hip-Hop" los martes. Un cambio a mitad de mes junta las cuatro clases en una sola fila. Los montos y las cantidades están bien.
 
-- [ ] Test: después del cambio de abril, marzo muestra una fila "Hip-Hop", martes, 19:00, con 2 clases, 2 asistencias y 1300.
-- [ ] Test: con el cambio el 15 de marzo, marzo muestra dos filas: martes "Hip-Hop" con 2 clases, y jueves "Hip-Hop Avanzado" con 2 clases, ordenadas por día y hora.
-- [ ] Test: un cambio de la hora de inicio en abril no cambia la hora que muestra marzo.
+- [x] Test: después del cambio de abril, marzo muestra una fila "Hip-Hop", martes, 19:00, con 2 clases, 2 asistencias y 1400.
+- [x] Test: con el cambio el 15 de marzo, marzo muestra dos filas: martes "Hip-Hop" con 2 clases, y jueves "Hip-Hop Avanzado" con 2 clases, ordenadas por día y hora.
+- [x] Test: un cambio de la hora de inicio en abril no cambia la hora que muestra marzo.
+- [x] Test: una clase movida de día una sola semana sale en su propia fila, y las filas se ordenan por día.
+- [x] Test: dos estilos del mismo día y hora salen por fecha, y las clases únicas siguen juntas en una fila.
+- [x] Test de la web: con dos filas del mismo horario, ir a otro mes y volver no deja filas viejas en la tabla.
+
+#### Cambios al plan (2026-12-21)
+
+- El plan decía 1300 para marzo. Los datos de `tablero.test.ts` suman 1400: Martina usa un pack de 1300 por clase y Joaquín una clase suelta de 1500, los dos al 50%.
+- Se agregaron los tres últimos tests. La web usaba el id del horario como clave de React, y con dos filas del mismo horario quedaba una fila de marzo en la tabla al volver a febrero. Ahora la clave es el horario con su día, hora y estilo.
+- Si dos filas tienen el mismo día y la misma hora, va primero la que tuvo la clase más vieja del mes. Para eso `listarClasesDelProfesor` ordena por fecha.
+- El día sale de la fecha de la clase con `diaSemanaIso`. La consulta sigue leyendo `horario`, pero solo el titular, para contar las suplencias.
+- El nivel y la hora de fin no separan filas: la pantalla no los muestra.
 
 ### Tarea 5: el CSV no neutraliza las fórmulas (L8)
 
@@ -158,6 +169,9 @@ Después del arreglo, una celda de texto que empieza con `=`, `+`, `-`, `@`, tab
 | `modules/tablero/test/tablero.test.ts`, rótulo de un mes pasado | Volver a leer el estilo y el día del horario |
 | `modules/tablero/test/tablero.test.ts`, cambio a mitad de mes | Agrupar solo por horario |
 | `modules/tablero/test/tablero.test.ts`, hora de un mes pasado | Volver a leer la hora del horario |
+| `modules/tablero/test/tablero.test.ts`, clase movida de día una sola semana | Agrupar solo por horario y estilo, o dejar de ordenar las filas por día |
+| `modules/tablero/test/tablero.test.ts`, dos estilos del mismo día y dos clases únicas | Sacar el orden por fecha de la consulta, o agrupar las clases únicas por su estilo, día u hora |
+| `features/liquidaciones/test/estadisticas.test.tsx`, dos filas del mismo horario | Volver a usar el id del horario como clave de React |
 | `features/liquidaciones/test/csv.test.ts`, celdas con fórmulas | Sacar el apóstrofo |
 | `features/liquidaciones/test/csv.test.ts`, monto negativo | Ponerle el apóstrofo también a los números |
 

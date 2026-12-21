@@ -24,6 +24,7 @@ import { db } from '../../../db/client.ts';
 import { clase, liquidacion } from '../../../db/schema.ts';
 import { actualizarAlumno } from '../../alumnos/alumnos.service.ts';
 import { registrarAsistencia } from '../../asistencias/asistencias.service.ts';
+import { actualizarHorario } from '../../horarios/horarios.service.ts';
 import { registrarPago } from '../../pagos/pagos.service.ts';
 import { agregarPorcentaje } from '../../profesores/profesores.service.ts';
 import { tableroDelMes } from '../tablero.service.ts';
@@ -42,6 +43,7 @@ let joaquin: Alumno;
 let lucia: Alumno;
 let packX4: Pack;
 let claseSuelta: Pack;
+let hipHopDeErik: number;
 let jazzDeIaru: number;
 let asistenciaDeMartinaConIaru: Asistencia;
 
@@ -77,6 +79,7 @@ beforeEach(async () => {
   iaru = await crearProfesorDeTest({ nombre: 'Iaru', apellido: 'Speroni', porcentajeBp: 6000 });
   const hipHop = await crearHorarioDeTest(erik.id, { estilo: 'Hip-Hop', diaSemana: 2 });
   const jazz = await crearHorarioDeTest(iaru.id, { estilo: 'Jazz', diaSemana: 4 });
+  hipHopDeErik = hipHop.id;
   jazzDeIaru = jazz.id;
   const clase24DeFebrero = await crearClaseDeTest(hipHop.id, '2026-02-24');
   const clase3DeMarzo = await crearClaseDeTest(hipHop.id, '2026-03-03');
@@ -358,6 +361,11 @@ describe('tableroDelMes', () => {
   });
 });
 
+async function porHorarioDeErikEnMarzo() {
+  const respuesta = await get(`/api/tablero/profesores/${erik.id}?periodo=2026-03`);
+  return respuesta.json().porHorario;
+}
+
 async function armarAbrilDeErik() {
   const hipHop = await crearHorarioDeTest(erik.id, { estilo: 'Hip-Hop', diaSemana: 2 });
   const contemporaneo = await crearHorarioDeTest(erik.id, { estilo: 'Contemporáneo', diaSemana: 3 });
@@ -525,6 +533,134 @@ describe('GET /api/tablero/profesores/:id', () => {
         clases: 1,
         asistencias: 1,
         monto: 1040,
+      },
+    ]);
+  });
+
+  it('después de cambiar el estilo y el día en abril, marzo muestra los que tuvieron sus clases', async () => {
+    await actualizarHorario(hipHopDeErik, { estilo: 'Hip-Hop Avanzado', diaSemana: 4 }, CINCO_DE_ABRIL);
+
+    expect(await porHorarioDeErikEnMarzo()).toEqual([
+      {
+        horarioId: hipHopDeErik,
+        estilo: 'Hip-Hop',
+        diaSemana: 2,
+        horaInicio: '19:00',
+        clases: 2,
+        asistencias: 2,
+        monto: 1400,
+      },
+    ]);
+  });
+
+  it('con el cambio el 15 de marzo, marzo muestra una fila por cada estilo y día que tuvo el horario', async () => {
+    await crearClaseDeTest(hipHopDeErik, '2026-03-17');
+    const claseDeLaUltimaSemana = await crearClaseDeTest(hipHopDeErik, '2026-03-24');
+    await asistir(claseDeLaUltimaSemana, martina);
+    await actualizarHorario(
+      hipHopDeErik,
+      { estilo: 'Hip-Hop Avanzado', diaSemana: 4 },
+      new Date('2026-03-15T15:00:00Z'),
+    );
+
+    expect(await porHorarioDeErikEnMarzo()).toEqual([
+      {
+        horarioId: hipHopDeErik,
+        estilo: 'Hip-Hop',
+        diaSemana: 2,
+        horaInicio: '19:00',
+        clases: 2,
+        asistencias: 2,
+        monto: 1400,
+      },
+      {
+        horarioId: hipHopDeErik,
+        estilo: 'Hip-Hop Avanzado',
+        diaSemana: 4,
+        horaInicio: '19:00',
+        clases: 2,
+        asistencias: 1,
+        monto: 650,
+      },
+    ]);
+  });
+
+  it('después de cambiar la hora de inicio en abril, marzo muestra la hora que tuvieron sus clases', async () => {
+    await actualizarHorario(hipHopDeErik, { horaInicio: '18:00', horaFin: '19:30' }, CINCO_DE_ABRIL);
+
+    expect(await porHorarioDeErikEnMarzo()).toEqual([
+      {
+        horarioId: hipHopDeErik,
+        estilo: 'Hip-Hop',
+        diaSemana: 2,
+        horaInicio: '19:00',
+        clases: 2,
+        asistencias: 2,
+        monto: 1400,
+      },
+    ]);
+  });
+
+  it('una clase movida de día una sola semana sale en su propia fila, ordenada por día', async () => {
+    await db.update(clase).set({ fecha: '2026-03-09' }).where(eq(clase.fecha, '2026-03-10'));
+
+    expect(await porHorarioDeErikEnMarzo()).toEqual([
+      {
+        horarioId: hipHopDeErik,
+        estilo: 'Hip-Hop',
+        diaSemana: 1,
+        horaInicio: '19:00',
+        clases: 1,
+        asistencias: 1,
+        monto: 750,
+      },
+      {
+        horarioId: hipHopDeErik,
+        estilo: 'Hip-Hop',
+        diaSemana: 2,
+        horaInicio: '19:00',
+        clases: 1,
+        asistencias: 1,
+        monto: 650,
+      },
+    ]);
+  });
+
+  it('dos estilos del mismo día y hora salen por fecha, y dos clases únicas distintas van juntas en una fila', async () => {
+    await db.update(clase).set({ estilo: 'Urbano' }).where(eq(clase.fecha, '2026-03-03'));
+    const unica = { horarioId: null, horaFin: '21:00', profesorId: erik.id };
+    await db.insert(clase).values([
+      { ...unica, semana: '2026-03-16', fecha: '2026-03-20', horaInicio: '18:00', estilo: 'Taller' },
+      { ...unica, semana: '2026-03-23', fecha: '2026-03-28', horaInicio: '11:00', estilo: 'Seminario' },
+    ]);
+
+    expect(await porHorarioDeErikEnMarzo()).toEqual([
+      {
+        horarioId: hipHopDeErik,
+        estilo: 'Urbano',
+        diaSemana: 2,
+        horaInicio: '19:00',
+        clases: 1,
+        asistencias: 1,
+        monto: 650,
+      },
+      {
+        horarioId: hipHopDeErik,
+        estilo: 'Hip-Hop',
+        diaSemana: 2,
+        horaInicio: '19:00',
+        clases: 1,
+        asistencias: 1,
+        monto: 750,
+      },
+      {
+        horarioId: null,
+        estilo: 'Clases únicas',
+        diaSemana: null,
+        horaInicio: null,
+        clases: 2,
+        asistencias: 0,
+        monto: 0,
       },
     ]);
   });

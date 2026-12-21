@@ -188,6 +188,49 @@ describe('solapa Estadísticas', () => {
     ]);
   });
 
+  it('dos filas del mismo horario no quedan en la tabla al volver a otro mes', async () => {
+    const deMarzo = [
+      { horarioId: 5, estilo: 'Hip-Hop', diaSemana: 2, horaInicio: '19:00', clases: 2, asistencias: 2, monto: 1400 },
+      { horarioId: 5, estilo: 'Hip-Hop Avanzado', diaSemana: 4, horaInicio: '19:00', clases: 2, asistencias: 1, monto: 650 },
+    ];
+    const deFebrero = [
+      { horarioId: 7, estilo: 'Jazz', diaSemana: 1, horaInicio: '18:00', clases: 4, asistencias: 4, monto: 2600 },
+      { horarioId: 5, estilo: 'Hip-Hop', diaSemana: 2, horaInicio: '19:00', clases: 4, asistencias: 8, monto: 5200 },
+    ];
+    const filasDeMarzo = [
+      ['Hip-Hop · Martes · 19:00', '2', '1,0', '$1.400'],
+      ['Hip-Hop Avanzado · Jueves · 19:00', '2', '0,5', '$650'],
+    ];
+    const filasDeFebrero = [
+      ['Jazz · Lunes · 18:00', '4', '1,0', '$2.600'],
+      ['Hip-Hop · Martes · 19:00', '4', '2,0', '$5.200'],
+    ];
+    conSesion(ADMIN);
+    servidor.use(
+      http.get('/api/tablero', () => HttpResponse.json(TABLERO_DE_MARZO)),
+      http.get('/api/tablero/profesores/2', ({ request }) => {
+        const periodo = new URL(request.url).searchParams.get('periodo')!;
+        return HttpResponse.json({
+          ...FICHA_DE_IARU,
+          periodo,
+          porHorario: periodo === '2026-03' ? deMarzo : deFebrero,
+        });
+      }),
+    );
+    renderizarEn(DIRECCION_DE_IARU);
+    const filasPorHorario = () =>
+      within(screen.getByRole('region', { name: 'Por horario' })).getAllByRole('row').slice(1).map(celdasDe);
+    const elegirMes = (mes: string) => fireEvent.change(screen.getByLabelText('Mes'), { target: { value: mes } });
+
+    await waitFor(() => expect(filasPorHorario()).toEqual(filasDeMarzo));
+    elegirMes('2026-02');
+    await waitFor(() => expect(filasPorHorario()).toEqual(filasDeFebrero));
+    elegirMes('2026-03');
+    await waitFor(() => expect(filasPorHorario()).toEqual(filasDeMarzo));
+    elegirMes('2026-02');
+    await waitFor(() => expect(filasPorHorario()).toEqual(filasDeFebrero));
+  });
+
   it('muestra las clases del mes con un botón Detalle por fila', async () => {
     abrirEstadisticas();
 
