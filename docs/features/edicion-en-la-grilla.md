@@ -1,6 +1,6 @@
 # Edición en la grilla
 
-**Estado:** en curso  
+**Estado:** lista  
 **Depende de:** verificacion-de-agentes  
 **Listo cuando:** `pnpm test` y `pnpm typecheck` pasan; "Aplicar a todas las semanas" manda al horario solo lo que se cambió; el editor valida las horas tipeadas; dos cambios seguidos muestran el resultado de cada uno; Escape en la lista de horas cierra solo la lista; tocar la franja de estirar abre el editor junto a su clase.
 
