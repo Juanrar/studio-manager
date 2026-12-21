@@ -51,7 +51,7 @@ El orden es horario, clases, profesor y después pagos o asistencias. Una operac
 
 | Operación | Qué bloquea, en orden | ¿Mira si el mes está abierto? |
 |---|---|---|
-| `cerrarLiquidacion` | profesor `for update` | Lo cierra |
+| `cerrarLiquidacion` | profesor `for update` | Sí, y lo cierra |
 | `registrarAsistencia` | clase `for update`, profesor `for key share`, pagos del alumno `for update`, y el alumno si se cobra en el acto | Sí |
 | `borrarAsistencia` | clase `for update`, profesor `for key share`, la asistencia al borrarla | Sí |
 | `actualizarClase`, cambio de profesor | clase `for update`, profesor anterior y después el nuevo `for key share`, asistencias de la clase | Sí, el de los dos |
@@ -77,8 +77,16 @@ Hoy el diálogo de cierre (`apps/web/src/features/liquidaciones/Liquidar.tsx:67`
 
 Después del arreglo, el `POST` lleva el `monto` confirmado (en el esquema de `packages/shared`). La API lo compara con el que calcula dentro de la transacción de la tarea 1. Si difiere, responde 422 "El sueldo cambió: ahora es $2.600. Revisalo antes de cerrar" y no cierra. La web muestra el error en el diálogo y vuelve a pedir el tablero.
 
-- [ ] Test: cerrar con un monto distinto del calculado responde 422 y no crea la liquidación. Con el monto calculado responde 201.
-- [ ] Test: el `POST` de la web lleva el monto que muestra el diálogo. Con un 422, el diálogo muestra el error y el sueldo se actualiza.
+- [x] Test: cerrar con un monto distinto del calculado responde 422 y no crea la liquidación. Con el monto calculado responde 201.
+- [x] Test: el `POST` de la web lleva el monto que muestra el diálogo. Con un 422, el diálogo muestra el error y el sueldo se actualiza.
+
+#### Cambios al plan (2026-12-21)
+
+- El cierre mira primero si el mes ya está cerrado, con `verificarMesAbierto`, y después compara el monto. Sin eso, un cierre con un monto viejo de un mes que ya cerró otra persona respondería "El sueldo cambió". Como el cierre tiene la fila del profesor con `for update`, dos cierres van uno después del otro y el segundo ve el primero. Por eso se sacó la traducción de `liquidacion_profesor_periodo_uq`, que ya no tenía un caso que la alcanzara. La restricción sigue en la base.
+- La web vuelve a pedir el tablero con cualquier respuesta del `POST`, y espera esos datos antes de habilitar los botones del diálogo. Así el error y el sueldo nuevo aparecen juntos, y no se puede confirmar otra vez el monto viejo.
+- Si el tablero nuevo dice que el mes ya está cerrado, el diálogo deja el error a la vista y deshabilita "Cerrar liquidación".
+- El error de cerrar pasó del panel al diálogo, que ahora queda abierto hasta que la API responde bien. El test "muestra en el panel el error de la API al cerrar" pasó a buscarlo en el diálogo, y comprueba además que no vuelve al abrirlo de nuevo.
+- Los tests que ya cerraban un mes (`liquidaciones.test.ts`, `tablero.test.ts`, `profesores.test.ts`) mandan ahora el monto. El de la carrera con un borrado confirma 1400, lo que queda después de borrar.
 
 ### Tarea 3: un profesor dado de alta después del mes aparece en ese mes (L6)
 
@@ -117,7 +125,10 @@ Después del arreglo, una celda de texto que empieza con `=`, `+`, `-`, `@`, tab
 | `modules/liquidaciones/test/liquidaciones.test.ts`, borrar mientras la clase cambia de profesor | Leer el profesor de la clase sin bloquearla |
 | `modules/liquidaciones/test/liquidaciones.test.ts`, cierres de los dos profesores durante una suplencia | Sacar el bloqueo del cierre o el de `verificarMesAbierto` |
 | `modules/liquidaciones/test/liquidaciones.test.ts`, monto distinto | Volver a congelar el monto calculado sin compararlo |
-| `features/liquidaciones/test/liquidar.test.tsx`, monto en el `POST` y 422 | Dejar de mandar el monto, o no mostrar el error |
+| `modules/liquidaciones/test/liquidaciones.test.ts`, mes ya cerrado con otro monto | Comparar el monto antes de mirar si el mes está cerrado |
+| `features/liquidaciones/test/liquidar.test.tsx`, monto en el `POST` y 422 | Dejar de mandar el monto, no mostrar el error, o volver a pedir el tablero solo si el cierre salió bien |
+| `features/liquidaciones/test/liquidar.test.tsx`, otra persona ya cerró el mes | Dejar confirmar de nuevo un mes cerrado |
+| `features/liquidaciones/test/liquidar.test.tsx`, error de la API en el diálogo | Cerrar el diálogo antes de la respuesta, o guardar el error de un intento cancelado |
 | `modules/liquidaciones/test/liquidaciones.test.ts`, profesor dado de alta después | Volver a listar a todos los activos |
 | `modules/tablero/test/tablero.test.ts`, tablero sin el profesor nuevo | Filtrar en liquidaciones y no en el tablero |
 | `modules/liquidaciones/test/liquidaciones.test.ts`, cierre antes del alta | Dejar cerrar un mes anterior al alta |

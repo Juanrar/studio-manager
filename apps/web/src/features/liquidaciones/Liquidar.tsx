@@ -58,7 +58,6 @@ export function Liquidar({ tablero, periodo, profesorId, alElegir }: PropsDeSola
 
 function LiquidacionDelProfesor({ fila, periodo }: { fila: FilaDelRanking; periodo: string }) {
   const ficha = useTableroDelProfesor(fila.profesor.id, periodo);
-  const cerrar = useCerrarLiquidacion(periodo);
   const pagar = useMarcarPagada(periodo);
   const [confirmando, setConfirmando] = useState(false);
   const { liquidacion } = fila;
@@ -67,11 +66,6 @@ function LiquidacionDelProfesor({ fila, periodo }: { fila: FilaDelRanking; perio
   const sueldo = sueldoDe(fila);
   const textoCalculadoHoy = calculadoHoy(fila);
   const porcentajeBp = ficha.data?.profesor.porcentajeBp ?? null;
-
-  function confirmarCierre() {
-    setConfirmando(false);
-    cerrar.mutate(fila.profesor.id);
-  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -86,11 +80,7 @@ function LiquidacionDelProfesor({ fila, periodo }: { fila: FilaDelRanking; perio
               Descargar CSV
             </Boton>
           )}
-          {estado === 'abierta' && (
-            <Boton disabled={cerrar.isPending} onClick={() => setConfirmando(true)}>
-              Cerrar liquidación
-            </Boton>
-          )}
+          {estado === 'abierta' && <Boton onClick={() => setConfirmando(true)}>Cerrar liquidación</Boton>}
           {estado === 'cerrada' && liquidacion !== null && (
             <Boton disabled={pagar.isPending} onClick={() => pagar.mutate(liquidacion.id)}>
               Marcar como pagada
@@ -98,7 +88,6 @@ function LiquidacionDelProfesor({ fila, periodo }: { fila: FilaDelRanking; perio
           )}
         </div>
       </div>
-      {cerrar.isError && <Aviso>{mensajeDeError(cerrar.error)}</Aviso>}
       {pagar.isError && <Aviso>{mensajeDeError(pagar.error)}</Aviso>}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Dato nombre="Sueldo" valor={formatearPesos(sueldo)} grande>
@@ -111,18 +100,41 @@ function LiquidacionDelProfesor({ fila, periodo }: { fila: FilaDelRanking; perio
       {ficha.isPending && <Cargando />}
       {ficha.isError && <Aviso>{mensajeDeError(ficha.error)}</Aviso>}
       {ficha.data !== undefined && <ClasesResumidas clases={ficha.data.clases} />}
-      <Dialogo titulo="Cerrar liquidación" abierto={confirmando} alCerrar={() => setConfirmando(false)}>
-        <p className="mb-4">
-          {`¿Cerrar la liquidación de ${nombre} por ${formatearPesos(sueldo)}? Después el monto no cambia aunque se carguen asistencias.`}
+      {confirmando && <ConfirmarCierre fila={fila} periodo={periodo} alCerrar={() => setConfirmando(false)} />}
+    </div>
+  );
+}
+
+function ConfirmarCierre({ fila, periodo, alCerrar }: { fila: FilaDelRanking; periodo: string; alCerrar: () => void }) {
+  const cerrar = useCerrarLiquidacion(periodo);
+  const { id: profesorId, nombre, apellido } = fila.profesor;
+  const monto = sueldoDe(fila);
+  const yaEstaCerrada = fila.liquidacion !== null;
+
+  function salir() {
+    if (!cerrar.isPending) alCerrar();
+  }
+
+  return (
+    <Dialogo titulo="Cerrar liquidación" abierto alCerrar={salir}>
+      <div className="flex flex-col gap-4">
+        <p>
+          {`¿Cerrar la liquidación de ${nombre} ${apellido} por ${formatearPesos(monto)}? Después el monto no cambia aunque se carguen asistencias.`}
         </p>
+        {cerrar.isError && <Aviso>{mensajeDeError(cerrar.error)}</Aviso>}
         <div className="flex justify-end gap-2">
-          <Boton variante="secundario" onClick={() => setConfirmando(false)}>
+          <Boton variante="secundario" disabled={cerrar.isPending} onClick={salir}>
             Cancelar
           </Boton>
-          <Boton onClick={confirmarCierre}>Cerrar liquidación</Boton>
+          <Boton
+            disabled={cerrar.isPending || yaEstaCerrada}
+            onClick={() => cerrar.mutate({ profesorId, monto }, { onSuccess: alCerrar })}
+          >
+            Cerrar liquidación
+          </Boton>
         </div>
-      </Dialogo>
-    </div>
+      </div>
+    </Dialogo>
   );
 }
 

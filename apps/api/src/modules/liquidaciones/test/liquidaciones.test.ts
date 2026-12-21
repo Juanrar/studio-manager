@@ -94,11 +94,11 @@ function get(url: string, cookie = cookieAdmin) {
   return app.inject({ method: 'GET', url, headers: { cookie } });
 }
 
-function cerrar(periodo: string, appCierre = app, cookie = cookieAdmin, profesor = erik) {
+function cerrar(periodo: string, monto: number, appCierre = app, cookie = cookieAdmin, profesor = erik) {
   return appCierre.inject({
     method: 'POST',
     url: '/api/liquidaciones',
-    payload: { profesorId: profesor.id, periodo },
+    payload: { profesorId: profesor.id, periodo, monto },
     headers: { cookie },
   });
 }
@@ -168,8 +168,8 @@ describe('GET /api/liquidaciones', () => {
 
 describe('POST /api/liquidaciones', () => {
   it('guarda el monto calculado, y cerrar de nuevo responde 422', async () => {
-    const primera = await cerrar('2026-03');
-    const segunda = await cerrar('2026-03');
+    const primera = await cerrar('2026-03', 2050);
+    const segunda = await cerrar('2026-03', 2050);
 
     expect(primera.statusCode).toBe(201);
     expect(primera.json()).toEqual({
@@ -183,11 +183,51 @@ describe('POST /api/liquidaciones', () => {
     expect(segunda.json()).toEqual({ error: 'La liquidación de 2026-03 de Erik Zapata ya está cerrada' });
   });
 
+  it('con un monto distinto del calculado responde 422 con el nuevo y no cierra, y con el calculado cierra', async () => {
+    const conElMontoViejo = await cerrar('2026-03', 1400);
+    const resumen = await get('/api/liquidaciones?periodo=2026-03');
+    const conElMontoNuevo = await cerrar('2026-03', 2050);
+
+    expect(conElMontoViejo.statusCode).toBe(422);
+    expect(conElMontoViejo.json()).toEqual({ error: 'El sueldo cambió: ahora es $2.050. Revisalo antes de cerrar' });
+    expect(resumen.json().items).toEqual([
+      {
+        profesor: { id: iaru.id, nombre: 'Iaru', apellido: 'Speroni' },
+        asistencias: 0,
+        montoCalculado: 0,
+        liquidacion: null,
+      },
+      {
+        profesor: { id: erik.id, nombre: 'Erik', apellido: 'Zapata' },
+        asistencias: 3,
+        montoCalculado: 2050,
+        liquidacion: null,
+      },
+    ]);
+    expect(conElMontoNuevo.statusCode).toBe(201);
+    expect(conElMontoNuevo.json()).toEqual({
+      id: expect.any(Number),
+      profesorId: erik.id,
+      periodo: '2026-03',
+      monto: 2050,
+      pagadoEn: null,
+    });
+  });
+
+  it('cerrar un mes ya cerrado con otro monto avisa que está cerrado, no que cambió el sueldo', async () => {
+    await cerrar('2026-03', 2050);
+
+    const respuesta = await cerrar('2026-03', 1400);
+
+    expect(respuesta.statusCode).toBe(422);
+    expect(respuesta.json()).toEqual({ error: 'La liquidación de 2026-03 de Erik Zapata ya está cerrada' });
+  });
+
   it('no cierra un mes que todavía no terminó', async () => {
     const appDelDiez = await crearAppDeTest({ reloj: relojFijo(AHORA) });
     const cookie = await loguear(appDelDiez, ADMIN.email, ADMIN.password);
 
-    const respuesta = await cerrar('2026-03', appDelDiez, cookie);
+    const respuesta = await cerrar('2026-03', 2050, appDelDiez, cookie);
     await appDelDiez.close();
 
     expect(respuesta.statusCode).toBe(422);
@@ -200,7 +240,7 @@ describe('con el mes liquidado', () => {
   let cookieRecepcion: string;
 
   beforeEach(async () => {
-    await cerrar('2026-03');
+    await cerrar('2026-03', 2050);
     cookieRecepcion = await loguear(app, RECEPCION.email, RECEPCION.password);
   });
 
@@ -299,7 +339,7 @@ describe('un cierre y un cambio de asistencias al mismo tiempo', () => {
     await db.transaction(async (borrado) => {
       await borrado.select({ id: tablaProfesor.id }).from(tablaProfesor).where(eq(tablaProfesor.id, erik.id)).for('key share');
       await borrado.delete(asistencia).where(eq(asistencia.id, asistenciaDeMartinaEl10.id));
-      cierre = cerrar('2026-03');
+      cierre = cerrar('2026-03', 1400);
       await Promise.race([cierre, esperarConsultasBloqueadas(1)]);
     });
 
@@ -377,9 +417,9 @@ describe('un cierre y un cambio de asistencias al mismo tiempo', () => {
       await test.execute(sql`lock table ${tablaClase} in share mode`);
       suplencia = pasarLaDel10AIaru();
       await esperarConsultasBloqueadas(1);
-      cierreDeErik = cerrar('2026-03');
+      cierreDeErik = cerrar('2026-03', 650);
       await Promise.race([cierreDeErik, esperarConsultasBloqueadas(2)]);
-      cierreDeIaru = cerrar('2026-03', app, cookieAdmin, iaru);
+      cierreDeIaru = cerrar('2026-03', 1680, app, cookieAdmin, iaru);
       await Promise.race([cierreDeIaru, esperarConsultasBloqueadas(3)]);
     });
 

@@ -202,7 +202,7 @@ describe('GET /api/tablero', () => {
     await app.inject({
       method: 'POST',
       url: '/api/liquidaciones',
-      payload: { profesorId: erik.id, periodo: '2026-03' },
+      payload: { profesorId: erik.id, periodo: '2026-03', monto: 1400 },
       headers: { cookie: cookieAdmin },
     });
     await db.update(liquidacion).set({ monto: 1500 }).where(eq(liquidacion.profesorId, erik.id));
@@ -571,7 +571,7 @@ describe('GET /api/tablero/profesores/:id', () => {
     await app.inject({
       method: 'POST',
       url: '/api/liquidaciones',
-      payload: { profesorId: erik.id, periodo: '2026-03' },
+      payload: { profesorId: erik.id, periodo: '2026-03', monto: 1400 },
       headers: { cookie: cookieAdmin },
     });
     await db.update(liquidacion).set({ monto: 1500 }).where(eq(liquidacion.profesorId, erik.id));
@@ -592,7 +592,7 @@ describe('GET /api/tablero/profesores/:id', () => {
     await app.inject({
       method: 'POST',
       url: '/api/liquidaciones',
-      payload: { profesorId: erik.id, periodo: '2026-03' },
+      payload: { profesorId: erik.id, periodo: '2026-03', monto: 1400 },
       headers: { cookie: cookieAdmin },
     });
     await db.update(liquidacion).set({ monto: 1500 }).where(eq(liquidacion.profesorId, erik.id));

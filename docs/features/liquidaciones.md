@@ -17,7 +17,7 @@
 - **Período como `AAAA-MM`** en la API. En la base se guarda el día 1 del mes.
 - **Monto de un profesor en un mes** = suma, por cada asistencia de sus sesiones de ese mes, de `aplicarPorcentaje(valorClase, porcentajeBp)`. Cuenta el profesor de la sesión (el suplente, si hubo).
 - **El resumen muestra a todos los profesores activos**, aunque no tengan asistencias, y a los inactivos que sí tengan.
-- **Cerrar una liquidación** guarda el monto calculado en ese momento. Solo se puede cerrar un mes que ya terminó. Cerrar dos veces responde 422.
+- **Cerrar una liquidación** guarda el monto calculado en ese momento. El `POST` lleva el monto que confirmó el admin, y si no es el calculado responde 422 y no cierra. Solo se puede cerrar un mes que ya terminó. Cerrar dos veces responde 422.
 - **Mes cerrado, mes congelado:** con la liquidación de un profesor cerrada, no se pueden registrar ni borrar asistencias de sus sesiones de ese mes, ni cambiar el profesor de esas sesiones. Si no, el monto guardado dejaría de coincidir con las asistencias.
 - **Ingresos del mes:** pagos no anulados cuya fecha, en la zona del estudio, cae en el mes. Un pago a las 23:00 del 31 es del mes que termina, aunque en UTC ya sea el día 1.
 - **Todo esto es solo para admin.**
@@ -28,7 +28,7 @@
 |---|---|---|---|
 | `GET /api/liquidaciones` | admin | `?periodo=AAAA-MM` | `200 { periodo, items: ResumenProfesor[] }` |
 | `GET /api/liquidaciones/detalle` | admin | `?profesorId=&periodo=` | `200 { items: DetalleSesion[] }` |
-| `POST /api/liquidaciones` | admin | `{ profesorId, periodo }` | `201` liquidación; `422` |
+| `POST /api/liquidaciones` | admin | `{ profesorId, periodo, monto }` | `201` liquidación; `422` |
 | `POST /api/liquidaciones/:id/pagar` | admin | — | `200` liquidación |
 | `GET /api/pagos/ingresos` | admin | `?periodo=AAAA-MM` | `200 { periodo, total, porMedio: { medio, cantidad, total }[] }` |
 
@@ -44,7 +44,7 @@ Formas:
 |---|---|---|
 | El resumen suma por profesor solo las asistencias del mes, con el porcentaje de cada una, e incluye a los profesores sin asistencias | Integración | Si el filtro de fechas incluye el mes anterior, si se usa el porcentaje actual en lugar del guardado, o si se filtra a los profesores sin asistencias |
 | El detalle agrupa por sesión con su monto | Integración | Si se agrupa por clase en vez de por sesión, dos martes del mismo horario se mezclan |
-| Cerrar guarda el monto calculado y cerrar de nuevo responde 422 | Integración | Si no se traduce `liquidacion_profesor_periodo_uq`, o si se guarda otro monto que el del resumen |
+| Cerrar guarda el monto calculado y cerrar de nuevo responde 422 | Integración | Si el cierre no mira si el mes ya está cerrado, o si se guarda otro monto que el del resumen |
 | No se cierra un mes que no terminó | Integración | Si se quita la validación, se liquida un mes con asistencias que todavía faltan cargar |
 | Con el mes cerrado no se registran asistencias de ese profesor | Integración | Si `registrarAsistencia` no consulta el cierre, el monto pagado deja de coincidir |
 | Con el mes cerrado no se borran asistencias de ese profesor | Integración | Mismo motivo, en el camino de borrado |

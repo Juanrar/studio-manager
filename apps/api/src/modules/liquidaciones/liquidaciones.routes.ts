@@ -27,8 +27,8 @@ export async function rutasLiquidaciones(app: FastifyInstance): Promise<void> {
   });
 
   app.post('/api/liquidaciones', async (request, reply) => {
-    const { profesorId, periodo } = cerrarLiquidacionSchema.parse(request.body);
-    const liquidacion = await cerrarLiquidacion(profesorId, periodo, request.usuario!.id, app.hoy());
+    const datos = cerrarLiquidacionSchema.parse(request.body);
+    const liquidacion = await cerrarLiquidacion(datos, request.usuario!.id, app.hoy());
     return reply.status(201).send(liquidacion);
   });
 
