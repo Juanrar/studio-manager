@@ -293,6 +293,58 @@ describe('solapa Liquidar', () => {
     ]);
   });
 
+  it('mientras se cierra no se puede confirmar ni salir, y después de un 422 se espera el sueldo nuevo para confirmar', async () => {
+    let soltarElCierre!: () => void;
+    let soltarElTablero!: () => void;
+    const cierreRetenido = new Promise<void>((soltar) => (soltarElCierre = soltar));
+    const tableroRetenido = new Promise<void>((soltar) => (soltarElTablero = soltar));
+    let cierresPedidos = 0;
+    let tablerosPedidos = 0;
+    const { usuario } = abrirLiquidar(1);
+    servidor.use(
+      http.post('/api/liquidaciones', async () => {
+        cierresPedidos += 1;
+        await cierreRetenido;
+        servidor.use(
+          http.get('/api/tablero', async () => {
+            tablerosPedidos += 1;
+            await tableroRetenido;
+            return HttpResponse.json(tableroConErik({ montoCalculado: 2600 }));
+          }),
+        );
+        return HttpResponse.json({ error: 'El sueldo cambió: ahora es $2.600. Revisalo antes de cerrar' }, { status: 422 });
+      }),
+    );
+
+    await usuario.click(await (await panelCargado()).findByRole('button', { name: 'Cerrar liquidación' }));
+    const ventana = screen.getByRole('dialog', { name: 'Cerrar liquidación' });
+    const dialogo = within(ventana);
+    await usuario.click(dialogo.getByRole('button', { name: 'Cerrar liquidación' }));
+    await waitFor(() => expect(cierresPedidos).toBe(1));
+
+    expect(dialogo.getByRole('button', { name: 'Cerrar liquidación' })).toBeDisabled();
+    expect(dialogo.getByRole('button', { name: 'Cancelar' })).toBeDisabled();
+    await usuario.click(ventana.parentElement!);
+    expect(screen.getByRole('dialog', { name: 'Cerrar liquidación' })).toBeInTheDocument();
+
+    soltarElCierre();
+    await waitFor(() => expect(tablerosPedidos).toBe(1));
+
+    expect(dialogo.getByRole('button', { name: 'Cerrar liquidación' })).toBeDisabled();
+    expect(dialogo.queryByRole('alert')).not.toBeInTheDocument();
+
+    soltarElTablero();
+
+    expect(await dialogo.findByRole('alert')).toHaveTextContent('El sueldo cambió: ahora es $2.600. Revisalo antes de cerrar');
+    expect(
+      dialogo.getByText(
+        '¿Cerrar la liquidación de Erik Zapata por $2.600? Después el monto no cambia aunque se carguen asistencias.',
+      ),
+    ).toBeInTheDocument();
+    expect(dialogo.getByRole('button', { name: 'Cerrar liquidación' })).toBeEnabled();
+    expect(cierresPedidos).toBe(1);
+  });
+
   it('si otra persona ya cerró el mes, el diálogo muestra el error y no deja confirmar otra vez', async () => {
     const { usuario } = abrirLiquidar(1);
     servidor.use(

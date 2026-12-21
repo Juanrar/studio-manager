@@ -159,6 +159,33 @@ describe('GET /api/liquidaciones', () => {
     });
   });
 
+  it('un profesor dado de alta el día 1 del mes siguiente no sale en el mes ni se puede cerrar su liquidación', async () => {
+    const pedro = await crearProfesorDeTest({ nombre: 'Pedro', apellido: 'Luna' }, '2026-04-01');
+
+    const marzo = await get('/api/liquidaciones?periodo=2026-03');
+    const cierre = await cerrar('2026-03', 0, app, cookieAdmin, pedro);
+
+    expect(marzo.json()).toEqual({
+      periodo: '2026-03',
+      items: [
+        {
+          profesor: { id: iaru.id, nombre: 'Iaru', apellido: 'Speroni' },
+          asistencias: 0,
+          montoCalculado: 0,
+          liquidacion: null,
+        },
+        {
+          profesor: { id: erik.id, nombre: 'Erik', apellido: 'Zapata' },
+          asistencias: 3,
+          montoCalculado: 2050,
+          liquidacion: null,
+        },
+      ],
+    });
+    expect(cierre.statusCode).toBe(422);
+    expect(cierre.json()).toEqual({ error: 'El profesor todavía no estaba dado de alta en 2026-03' });
+  });
+
   it('un profesor dado de baja sale en el mes en que tuvo asistencias y no en los otros', async () => {
     await actualizarProfesor(erik.id, { activo: false }, '2026-04-05');
 
@@ -281,6 +308,22 @@ describe('POST /api/liquidaciones', () => {
 
     expect(respuesta.statusCode).toBe(422);
     expect(respuesta.json()).toEqual({ error: 'La liquidación de 2026-03 de Erik Zapata ya está cerrada' });
+  });
+
+  it('dos cierres a la vez del mismo profesor: uno cierra y el otro responde que ya está cerrada', async () => {
+    let cierres: ReturnType<typeof cerrar>[] = [];
+
+    await db.transaction(async (test) => {
+      await test.select({ id: tablaProfesor.id }).from(tablaProfesor).where(eq(tablaProfesor.id, erik.id)).for('update');
+      cierres = [cerrar('2026-03', 2050), cerrar('2026-03', 2050)];
+      await esperarConsultasBloqueadas(2);
+    });
+
+    const respuestas = (await Promise.all(cierres)).toSorted((a, b) => a.statusCode - b.statusCode);
+    expect(respuestas.map((respuesta) => [respuesta.statusCode, respuesta.json()])).toEqual([
+      [201, { id: expect.any(Number), profesorId: erik.id, periodo: '2026-03', monto: 2050, pagadoEn: null }],
+      [422, { error: 'La liquidación de 2026-03 de Erik Zapata ya está cerrada' }],
+    ]);
   });
 
   it('no cierra un mes anterior al alta del profesor, y sí el mes del alta', async () => {

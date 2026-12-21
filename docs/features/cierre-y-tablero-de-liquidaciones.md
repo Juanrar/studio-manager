@@ -81,6 +81,8 @@ Después del arreglo, el `POST` lleva el `monto` confirmado (en el esquema de `p
 
 - [x] Test: cerrar con un monto distinto del calculado responde 422 y no crea la liquidación. Con el monto calculado responde 201.
 - [x] Test: el `POST` de la web lleva el monto que muestra el diálogo. Con un 422, el diálogo muestra el error y el sueldo se actualiza.
+- [x] Test, pedido por la revisión de la tarea: dos cierres a la vez del mismo profesor responden 201 y 422 "ya está cerrada".
+- [x] Test, pedido por la revisión de la tarea: mientras el `POST` del cierre no responde, los dos botones del diálogo están deshabilitados y un clic en el fondo no lo cierra. Después de un 422, "Cerrar liquidación" sigue deshabilitado hasta que llega el tablero nuevo.
 
 #### Cambios al plan (2026-12-21)
 
@@ -97,6 +99,7 @@ Hoy `liquidaciones.service.ts:28` lista a todos los activos y a los inactivos co
 - [x] Test: con Pedro dado de alta el 3 de diciembre, la liquidación de noviembre no lo lista y la de diciembre sí.
 - [x] Test: el tablero de noviembre no lo lista.
 - [x] Test: cerrar su noviembre responde 422.
+- [x] Test, pedido por la revisión de la tarea: un profesor dado de alta el día 1 del mes siguiente no sale en el mes, y cerrar su liquidación responde 422.
 - [x] `liquidaciones.md:19` ("El resumen muestra a todos los profesores activos, aunque no tengan asistencias") dice la regla nueva.
 
 #### Cambios al plan (2026-12-21)
@@ -158,10 +161,13 @@ Después del arreglo, una celda de texto que empieza con `=`, `+`, `-`, `@`, tab
 | `modules/liquidaciones/test/liquidaciones.test.ts`, cierres de los dos profesores durante una suplencia | Sacar el bloqueo del cierre o el de `verificarMesAbierto` |
 | `modules/liquidaciones/test/liquidaciones.test.ts`, monto distinto | Volver a congelar el monto calculado sin compararlo |
 | `modules/liquidaciones/test/liquidaciones.test.ts`, mes ya cerrado con otro monto | Comparar el monto antes de mirar si el mes está cerrado |
+| `modules/liquidaciones/test/liquidaciones.test.ts`, dos cierres a la vez | Mirar si el mes está cerrado antes de bloquear al profesor: el segundo cierre responde 500 |
 | `features/liquidaciones/test/liquidar.test.tsx`, monto en el `POST` y 422 | Dejar de mandar el monto, no mostrar el error, o volver a pedir el tablero solo si el cierre salió bien |
+| `features/liquidaciones/test/liquidar.test.tsx`, mientras se cierra | Sacar `cerrar.isPending` del botón de confirmar, del de cancelar o de `salir()`, o no esperar la recarga del tablero en `onSettled` |
 | `features/liquidaciones/test/liquidar.test.tsx`, otra persona ya cerró el mes | Dejar confirmar de nuevo un mes cerrado |
 | `features/liquidaciones/test/liquidar.test.tsx`, error de la API en el diálogo | Cerrar el diálogo antes de la respuesta, o guardar el error de un intento cancelado |
 | `modules/liquidaciones/test/liquidaciones.test.ts`, profesor dado de alta después | Volver a listar a todos los activos, o dejar afuera a quien se dio de alta el último día del mes |
+| `modules/liquidaciones/test/liquidaciones.test.ts`, alta el día 1 del mes siguiente | Contar en el mes a quien tiene el primer porcentaje desde el día 1 del mes siguiente (`lte` en lugar de `lt` en `idsConPorcentajeAntesDe`) |
 | `modules/liquidaciones/test/liquidaciones.test.ts`, profesor dado de baja con asistencias en el mes | Filtrar solo por activo y alta, y perder el sueldo de alguien que ya no trabaja |
 | `modules/tablero/test/tablero.test.ts`, tablero sin el profesor nuevo | Filtrar en liquidaciones y no en el tablero |
 | `modules/tablero/test/tablero.test.ts`, ficha de un mes anterior al alta | Suponer que el profesor está siempre en el resumen del mes |
