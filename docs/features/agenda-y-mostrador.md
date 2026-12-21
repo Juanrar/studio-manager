@@ -1,6 +1,6 @@
 # Agenda y mostrador
 
-**Estado:** pendiente  
+**Estado:** en curso  
 **Depende de:** verificacion-de-agentes  
 **Listo cuando:** `pnpm test` y `pnpm typecheck` pasan; el mostrador no ofrece anotar sobre resultados viejos; los errores de carga se ven; las clases únicas no ofrecen suplencia; la agenda sin fecha muestra el día que dice.
 
