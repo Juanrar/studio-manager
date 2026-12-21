@@ -88,6 +88,11 @@ async function elegirHora(usuario: ReturnType<typeof renderizarEn>['usuario'], c
   await usuario.click(screen.getByRole('option', { name: hora }));
 }
 
+async function tipearHora(usuario: ReturnType<typeof renderizarEn>['usuario'], campo: 'Empieza' | 'Termina', hora: string) {
+  await usuario.click(screen.getByRole('combobox', { name: campo }));
+  await usuario.keyboard(hora);
+}
+
 async function aplicarATodas(usuario: ReturnType<typeof renderizarEn>['usuario']) {
   await usuario.click(within(await screen.findByRole('status')).getByRole('button', { name: 'Aplicar a todas las semanas' }));
 }
@@ -99,6 +104,17 @@ const alturaDe = (hora: number) => (hora - 8) * ALTO_DE_UNA_HORA;
 
 function medirColumnas(dia: HTMLElement) {
   vi.spyOn(dia.parentElement!, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 700, height: 945 } as DOMRect);
+}
+
+async function abrirNuevaClaseDelSabado(usuario: ReturnType<typeof renderizarEn>['usuario']) {
+  const sabado = await screen.findByRole('group', { name: 'Sábado 14' });
+  medirColumnas(sabado);
+  const alasDieciocho = { clientX: 550, clientY: alturaDe(18) + 5 };
+  await usuario.pointer([
+    { keys: '[MouseLeft>]', target: sabado, coords: alasDieciocho },
+    { keys: '[/MouseLeft]', target: sabado, coords: alasDieciocho },
+  ]);
+  return screen.findByRole('dialog', { name: 'Nueva clase' });
 }
 
 async function arrastrar(
@@ -249,7 +265,101 @@ describe('/grilla: editar una semana', () => {
     expect(within(await screen.findByRole('status')).getAllByRole('button').map((boton) => boton.textContent)).toEqual(['Deshacer']);
   });
 
-  // Si el campo de profesor volviera a ser una lista desplegable, no habría nada que tipear ni filtrar.
+  it('tipear "9:00" a "10:00" guarda la clase de 09:00 a 10:00', async () => {
+    const { usuario, pedidos } = grillaEditable();
+
+    await usuario.click(await screen.findByRole('button', { name: /^Hip-Hop/ }));
+    await tipearHora(usuario, 'Empieza', '9:00');
+    await tipearHora(usuario, 'Termina', '10:00');
+    await usuario.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Guardar' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Hip-Hop pasa al jueves 09:00, solo esta semana.');
+    expect(pedidos).toEqual([
+      [
+        'PATCH',
+        '/api/clases/50',
+        { fecha: '2026-03-12', horaInicio: '09:00', horaFin: '10:00', estilo: 'Hip-Hop', nivel: 'Inicial', profesorId: 1 },
+      ],
+    ]);
+  });
+
+  it('tipear "19" a "20" en una clase manda 19:00 y 20:00', async () => {
+    const { usuario, pedidos } = grillaEditable();
+
+    await usuario.click(await screen.findByRole('button', { name: /^Hip-Hop/ }));
+    await tipearHora(usuario, 'Empieza', '19');
+    await tipearHora(usuario, 'Termina', '20');
+    await usuario.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Guardar' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Hip-Hop pasa al jueves 19:00, solo esta semana.');
+    expect(pedidos).toEqual([
+      [
+        'PATCH',
+        '/api/clases/50',
+        { fecha: '2026-03-12', horaInicio: '19:00', horaFin: '20:00', estilo: 'Hip-Hop', nivel: 'Inicial', profesorId: 1 },
+      ],
+    ]);
+  });
+
+  it('tipear "19" a "20" en "Nueva clase" manda 19:00 y 20:00', async () => {
+    const { usuario, pedidos } = grillaEditable();
+    const editor = await abrirNuevaClaseDelSabado(usuario);
+
+    await usuario.type(within(editor).getByRole('textbox', { name: 'Estilo' }), 'Tango');
+    await tipearHora(usuario, 'Empieza', '19');
+    await tipearHora(usuario, 'Termina', '20');
+    await usuario.click(within(editor).getByRole('button', { name: 'Agregar' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Tango agregada el sábado 19:00, solo esta semana.');
+    expect(pedidos).toEqual([
+      ['POST', '/api/clases', { fecha: '2026-03-14', horaInicio: '19:00', horaFin: '20:00', estilo: 'Tango', nivel: null, profesorId: 1 }],
+    ]);
+  });
+
+  it('con "hola" en la hora, una clase no se guarda ni con el botón ni con Enter: el editor queda abierto con el error', async () => {
+    const { usuario, pedidos } = grillaEditable();
+
+    await usuario.click(await screen.findByRole('button', { name: /^Hip-Hop/ }));
+    const editor = await screen.findByRole('dialog', { name: 'Hip-Hop Inicial' });
+    await tipearHora(usuario, 'Termina', 'hola');
+    await usuario.click(within(editor).getByRole('button', { name: 'Guardar' }));
+    await usuario.click(within(editor).getByRole('combobox', { name: 'Termina' }));
+    await usuario.keyboard('{Enter}');
+
+    expect(within(editor).getByRole('alert')).toHaveTextContent('Escribí la hora como 19:00');
+    expect(within(editor).getByRole('combobox', { name: 'Termina' })).toHaveValue('hola');
+    expect(editor).toBeInTheDocument();
+    expect(pedidos).toEqual([]);
+  });
+
+  it('con "hola" en la hora, "Nueva clase" no se agrega: el editor queda abierto con el error', async () => {
+    const { usuario, pedidos } = grillaEditable();
+    const editor = await abrirNuevaClaseDelSabado(usuario);
+
+    await usuario.type(within(editor).getByRole('textbox', { name: 'Estilo' }), 'Tango');
+    await tipearHora(usuario, 'Termina', 'hola');
+    await usuario.click(within(editor).getByRole('button', { name: 'Agregar' }));
+
+    expect(within(editor).getByRole('alert')).toHaveTextContent('Escribí la hora como 19:00');
+    expect(within(editor).getByRole('textbox', { name: 'Estilo' })).toHaveValue('Tango');
+    expect(editor).toBeInTheDocument();
+    expect(pedidos).toEqual([]);
+  });
+
+  it('apretar "Quitar" con una hora mal escrita no muestra el error, que correría el botón antes de soltar el clic', async () => {
+    const { usuario, pedidos } = grillaEditable();
+
+    await usuario.click(await screen.findByRole('button', { name: /^Hip-Hop/ }));
+    await tipearHora(usuario, 'Termina', 'hola');
+    const quitar = within(screen.getByRole('dialog')).getByRole('button', { name: 'Quitar' });
+    await usuario.pointer({ keys: '[MouseLeft>]', target: quitar });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await usuario.pointer({ keys: '[/MouseLeft]', target: quitar });
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Hip-Hop no se dicta esta semana.');
+    expect(pedidos).toEqual([['PATCH', '/api/clases/50', { estado: 'cancelada' }]]);
+  });
+
   it('el profesor se busca por nombre: las sugerencias aparecen al tipear, sin tildes ni mayúsculas', async () => {
     const { usuario, pedidos } = grillaEditable();
 

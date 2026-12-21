@@ -47,10 +47,20 @@ El `PATCH` de la clase desde el editor sigue llevando el borrador entero: vale s
 
 Hoy `EditorDeClase.tsx:51-52` compara las horas como texto y no valida su formato. Tipear "9:00" a "10:00" da "La hora de fin tiene que ser posterior a la de inicio". Tipear "19" a "20" pasa la comparación: el editor se cierra, la API responde 400 "Datos inválidos" y se pierde lo cargado. En "Nueva clase" pasa lo mismo.
 
-- [ ] Test: en `SelectorDeHora`, "9:00", "19" y "9" quedan como "09:00", "19:00" y "09:00" al salir del campo y con Enter; "25:00", "9:7" y "hola" marcan el error.
-- [ ] Test: en el editor de una clase, tipear "9:00" a "10:00" guarda con `horaInicio: '09:00'` y `horaFin: '10:00'`.
-- [ ] Test: tipear "19" a "20", en una clase y en "Nueva clase", manda `19:00` y `20:00`. Con "hola" el editor queda abierto con el error y no sale ningún pedido.
-- [ ] Salen los comentarios `//` de `EditorDeClase.tsx:39` y `:41` y de `grilla-edicion.test.tsx:127`, que `CLAUDE.md` no permite.
+- [x] Test: en `SelectorDeHora`, "9:00", "19" y "9" quedan como "09:00", "19:00" y "09:00" al salir del campo y con Enter; "25:00", "9:7" y "hola" marcan el error.
+- [x] Test: en el editor de una clase, tipear "9:00" a "10:00" guarda con `horaInicio: '09:00'` y `horaFin: '10:00'`.
+- [x] Test: tipear "19" a "20", en una clase y en "Nueva clase", manda `19:00` y `20:00`. Con "hola" el editor queda abierto con el error y no sale ningún pedido.
+- [x] Test: en la ficha del profesor, "9:00" a "10" guarda la fila con `09:00` y `10:00`, y "hola" deja la fila en edición con un solo error y sin pedidos. Se agregó al implementar: la fila usa el mismo `SelectorDeHora`.
+- [x] Test: apretar "Quitar" con una hora mal escrita no muestra el error y quita la clase. Se agregó al implementar: en Chromium el primer clic se perdía.
+- [x] Salen los comentarios `//` de `EditorDeClase.tsx:39` y `:41` y de `grilla-edicion.test.tsx:127`, que `CLAUDE.md` no permite. Lo que explicaban los dos primeros quedó en `docs/entorno/web.md`.
+
+Cómo quedó:
+
+- `normalizarHora` vive en `apps/web/src/lib/hora.ts` y devuelve `null` si la hora está mal escrita. El selector la usa al salir del campo y con Enter. El editor y la fila de la ficha la usan otra vez al guardar, así ninguno depende de que el campo haya perdido el foco.
+- `SelectorDeHora` se usa en dos lugares: el editor de la grilla y la fila de la ficha del profesor (`FilaDeHorario.tsx`). La fila no mandaba horas inválidas, porque valida con `crearHorarioSchema`, pero rechazaba "9:00". `HorariosPage` usa `<input type="time">` con el mismo esquema y no cambia.
+- El error lo muestra el campo. El editor y la fila no lo repiten arriba ni abajo.
+- El error aparece cuando el campo pierde el foco, o sea al apretar otro botón y antes de soltarlo. Si el error corre ese botón, el clic se pierde. En Chromium pasaba con "Quitar" del editor: ahora apretarlo no le saca el foco al campo. La fila de la ficha alinea sus campos arriba para que "Cancelar" no se mueva.
+- El test "Enter sin una franja marcada cierra la lista y deja lo tipeado" esperaba "19" y ahora espera "19:00": lo cambia la decisión de completar la hora tipeada.
 
 ### Tarea 3: dos cambios seguidos pierden el error del primero (G4)
 
@@ -87,8 +97,12 @@ Hoy el editor toma su posición de una referencia que solo actualiza `alApretarC
 | `features/grilla/test/grilla-edicion.test.tsx`, guardar sin cambiar nada | Ofrecer "Aplicar a todas" cuando no hay nada para aplicar |
 | `features/grilla/test/grilla-edicion.test.tsx`, "Deshacer" después de estirar | Que "Deshacer" mande campos distintos de los que mandó el cambio |
 | `components/ui/test/selector-de-hora.test.tsx`, horas tipeadas | Sacar la normalización o aceptar horas sin formato |
+| `components/ui/test/selector-de-hora.test.tsx`, el error mientras se tipea | Marcar el error en cada tecla, o dejarlo después de corregir la hora |
+| `features/profesores/test/ficha-profesor.test.tsx`, "9:00" a "10" con Enter | Que la fila guarde lo tipeado sin completarlo |
+| `features/profesores/test/ficha-profesor.test.tsx`, "hola" | Mandar la hora sin validar, o mostrar además el error del esquema debajo de la fila |
 | `features/grilla/test/grilla-edicion.test.tsx`, "9:00" a "10:00" | Volver a comparar las horas como texto |
 | `features/grilla/test/grilla-edicion.test.tsx`, "19" a "20" y "hola" | Mandar horas sin validar, o cerrar el editor antes de validar |
+| `features/grilla/test/grilla-edicion.test.tsx`, apretar "Quitar" con una hora mal escrita | Que el campo pierda el foco al apretar "Quitar": el error corre el botón y el clic se pierde |
 | `features/grilla/test/grilla-edicion.test.tsx`, dos cambios con un 422 | Volver a pasar los avisos en las opciones de `mutate`, o restaurar la grilla entera |
 | `features/grilla/test/grilla-edicion.test.tsx`, dos cambios bien | Recargar la grilla con un cambio todavía pendiente |
 | `features/grilla/test/grilla-edicion.test.tsx`, Escape en la lista de horas | Sacar el corte de la propagación en `SelectorDeHora` |

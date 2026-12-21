@@ -278,7 +278,7 @@ describe('SelectorDeHora', () => {
     expect(campo()).toHaveValue('18:00');
   });
 
-  it('Enter sin una franja marcada cierra la lista y deja lo tipeado', async () => {
+  it('Enter sin una franja marcada cierra la lista y completa la hora tipeada', async () => {
     const usuario = userEvent.setup();
     const alCambiar = vi.fn();
     render(<CampoDeHora alCambiar={alCambiar} />);
@@ -287,8 +287,62 @@ describe('SelectorDeHora', () => {
     await usuario.keyboard('{Enter}');
 
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
-    expect(alCambiar.mock.calls).toEqual([['1'], ['19']]);
-    expect(campo()).toHaveValue('19');
+    expect(alCambiar.mock.calls).toEqual([['1'], ['19'], ['19:00']]);
+    expect(campo()).toHaveValue('19:00');
+  });
+
+  describe.each([
+    ['al salir del campo', '{Tab}'],
+    ['con Enter', '{Enter}'],
+    ['con Enter y la lista ya cerrada', '{Escape}{Enter}'],
+  ])('una hora tipeada, %s', (_cuando, teclas) => {
+    it.each([
+      ['9:00', '09:00'],
+      ['19', '19:00'],
+      ['9', '09:00'],
+      ['0', '00:00'],
+      ['23:59', '23:59'],
+    ])('"%s" queda como %s', async (escrita, completa) => {
+      const usuario = userEvent.setup();
+      render(<CampoDeHora inicial="18:00" />);
+
+      await usuario.click(campo());
+      await usuario.keyboard(escrita + teclas);
+
+      expect(campo()).toHaveValue(completa);
+      expect(campo()).not.toHaveAttribute('aria-invalid');
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it.each(['25:00', '24', '9:7', '19:60', '930', 'hola'])('"%s" queda como está y marca el error', async (escrita) => {
+      const usuario = userEvent.setup();
+      render(<CampoDeHora inicial="18:00" />);
+
+      await usuario.click(campo());
+      await usuario.keyboard(escrita + teclas);
+
+      expect(campo()).toHaveValue(escrita);
+      expect(campo()).toHaveAttribute('aria-invalid', 'true');
+      expect(campo()).toHaveAccessibleDescription('Escribí la hora como 19:00');
+      expect(screen.getByRole('alert')).toHaveTextContent('Escribí la hora como 19:00');
+    });
+  });
+
+  it('el error no aparece mientras se tipea y se va al corregir la hora', async () => {
+    const usuario = userEvent.setup();
+    render(<CampoDeHora inicial="18:00" />);
+
+    await usuario.click(campo());
+    await usuario.keyboard('hola');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await usuario.tab();
+    expect(screen.getByRole('alert')).toHaveTextContent('Escribí la hora como 19:00');
+
+    await usuario.click(campo());
+    await usuario.keyboard('2');
+
+    expect(campo()).toHaveValue('2');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('Enter con la lista abierta elige y no envía el formulario; con la lista cerrada, sí', async () => {

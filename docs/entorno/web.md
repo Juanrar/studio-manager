@@ -44,11 +44,14 @@ Con Tailwind 4, una clase que se pasa a `Boton` gana sobre las de `claseDeBoton`
 Las dos deciden qué es hoy con el reloj del navegador, así que los tests fijan el reloj y lo sueltan en `afterEach`.
 
 - **Grilla:** `vi.useFakeTimers({ toFake: ['Date'] })` y `vi.setSystemTime(...)`. Para tocar un hueco se simula `getBoundingClientRect` del contenedor de las columnas (el padre de cada `group` de día) y se usa `usuario.pointer` con coordenadas. El arrastre real se prueba en el e2e.
+- **Editor de la grilla:** un profesor dado de baja no está en la lista de `useProfesores`. Si es el de la clase, el campo muestra "El profesor de la clase". Una clase nueva arranca con `profesorId: 0` y toma el primero de la lista cuando llega.
 - **Agenda:** además se renueva cada minuto con `useAhora` (`setInterval`). Usá `vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })` y avanzá con `act(() => vi.advanceTimersByTime(60_000))`. Para que el día que se mira no sea hoy, el reloj va en otro día.
 
 ## SelectorDeHora
 
 El campo es un combobox (`getByRole('combobox', { name: 'Empieza' })`) y la lista se abre en un portal sobre `document.body`: `screen` la encuentra y `within(fila)` no.
+
+`alCambiar` avisa de cada tecla, así que el valor puede ser "1" o "hola". Al salir del campo o con Enter, el selector completa la hora ("9" pasa a "09:00") o muestra "Escribí la hora como 19:00". Quien guarda pasa la hora por `normalizarHora` de `lib/hora.ts` y, si da `null`, no manda nada ni muestra otro error.
 
 ## Listas que se reemplazan enteras
 

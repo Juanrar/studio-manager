@@ -244,6 +244,38 @@ describe('/profesores/:id', () => {
     expect(pedidos).toEqual([]);
   });
 
+  it('tipear "9:00" a "10" en una fila y guardar con Enter manda las horas completas', async () => {
+    const { usuario, pedidos } = fichaDeErik([SALSA_DEL_LUNES]);
+    await screen.findByRole('region', { name: 'Lunes' });
+
+    await usuario.click(within(filasDe('Lunes')[0]!).getByRole('button', { name: 'Editar la clase' }));
+    const fila = filasDe('Lunes')[0]!;
+    await usuario.click(within(fila).getByRole('combobox', { name: 'Empieza' }));
+    await usuario.keyboard('9:00');
+    await usuario.click(within(fila).getByRole('combobox', { name: 'Termina' }));
+    await usuario.keyboard('10{Escape}{Enter}');
+
+    await waitFor(() => expect(clasesDe('Lunes')).toEqual([['09:00 – 10:00', '1 h', 'Salsa', '—']]));
+    expect(pedidos).toEqual([
+      ['PATCH', '/api/horarios/1', { horaInicio: '09:00', horaFin: '10:00', estilo: 'Salsa', nivel: null }],
+    ]);
+  });
+
+  it('con "hola" en la hora, la fila sigue en edición con un solo error y no manda nada', async () => {
+    const { usuario, pedidos } = fichaDeErik([SALSA_DEL_LUNES]);
+    await screen.findByRole('region', { name: 'Lunes' });
+
+    await usuario.click(within(filasDe('Lunes')[0]!).getByRole('button', { name: 'Editar la clase' }));
+    const fila = filasDe('Lunes')[0]!;
+    await usuario.click(within(fila).getByRole('combobox', { name: 'Termina' }));
+    await usuario.keyboard('hola');
+    await usuario.click(within(fila).getByRole('button', { name: 'Guardar' }));
+
+    expect(within(fila).getAllByRole('alert').map((aviso) => aviso.textContent)).toEqual(['Escribí la hora como 19:00']);
+    expect(within(fila).getByRole('combobox', { name: 'Termina' })).toHaveValue('hola');
+    expect(pedidos).toEqual([]);
+  });
+
   it('dar de baja una clase manda PATCH con solo activa: false y la clase deja de verse', async () => {
     const { usuario, pedidos } = fichaDeErik([SALSA_DEL_LUNES, BACHATA_DEL_LUNES]);
     await screen.findByRole('region', { name: 'Lunes' });
