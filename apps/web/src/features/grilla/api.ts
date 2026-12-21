@@ -4,7 +4,6 @@ import {
   useMutationState,
   useQuery,
   useQueryClient,
-  type MutationOptions,
   type QueryClient,
 } from '@tanstack/react-query';
 import type {
@@ -25,8 +24,8 @@ const BORRAR_CLASE = [...PEDIDO_DE_CLASE, 'borrar'];
 export type CambioDeClase = { clase: Clase; datos: ActualizarClaseInput; profesor?: Clase['profesor'] | undefined };
 
 function conElCambio(clase: Clase, { datos, profesor }: CambioDeClase): Clase {
-  const cambios = Object.fromEntries(Object.entries({ ...datos, profesor }).filter(([, valor]) => valor !== undefined));
-  return { ...clase, ...cambios };
+  const cambios = Object.fromEntries(Object.entries(datos).filter(([, valor]) => valor !== undefined));
+  return { ...clase, ...cambios, profesor: (datos.profesorId !== undefined && profesor) || clase.profesor };
 }
 
 function conLosCambios(rango: ClasesDelRango, cambios: CambioDeClase[]): ClasesDelRango {
@@ -59,63 +58,67 @@ function useRecargar() {
     );
 }
 
+const rangosGuardados = (clienteQuery: QueryClient) =>
+  clienteQuery
+    .getQueryCache()
+    .findAll({ queryKey: ['grilla'] })
+    .map(({ queryKey, state }) => ({ queryKey, rango: state.data as ClasesDelRango | undefined, guardadoEn: state.dataUpdatedAt }));
+
 function claseGuardada(clienteQuery: QueryClient, clase: Clase): Clase {
-  const buscar = (type: 'active' | 'all') =>
-    clienteQuery
-      .getQueriesData<ClasesDelRango>({ queryKey: ['grilla'], type })
-      .flatMap(([, rango]) => rango?.items ?? [])
-      .find((item) => item.id === clase.id);
-  return buscar('active') ?? buscar('all') ?? clase;
+  const copias = rangosGuardados(clienteQuery)
+    .sort((uno, otro) => otro.guardadoEn - uno.guardadoEn)
+    .flatMap(({ rango }) => rango?.items ?? []);
+  return copias.find(({ id }) => id === clase.id) ?? clase;
 }
 
 function guardarEnLaGrilla(clienteQuery: QueryClient, guardada: Clase) {
-  clienteQuery.setQueriesData<ClasesDelRango>(
-    { queryKey: ['grilla'] },
-    (rango) => rango && { ...rango, items: rango.items.map((clase) => (clase.id === guardada.id ? guardada : clase)) },
-  );
+  for (const { queryKey, rango, guardadoEn } of rangosGuardados(clienteQuery)) {
+    if (!rango) continue;
+    const items = rango.items.map((clase) => (clase.id === guardada.id ? guardada : clase));
+    clienteQuery.setQueryData<ClasesDelRango>(queryKey, { ...rango, items }, { updatedAt: guardadoEn });
+  }
 }
 
-function enviarEnTurno<TDatos, TVariables extends { clase: Clase }>(
-  clienteQuery: QueryClient,
-  variables: TVariables,
-  opciones: MutationOptions<TDatos, Error, TVariables>,
-): Promise<TDatos> {
-  return clienteQuery
-    .getMutationCache()
-    .build(clienteQuery, { ...opciones, scope: { id: `clase-${variables.clase.id}` } })
-    .execute(variables);
+const ultimoPedidoPorClase = new WeakMap<QueryClient, Map<number, Promise<unknown>>>();
+
+function enTurno<T>(clienteQuery: QueryClient, claseId: number, pedir: () => Promise<T>): Promise<T> {
+  const ultimos = ultimoPedidoPorClase.get(clienteQuery) ?? new Map<number, Promise<unknown>>();
+  ultimoPedidoPorClase.set(clienteQuery, ultimos);
+  const pedido = (ultimos.get(claseId) ?? Promise.resolve()).then(pedir, pedir);
+  ultimos.set(claseId, pedido);
+  return pedido;
 }
 
 export function useCambiarClase() {
   const clienteQuery = useQueryClient();
   const recargar = useRecargar();
-  return (cambio: CambioDeClase) =>
-    enviarEnTurno(clienteQuery, cambio, {
-      mutationKey: CAMBIAR_CLASE,
-      mutationFn: async ({ clase, datos }: CambioDeClase) => {
+  return useMutation({
+    mutationKey: CAMBIAR_CLASE,
+    mutationFn: ({ clase, datos }: CambioDeClase) =>
+      enTurno(clienteQuery, clase.id, async () => {
         const antes = claseGuardada(clienteQuery, clase);
-        return { antes, guardada: await api.patch<Clase>(`/clases/${clase.id}`, datos) };
-      },
-      onSuccess: ({ guardada }) => guardarEnLaGrilla(clienteQuery, guardada),
-      onSettled: () => {
-        void recargar();
-      },
-    });
+        guardarEnLaGrilla(clienteQuery, await api.patch<Clase>(`/clases/${clase.id}`, datos));
+        return antes;
+      }),
+    onSettled: () => {
+      void recargar();
+    },
+  }).mutateAsync;
 }
 
 export function useBorrarClase() {
   const clienteQuery = useQueryClient();
   const recargar = useRecargar();
-  return (clase: Clase) =>
-    enviarEnTurno(clienteQuery, { clase }, {
-      mutationKey: BORRAR_CLASE,
-      mutationFn: async () => {
+  return useMutation({
+    mutationKey: BORRAR_CLASE,
+    mutationFn: ({ clase }: { clase: Clase }) =>
+      enTurno(clienteQuery, clase.id, async () => {
         const antes = claseGuardada(clienteQuery, clase);
         await api.delete(`/clases/${clase.id}`);
         return antes;
-      },
-      onSettled: recargar,
-    });
+      }),
+    onSettled: recargar,
+  }).mutateAsync;
 }
 
 export function useClasesConPedidosPendientes(): number[] {

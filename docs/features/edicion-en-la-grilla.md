@@ -15,6 +15,7 @@ El editor de la grilla es donde el admin cambia clases y horarios. Cinco errores
 ## Qué se decidió
 
 - "Aplicar a todas las semanas" manda al horario solo los campos que el admin cambió en esa edición, más `desde`. Lo que la clase tenía distinto del horario antes de abrir el editor no viaja. Estirar manda solo `horaFin`. Arrastrar manda el día y las horas.
+- Guardar el editor manda también a la clase solo los campos que se cambiaron en él. Guardar sin cambiar nada cierra el editor, sin pedidos ni aviso.
 - Una hora tipeada se acepta como `H:MM`, `HH:MM`, `H` o `HH`, y queda como `HH:MM`: "9:00" pasa a "09:00" y "19" a "19:00". Cualquier otra cosa marca el campo con "Escribí la hora como 19:00", y no se manda nada. Las horas se comparan como minutos, no como texto.
 
 ## Para decidir
@@ -27,6 +28,7 @@ El editor de la grilla es donde el admin cambia clases y horarios. Cinco errores
 
 ## Limitaciones conocidas
 
+- El segundo cambio sobre una misma clase espera la respuesta del primero. Si se cierra la pestaña antes de que llegue, el segundo se pierde.
 - En la ficha del profesor, con una hora mal escrita en la fila en edición, apretar un botón de una fila de abajo pierde el primer clic. El campo pierde el foco, aparece el error y corre las filas de abajo antes de que se suelte el botón. El segundo clic funciona y no se pierden datos.
 
 ## Tareas
@@ -46,7 +48,7 @@ Hoy `comoHorario` (`apps/web/src/features/grilla/GrillaPage.tsx:111-114`) arma e
 - [x] Test: en una clase movida al miércoles solo esa semana, estirarla hasta las 21:00 y aplicar a todas manda `{ horaFin: '21:00', desde }`, sin `diaSemana`.
 - [x] Test: arrastrar una clase al jueves a las 20:00 y aplicar a todas manda `diaSemana`, `horaInicio` y `horaFin`.
 - [x] El test de `grilla-edicion.test.tsx:90`, que fija el borrador entero sobre una clase sin cambios propios, pasa a esperar solo lo cambiado.
-- [x] Test: guardar el editor sin cambiar nada no ofrece "Aplicar a todas las semanas". Se agregó al implementar: sin cambios, el pedido al horario llevaría solo `desde` y el botón no haría nada.
+- [x] Test: guardar el editor sin cambiar nada lo cierra, sin pedidos ni aviso. Al principio mandaba el borrador entero a la clase y el aviso salía sin "Aplicar a todas las semanas". Cambió en la revisión de la Tarea 3: ahora el pedido a la clase iría vacío.
 - [x] Test: "Deshacer" después de estirar manda `{ horaFin: '20:30' }`. Se agregó al implementar: estirar ahora manda solo `horaFin` también a la clase, y "Deshacer" vuelve los mismos campos que se mandaron.
 
 - [x] Test: en una clase con el estilo "Dancehall" y el miércoles propios de esa semana, cambiar solo "Termina" a 21:00 avisa "Dancehall ahora termina 21:00, solo esta semana." y manda al horario `{ horaFin: '21:00', desde }`. Salió de la revisión: el aviso decía "pasa al miércoles 19:00" y ninguno de los dos datos viajaba.
@@ -55,7 +57,7 @@ Hoy `comoHorario` (`apps/web/src/features/grilla/GrillaPage.tsx:111-114`) arma e
 
 El aviso nombra solo lo que se cambió: el día, la hora de inicio ("pasa a las 20:00") o, si es lo único que cambió, la hora de fin. Arrastrar manda siempre el día y las horas, así que su aviso sigue con los dos ("pasa al jueves 20:00"). Por eso cambiaron los textos que esperaban tres tests del editor que solo tocan las horas: "pasa al jueves 20:00", "pasa al jueves 09:00" y "pasa al jueves 19:00" ahora son "pasa a las 20:00", "pasa a las 09:00" y "ahora termina 20:00".
 
-El `PATCH` de la clase desde el editor sigue llevando el borrador entero: vale solo para esa semana y no pisa nada del horario. El test de arrastrar ya pasaba antes del cambio, porque arrastrar no cambia; se comprobó que falla si el arrastre manda solo `horaFin`.
+El `PATCH` de la clase desde el editor llevaba el borrador entero, porque vale solo para esa semana. La revisión de la Tarea 3 mostró que eso repite un cambio rechazado: si el editor se abre con un movimiento pendiente y ese movimiento falla, guardar volvía a mandar el día rechazado. Ahora lleva solo lo que se cambió en el editor. Por eso diez tests que esperaban el borrador entero en el pedido a la clase esperan solo los campos cambiados. El test de arrastrar ya pasaba antes del cambio, porque arrastrar no cambia; se comprobó que falla si el arrastre manda solo `horaFin`.
 
 ### Tarea 2: el editor acepta horas tipeadas sin formato (G2)
 
@@ -96,12 +98,23 @@ Después del arreglo, el aviso o el error de cada cambio se muestra aunque haya 
 - [x] Test: si fallan dos "Aplicar a todas las semanas" seguidos, se ven los dos errores.
 - [x] Test: "Volver a dictarla" saca el aviso de que la clase no se dicta.
 
+De la revisión de esta tarea:
+
+- [x] Test: con una copia vieja de la clase en la vista de mes, "Deshacer" vuelve a la copia más reciente. Antes tomaba la primera de la caché.
+- [x] Test: "Deshacer" un cambio de profesor muestra al anterior antes de que responda la API.
+- [x] Test: si falla el cambio pendiente con el que se abrió el editor, guardar manda solo lo que se cambió después, y la grilla no muestra al profesor rechazado.
+- [x] Test: con la pestaña oculta, el segundo cambio de una misma clase sale igual cuando responde el primero.
+- [x] Test: si los dos cambios de una misma clase salen bien, "Deshacer" del segundo vuelve a donde la dejó el primero.
+- [x] Test: cada aviso se cierra solo a los 8 segundos, y volver a dibujarlo no reinicia la cuenta.
+- [x] Test: muestran su error quitar una clase única, quitar la de un horario, agregar una clase, agregarla a todas las semanas y los tres "Deshacer".
+
 Cómo quedó:
 
 - El cambio optimista ya no se escribe en la caché. `useClasesDelRango` les suma a las clases guardadas los cambios que siguen pendientes (`useMutationState`). Cuando un cambio falla deja de sumarse, y no hay copia de la grilla para restaurar.
 - El plan decía recargar solo cuando no queda ningún cambio pendiente. Se recarga después de cada uno, porque la recarga ya no puede borrar un cambio pendiente. Saltear recargas pedía además contar los pedidos: uno que terminó pero sigue recargando figura como pendiente.
 - Cuando la API acepta un cambio, la clase de la respuesta se escribe en todos los rangos guardados. Así no vuelve a su lugar viejo mientras recarga ni al volver a esa semana.
-- Los pedidos sobre una misma clase salen de a uno (`scope` de TanStack Query, `enviarEnTurno` en `features/grilla/api.ts`). Los de clases distintas siguen saliendo juntos.
+- Los pedidos sobre una misma clase salen de a uno (`enTurno` en `features/grilla/api.ts`). Los de clases distintas siguen saliendo juntos. Al principio usaba el `scope` de TanStack Query, que no arranca un pedido en espera con la pestaña oculta. Ahora cada pedido se encadena a la promesa del anterior.
+- Escribir la respuesta en los rangos guardados conserva la fecha en que se pidió cada uno (`updatedAt`). "Deshacer" usa esa fecha para elegir la copia más reciente.
 - Los avisos se apilan, cada uno con sus 8 segundos. Con un solo lugar, el aviso de Jazz tapaba el error de Salsa apenas aparecía. Una clase tiene un solo aviso de cambio a la vez; los errores no se reemplazan.
 
 ### Tarea 4: Escape en la lista de horas cierra el editor (L4)
@@ -130,7 +143,7 @@ Cómo quedó: el editor mide la clase en el momento de abrirse, buscándola por 
 | `features/grilla/test/grilla-edicion.test.tsx`, cambiar solo la hora de fin con estilo y día propios | Armar el texto del aviso con el borrador entero |
 | `features/grilla/test/grilla-edicion.test.tsx`, cambiar solo el día | Nombrar en el aviso una hora que no viaja al horario |
 | `features/grilla/test/grilla-edicion.test.tsx`, arrastrar a otro día con la misma hora | Que el arrastre mande al horario solo lo que cambió |
-| `features/grilla/test/grilla-edicion.test.tsx`, guardar sin cambiar nada | Ofrecer "Aplicar a todas" cuando no hay nada para aplicar |
+| `features/grilla/test/grilla-edicion.test.tsx`, guardar sin cambiar nada | Mandar un pedido vacío o mostrar un aviso cuando no cambió nada |
 | `features/grilla/test/grilla-edicion.test.tsx`, "Deshacer" después de estirar | Que "Deshacer" mande campos distintos de los que mandó el cambio |
 | `components/ui/test/selector-de-hora.test.tsx`, horas tipeadas | Sacar la normalización o aceptar horas sin formato |
 | `components/ui/test/selector-de-hora.test.tsx`, el error mientras se tipea | Marcar el error en cada tecla, o dejarlo después de corregir la hora |
@@ -144,6 +157,13 @@ Cómo quedó: el editor mide la clase en el momento de abrirse, buscándola por 
 | `features/grilla/test/grilla-edicion.test.tsx`, dos cambios bien | Que una recarga borre de la pantalla un cambio todavía pendiente |
 | `features/grilla/test/grilla-edicion.test.tsx`, error con una clase agregada o quitada mientras tanto | Restaurar una copia vieja de la grilla |
 | `features/grilla/test/grilla-edicion.test.tsx`, dos veces la misma clase | Mandar los dos pedidos juntos, o armar "Deshacer" con lo que mostraba la pantalla |
+| `features/grilla/test/grilla-edicion.test.tsx`, los dos cambios de la misma clase bien | Leer la clase anterior antes de escribir la respuesta del primer pedido |
+| `features/grilla/test/grilla-edicion.test.tsx`, dos veces la misma clase con la pestaña oculta | Volver a encolar con `scope` |
+| `features/grilla/test/grilla-edicion.test.tsx`, "Deshacer" con una copia vieja en la vista de mes | Tomar la primera copia de la caché, o cambiar la fecha de los rangos al escribir la respuesta |
+| `features/grilla/test/grilla-edicion.test.tsx`, "Deshacer" un cambio de profesor | No pasar el profesor anterior al deshacer |
+| `features/grilla/test/grilla-edicion.test.tsx`, guardar después de que falló el cambio pendiente | Volver a mandar el borrador entero a la clase |
+| `features/grilla/test/grilla-edicion.test.tsx`, un pedido que falla muestra su error (7 tests) | Tragarse el error de quitar, agregar o deshacer |
+| `features/grilla/test/aviso-de-cambio.test.tsx`, se cierra a los 8 segundos | Sacar el reloj del aviso, o reiniciarlo cada vez que se dibuja |
 | `features/grilla/test/grilla-edicion.test.tsx`, dos veces la misma clase y cambiar de semana | Buscar la clase anterior solo en la semana que se ve |
 | `features/grilla/test/grilla-edicion.test.tsx`, el aviso del primero con el segundo pendiente | Dejar usar un "Deshacer" viejo, o apilar dos avisos de la misma clase |
 | `features/grilla/test/grilla-edicion.test.tsx`, reabrir con el profesor pendiente | No mostrar el profesor nuevo hasta que responda la API |

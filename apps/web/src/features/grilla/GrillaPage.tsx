@@ -195,28 +195,28 @@ export function GrillaPage() {
   const cambiarHorario = useCambiarHorario();
   const crearHorario = useCrearHorario();
 
-  function cambiarSoloEsta(clase: Clase, datos: ActualizarClaseInput, paraTodas = datos, profesor?: Clase['profesor']) {
+  function cambiarSoloEsta(clase: Clase, datos: ActualizarClaseInput, profesor?: Clase['profesor']) {
     setEditor(null);
     cambiarClase({ clase, datos, profesor }).then(
-      ({ antes }) =>
+      (antes) =>
         mostrarCambio(clase.id, {
           tipo: 'cambio',
-          texto: `${textoDelCambio(datos.estilo ?? clase.estilo, paraTodas)}, solo esta semana.`,
+          texto: `${textoDelCambio(datos.estilo ?? antes.estilo, datos)}, solo esta semana.`,
           todas:
-            clase.horarioId === null || Object.keys(paraTodas).length === 0
+            clase.horarioId === null
               ? undefined
               : {
                   etiqueta: 'Aplicar a todas las semanas',
-                  hacer: () => aplicarAlHorario(clase.horarioId!, { ...comoHorario(paraTodas), desde: lunesDe(clase.fecha) }),
+                  hacer: () => aplicarAlHorario(clase.horarioId!, { ...comoHorario(datos), desde: lunesDe(clase.fecha) }),
                 },
-          deshacer: () => cambiarSinAviso(clase, anterioresDe(antes, datos)),
+          deshacer: () => cambiarSinAviso(clase, anterioresDe(antes, datos), antes.profesor),
         }),
       mostrarError,
     );
   }
 
-  function cambiarSinAviso(clase: Clase, datos: ActualizarClaseInput) {
-    cambiarClase({ clase, datos }).then(() => retirarCambiosDe(clase.id), mostrarError);
+  function cambiarSinAviso(clase: Clase, datos: ActualizarClaseInput, profesor?: Clase['profesor']) {
+    cambiarClase({ clase, datos, profesor }).then(() => retirarCambiosDe(clase.id), mostrarError);
   }
 
   function aplicarAlHorario(id: number, datos: ActualizarHorarioInput) {
@@ -226,7 +226,7 @@ export function GrillaPage() {
   function quitar(clase: Clase) {
     setEditor(null);
     if (clase.horarioId === null) {
-      borrar(clase).then(({ fecha, horaInicio, horaFin, estilo, nivel, profesor }) => {
+      borrar({ clase }).then(({ fecha, horaInicio, horaFin, estilo, nivel, profesor }) => {
         mostrarCambio(clase.id, {
           tipo: 'cambio',
           texto: `${estilo} se quitó.`,
@@ -238,10 +238,10 @@ export function GrillaPage() {
       return;
     }
     cambiarClase({ clase, datos: { estado: 'cancelada' } }).then(
-      () =>
+      (antes) =>
         mostrarCambio(clase.id, {
           tipo: 'cambio',
-          texto: `${clase.estilo} no se dicta esta semana.`,
+          texto: `${antes.estilo} no se dicta esta semana.`,
           todas: {
             etiqueta: 'Quitar de todas las semanas',
             hacer: () => aplicarAlHorario(clase.horarioId!, { activo: false, desde: lunesDe(clase.fecha) }),
@@ -278,7 +278,7 @@ export function GrillaPage() {
             },
           },
           deshacer: () => {
-            borrar(creada).catch(mostrarError);
+            borrar({ clase: creada }).catch(mostrarError);
           },
         }),
       mostrarError,
@@ -286,8 +286,9 @@ export function GrillaPage() {
   }
 
   function guardar(clase: Clase, borrador: Borrador, profesor: Clase['profesor'] | undefined) {
-    const datos: ActualizarClaseInput = { ...borrador, nivel: borrador.nivel === '' ? null : borrador.nivel };
-    cambiarSoloEsta(clase, datos, soloLoCambiado(clase, datos), profesor);
+    const datos = soloLoCambiado(clase, { ...borrador, nivel: borrador.nivel === '' ? null : borrador.nivel });
+    if (Object.keys(datos).length === 0) return setEditor(null);
+    cambiarSoloEsta(clase, datos, profesor);
   }
 
   function anclaDe(destino: Destino): Ancla {

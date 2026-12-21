@@ -12,6 +12,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -29,11 +30,12 @@ const SALSA_CANCELADA = unaClase({
 });
 const BALLET_DEL_LUNES = unaClase({ id: 53, horarioId: 4, fecha: '2026-03-09', estilo: 'Ballet', nivel: null, horaInicio: '10:00', horaFin: '11:00' });
 
+const ERIK = { id: 1, nombre: 'Erik', apellido: 'Zapata' };
 const IARU = { id: 2, nombre: 'Iaru', apellido: 'Speroni' };
 
 type Pedido = [string, string, unknown];
 
-function grillaEditable(clases: Clase[] = [HIP_HOP_DEL_JUEVES, SALSA_CANCELADA, BALLET_DEL_LUNES]) {
+function grillaEditable(clases: Clase[] = [HIP_HOP_DEL_JUEVES, SALSA_CANCELADA, BALLET_DEL_LUNES], ruta = '/grilla') {
   conSesion(ADMIN);
   let actuales = [...clases];
   const pedidos: Pedido[] = [];
@@ -49,6 +51,8 @@ function grillaEditable(clases: Clase[] = [HIP_HOP_DEL_JUEVES, SALSA_CANCELADA, 
     return error === undefined ? null : HttpResponse.json({ error }, { status: 422 });
   };
   const agregarEnElServidor = (clase: Clase) => (actuales = [...actuales, clase]);
+  const cambiarEnElServidor = (id: number, datos: Partial<Clase>) =>
+    (actuales = actuales.map((clase) => (clase.id === id ? { ...clase, ...datos } : clase)));
   servidor.use(
     http.get('/api/clases', async ({ request }) => {
       const url = new URL(request.url);
@@ -66,22 +70,26 @@ function grillaEditable(clases: Clase[] = [HIP_HOP_DEL_JUEVES, SALSA_CANCELADA, 
     http.get('/api/profesores', () =>
       HttpResponse.json({
         items: [
-          unProfesorEnListado({ id: 1, nombre: 'Erik', apellido: 'Zapata' }),
-          unProfesorEnListado({ id: 2, nombre: 'Iaru', apellido: 'Speroni' }),
+          unProfesorEnListado(ERIK),
+          unProfesorEnListado(IARU),
         ],
       }),
     ),
     http.patch('/api/clases/:id', async ({ request, params }) => {
-      const cuerpo = (await request.json()) as Partial<Clase>;
+      const cuerpo = (await request.json()) as Partial<Clase> & { profesorId?: number };
       pedidos.push(['PATCH', `/api/clases/${String(params.id)}`, cuerpo]);
       const error = await errorDe(`PATCH /api/clases/${String(params.id)}`);
       if (error) return error;
-      actuales = actuales.map((clase) => (clase.id === Number(params.id) ? { ...clase, ...cuerpo } : clase));
+      const { profesorId, ...datos } = cuerpo;
+      const profesor = [ERIK, IARU].find(({ id }) => id === profesorId);
+      cambiarEnElServidor(Number(params.id), { ...datos, ...(profesor && { profesor }) });
       return HttpResponse.json(actuales.find((clase) => clase.id === Number(params.id)));
     }),
     http.post('/api/clases', async ({ request }) => {
       const cuerpo = (await request.json()) as Record<string, unknown>;
       pedidos.push(['POST', '/api/clases', cuerpo]);
+      const error = await errorDe('POST /api/clases');
+      if (error) return error;
       const creada = unaClase({ ...(cuerpo as Partial<Clase>), id: 60, horarioId: null, profesorTitular: null, tieneCambios: true });
       actuales = [...actuales, creada];
       return HttpResponse.json(creada, { status: 201 });
@@ -100,10 +108,11 @@ function grillaEditable(clases: Clase[] = [HIP_HOP_DEL_JUEVES, SALSA_CANCELADA, 
     }),
     http.post('/api/horarios', async ({ request }) => {
       pedidos.push(['POST', '/api/horarios', await request.json()]);
-      return HttpResponse.json({ id: 9 }, { status: 201 });
+      const error = await errorDe('POST /api/horarios');
+      return error ?? HttpResponse.json({ id: 9 }, { status: 201 });
     }),
   );
-  return { ...renderizarEn('/grilla'), pedidos, retener, agregarEnElServidor };
+  return { ...renderizarEn(ruta), pedidos, retener, agregarEnElServidor, cambiarEnElServidor };
 }
 
 async function elegirHora(usuario: ReturnType<typeof renderizarEn>['usuario'], campo: 'Empieza' | 'Termina', hora: string) {
@@ -172,7 +181,7 @@ describe('/grilla: editar una semana', () => {
         [
           'PATCH',
           '/api/clases/50',
-          { fecha: '2026-03-12', horaInicio: '20:00', horaFin: '21:30', estilo: 'Hip-Hop', nivel: 'Inicial', profesorId: 1 },
+          { horaInicio: '20:00', horaFin: '21:30' },
         ],
         [
           'PATCH',
@@ -198,7 +207,7 @@ describe('/grilla: editar una semana', () => {
         [
           'PATCH',
           '/api/clases/50',
-          { fecha: '2026-03-12', horaInicio: '19:00', horaFin: '21:00', estilo: 'Hip-Hop', nivel: 'Inicial', profesorId: 2 },
+          { horaFin: '21:00' },
         ],
         ['PATCH', '/api/horarios/2', { horaFin: '21:00', desde: '2026-03-09' }],
       ]),
@@ -220,7 +229,7 @@ describe('/grilla: editar una semana', () => {
         [
           'PATCH',
           '/api/clases/50',
-          { fecha: '2026-03-12', horaInicio: '19:00', horaFin: '21:00', estilo: 'Dancehall', nivel: 'Inicial', profesorId: 1 },
+          { horaFin: '21:00' },
         ],
         ['PATCH', '/api/horarios/2', { horaFin: '21:00', desde: '2026-03-09' }],
       ]),
@@ -243,7 +252,7 @@ describe('/grilla: editar una semana', () => {
         [
           'PATCH',
           '/api/clases/50',
-          { fecha: '2026-03-11', horaInicio: '19:00', horaFin: '21:00', estilo: 'Dancehall', nivel: 'Inicial', profesorId: 1 },
+          { horaFin: '21:00' },
         ],
         ['PATCH', '/api/horarios/2', { horaFin: '21:00', desde: '2026-03-09' }],
       ]),
@@ -264,7 +273,7 @@ describe('/grilla: editar una semana', () => {
         [
           'PATCH',
           '/api/clases/50',
-          { fecha: '2026-03-13', horaInicio: '19:00', horaFin: '20:30', estilo: 'Hip-Hop', nivel: 'Inicial', profesorId: 1 },
+          { fecha: '2026-03-13' },
         ],
         ['PATCH', '/api/horarios/2', { diaSemana: 5, desde: '2026-03-09' }],
       ]),
@@ -340,13 +349,15 @@ describe('/grilla: editar una semana', () => {
     );
   });
 
-  it('guardar el editor sin cambiar nada no ofrece aplicarlo a todas las semanas', async () => {
-    const { usuario } = grillaEditable();
+  it('guardar el editor sin cambiar nada lo cierra sin mandar ningún pedido ni mostrar un aviso', async () => {
+    const { usuario, pedidos } = grillaEditable();
 
     await usuario.click(await screen.findByRole('button', { name: /^Hip-Hop/ }));
     await usuario.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Guardar' }));
 
-    expect(within(await screen.findByRole('status')).getAllByRole('button').map((boton) => boton.textContent)).toEqual(['Deshacer']);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(pedidos).toEqual([]);
   });
 
   it('tipear "9:00" a "10:00" guarda la clase de 09:00 a 10:00', async () => {
@@ -362,12 +373,12 @@ describe('/grilla: editar una semana', () => {
       [
         'PATCH',
         '/api/clases/50',
-        { fecha: '2026-03-12', horaInicio: '09:00', horaFin: '10:00', estilo: 'Hip-Hop', nivel: 'Inicial', profesorId: 1 },
+        { horaInicio: '09:00', horaFin: '10:00' },
       ],
     ]);
   });
 
-  it('tipear "19" a "20" en una clase manda 19:00 y 20:00', async () => {
+  it('tipear "19" a "20" en una clase que ya empieza a las 19:00 manda solo la hora de fin, 20:00', async () => {
     const { usuario, pedidos } = grillaEditable();
 
     await usuario.click(await screen.findByRole('button', { name: /^Hip-Hop/ }));
@@ -380,7 +391,7 @@ describe('/grilla: editar una semana', () => {
       [
         'PATCH',
         '/api/clases/50',
-        { fecha: '2026-03-12', horaInicio: '19:00', horaFin: '20:00', estilo: 'Hip-Hop', nivel: 'Inicial', profesorId: 1 },
+        { horaFin: '20:00' },
       ],
     ]);
   });
@@ -507,7 +518,7 @@ describe('/grilla: editar una semana', () => {
         [
           'PATCH',
           '/api/clases/50',
-          { fecha: '2026-03-12', horaInicio: '19:00', horaFin: '20:30', estilo: 'Hip-Hop', nivel: 'Inicial', profesorId: 2 },
+          { profesorId: 2 },
         ],
       ]),
     );
@@ -526,7 +537,7 @@ describe('/grilla: editar una semana', () => {
     expect(pedidos[1]).toEqual([
       'PATCH',
       '/api/clases/50',
-      { fecha: '2026-03-12', horaInicio: '19:00', horaFin: '20:30', estilo: 'Hip-Hop', nivel: 'Inicial', profesorId: 1 },
+      { horaInicio: '19:00', horaFin: '20:30' },
     ]);
   });
 
@@ -787,6 +798,109 @@ describe('/grilla: dos cambios seguidos', () => {
     expect(pedidos[2]).toEqual(['PATCH', '/api/clases/51', { fecha: '2026-03-12', horaInicio: '19:00', horaFin: '20:00' }]);
   });
 
+  it('"Deshacer" vuelve a la copia más reciente de la clase, aunque la vista de mes haya guardado una más vieja', async () => {
+    const { usuario, pedidos, retener, cambiarEnElServidor } = grillaEditable([SALSA, JAZZ], '/grilla?vista=mes');
+    await screen.findByRole('button', { name: 'Jueves 12, 2 clases' });
+    cambiarEnElServidor(51, { horaInicio: '18:00', horaFin: '19:00' });
+    vi.setSystemTime(new Date('2026-03-10T15:01:00Z'));
+    await usuario.click(screen.getByRole('button', { name: 'Semana' }));
+    await screen.findByRole('button', { name: 'Salsa, 18:00 a 19:00, Erik Zapata' });
+    await moverDeDia(usuario, 'Jazz', JUEVES, VIERNES);
+    await avisoDe('Jazz pasa al viernes 17:00, solo esta semana.');
+
+    const responderPrimero = retener('PATCH /api/clases/51');
+    await moverDeDia(usuario, 'Salsa', JUEVES, VIERNES);
+    await waitFor(() => expect(diaDe('Salsa')).toBe('Viernes 13'));
+    await moverDeDia(usuario, 'Salsa', VIERNES, SABADO);
+    await usuario.click(screen.getByRole('button', { name: 'Semana siguiente' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Salsa/ })).not.toBeInTheDocument());
+    responderPrimero('No se puede mover al viernes');
+    await usuario.click(within(await avisoDe('Salsa pasa al sábado 18:00, solo esta semana.')).getByRole('button', { name: 'Deshacer' }));
+
+    await waitFor(() => expect(pedidos).toHaveLength(4));
+    expect(pedidos[3]).toEqual(['PATCH', '/api/clases/51', { fecha: '2026-03-12', horaInicio: '18:00', horaFin: '19:00' }]);
+  });
+
+  it('dos veces la misma clase con la pestaña oculta: el segundo pedido sale igual cuando responde el primero', async () => {
+    const { usuario, pedidos, retener } = grillaEditable([SALSA]);
+    const responderPrimero = retener('PATCH /api/clases/51');
+    await moverDeDia(usuario, 'Salsa', JUEVES, VIERNES);
+    await waitFor(() => expect(diaDe('Salsa')).toBe('Viernes 13'));
+    await moverDeDia(usuario, 'Salsa', VIERNES, SABADO);
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+
+    responderPrimero();
+
+    await waitFor(() =>
+      expect(pedidos).toEqual([
+        ['PATCH', '/api/clases/51', { fecha: '2026-03-13', horaInicio: '19:00', horaFin: '20:00' }],
+        ['PATCH', '/api/clases/51', { fecha: '2026-03-14', horaInicio: '19:00', horaFin: '20:00' }],
+      ]),
+    );
+  });
+
+  it('si los dos cambios de la misma clase salen bien, "Deshacer" del segundo vuelve a donde la dejó el primero', async () => {
+    const { usuario, pedidos, retener } = grillaEditable([SALSA]);
+    const responderPrimero = retener('PATCH /api/clases/51');
+    await moverDeDia(usuario, 'Salsa', JUEVES, VIERNES);
+    await waitFor(() => expect(diaDe('Salsa')).toBe('Viernes 13'));
+    await moverDeDia(usuario, 'Salsa', VIERNES, SABADO);
+    responderPrimero();
+
+    await usuario.click(within(await avisoDe('Salsa pasa al sábado 19:00, solo esta semana.')).getByRole('button', { name: 'Deshacer' }));
+
+    await waitFor(() => expect(pedidos).toHaveLength(3));
+    expect(pedidos[2]).toEqual(['PATCH', '/api/clases/51', { fecha: '2026-03-13', horaInicio: '19:00', horaFin: '20:00' }]);
+  });
+
+  it('"Deshacer" un cambio de profesor muestra al anterior antes de que responda la API', async () => {
+    const { usuario, pedidos, retener } = grillaEditable([SALSA]);
+    await usuario.click(await screen.findByRole('button', { name: /^Salsa/ }));
+    await usuario.click(screen.getByRole('combobox', { name: 'Profesor' }));
+    await usuario.keyboard('spero{Enter}');
+    await usuario.click(screen.getByRole('button', { name: 'Guardar' }));
+    const aviso = await avisoDe('Salsa cambia, solo esta semana.');
+    await screen.findByRole('button', { name: 'Salsa, 19:00 a 20:00, Iaru Speroni' });
+
+    const responder = retener('PATCH /api/clases/51');
+    await usuario.click(within(aviso).getByRole('button', { name: 'Deshacer' }));
+
+    await screen.findByRole('button', { name: 'Salsa, 19:00 a 20:00, Erik Zapata' });
+    await waitFor(() =>
+      expect(pedidos).toEqual([
+        ['PATCH', '/api/clases/51', { profesorId: 2 }],
+        ['PATCH', '/api/clases/51', { profesorId: 1 }],
+      ]),
+    );
+    responder();
+  });
+
+  it('si falla el cambio pendiente con el que se abrió el editor, guardar manda solo lo que se cambió después', async () => {
+    const { usuario, pedidos, retener } = grillaEditable([SALSA]);
+    const responderPrimero = retener('PATCH /api/clases/51');
+    await usuario.click(await screen.findByRole('button', { name: /^Salsa/ }));
+    await usuario.selectOptions(screen.getByLabelText('Día'), 'Viernes 13');
+    await usuario.click(screen.getByRole('combobox', { name: 'Profesor' }));
+    await usuario.keyboard('spero{Enter}');
+    await usuario.click(screen.getByRole('button', { name: 'Guardar' }));
+    await usuario.click(await screen.findByRole('button', { name: 'Salsa, 19:00 a 20:00, Iaru Speroni' }));
+    responderPrimero('No se puede mover');
+    await screen.findByRole('alert');
+
+    const responderSegundo = retener('PATCH /api/clases/51');
+    await elegirHora(usuario, 'Termina', '21:00');
+    await usuario.click(screen.getByRole('button', { name: 'Guardar' }));
+
+    await screen.findByRole('button', { name: 'Salsa, 19:00 a 21:00, Erik Zapata' });
+    expect(diaDe('Salsa')).toBe('Jueves 12');
+    responderSegundo();
+    await avisoDe('Salsa ahora termina 21:00, solo esta semana.');
+    expect(pedidos).toEqual([
+      ['PATCH', '/api/clases/51', { fecha: '2026-03-13', profesorId: 2 }],
+      ['PATCH', '/api/clases/51', { horaFin: '21:00' }],
+    ]);
+  });
+
   it('volver a dictar una clase saca el aviso de que no se dicta', async () => {
     const { usuario } = grillaEditable([SALSA]);
     await usuario.click(await screen.findByRole('button', { name: /^Salsa/ }));
@@ -815,8 +929,8 @@ describe('/grilla: dos cambios seguidos', () => {
 
     await waitFor(() =>
       expect(pedidos).toEqual([
-        ['PATCH', '/api/clases/51', { fecha: '2026-03-12', horaInicio: '19:00', horaFin: '20:00', estilo: 'Salsa', nivel: null, profesorId: 2 }],
-        ['PATCH', '/api/clases/51', { fecha: '2026-03-12', horaInicio: '19:00', horaFin: '21:00', estilo: 'Salsa', nivel: null, profesorId: 2 }],
+        ['PATCH', '/api/clases/51', { profesorId: 2 }],
+        ['PATCH', '/api/clases/51', { horaFin: '21:00' }],
       ]),
     );
   });
@@ -891,5 +1005,88 @@ describe('/grilla: tocar la franja de estirar', () => {
 
     expect(await screen.findByRole('dialog', { name: 'Salsa' })).toHaveStyle({ left: '408px', top: '200px', width: '340px' });
     expect(pedidos).toEqual([]);
+  });
+});
+
+describe('/grilla: un pedido que falla muestra su error', () => {
+  async function agregarTango(usuario: ReturnType<typeof renderizarEn>['usuario']) {
+    const editor = await abrirNuevaClaseDelSabado(usuario);
+    await usuario.type(within(editor).getByRole('textbox', { name: 'Estilo' }), 'Tango');
+    await usuario.click(within(editor).getByRole('button', { name: 'Agregar' }));
+  }
+
+  async function quitarDesdeElEditor(usuario: ReturnType<typeof renderizarEn>['usuario'], estilo: string) {
+    await usuario.click(await screen.findByRole('button', { name: new RegExp(`^${estilo},`) }));
+    await usuario.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Quitar' }));
+  }
+
+  async function apretarEnElAviso(usuario: ReturnType<typeof renderizarEn>['usuario'], boton: string) {
+    await usuario.click(within(await screen.findByRole('status')).getByRole('button', { name: boton }));
+  }
+
+  it('al quitar una clase única, que sigue en la grilla', async () => {
+    const { usuario, retener } = grillaEditable([ZUMBA_UNICA]);
+    retener('DELETE /api/clases/54')('La clase tiene asistencias');
+    await quitarDesdeElEditor(usuario, 'Zumba');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('La clase tiene asistencias');
+    expect(screen.getByRole('button', { name: 'Zumba, 10:00 a 11:00, Erik Zapata' })).toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('al quitar la clase de un horario, que no queda cancelada', async () => {
+    const { usuario, retener } = grillaEditable([SALSA]);
+    retener('PATCH /api/clases/51')('La clase tiene asistencias');
+    await quitarDesdeElEditor(usuario, 'Salsa');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('La clase tiene asistencias');
+    expect(screen.getByRole('button', { name: 'Salsa, 19:00 a 20:00, Erik Zapata' })).toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('al agregar una clase', async () => {
+    const { usuario, retener } = grillaEditable([]);
+    retener('POST /api/clases')('No se puede agregar');
+    await agregarTango(usuario);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se puede agregar');
+  });
+
+  it('al agregar una clase a todas las semanas', async () => {
+    const { usuario, retener } = grillaEditable([]);
+    retener('POST /api/horarios')('El horario se superpone');
+    await agregarTango(usuario);
+    await apretarEnElAviso(usuario, 'Agregar a todas las semanas');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('El horario se superpone');
+  });
+
+  it('al deshacer una clase agregada', async () => {
+    const { usuario, retener } = grillaEditable([]);
+    retener('DELETE /api/clases/60')('La clase tiene asistencias');
+    await agregarTango(usuario);
+    await apretarEnElAviso(usuario, 'Deshacer');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('La clase tiene asistencias');
+  });
+
+  it('al deshacer una clase única quitada', async () => {
+    const { usuario, retener } = grillaEditable([ZUMBA_UNICA]);
+    retener('POST /api/clases')('No se puede agregar');
+    await quitarDesdeElEditor(usuario, 'Zumba');
+    await apretarEnElAviso(usuario, 'Deshacer');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se puede agregar');
+  });
+
+  it('al deshacer un cambio', async () => {
+    const { usuario, retener } = grillaEditable([SALSA]);
+    await moverDeDia(usuario, 'Salsa', JUEVES, VIERNES);
+    await avisoDe('Salsa pasa al viernes 19:00, solo esta semana.');
+    retener('PATCH /api/clases/51')('No se puede volver');
+    await apretarEnElAviso(usuario, 'Deshacer');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se puede volver');
+    expect(diaDe('Salsa')).toBe('Viernes 13');
   });
 });
