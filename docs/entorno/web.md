@@ -10,6 +10,10 @@ Trampas del frontend y de sus tests. Los tests web no necesitan Docker. Lo que j
 - jsdom no calcula el diseño ni evalúa media queries como `pointer-coarse`.
 - jsdom descarta un estilo inválido (`height: NaNpx`): un test que busca `NaN` en el HTML no lo ve. Afirmá el valor del estilo.
 
+## Sesión vencida y caché
+
+Para vaciar la sesión con pantallas abiertas se usa `setQueryData(['sesion'], null)`. `clienteQuery.clear()` saca la consulta de la caché, `RequiereSesion` queda mirando la vieja y no se entera: la app no va al login. `useLogout` usa `clear()` y por eso `Layout` navega a mano. Los datos de la persona anterior se borran en `useLogin`, cuando no hay pantallas mirándolos: si se borran antes, las que siguen abiertas los vuelven a pedir.
+
 ## Buscadores con `type="search"`
 
 Un `<input type="search">` tiene rol `searchbox`, no `textbox`. El buscador de "¿Quién da la clase?" se encuentra con `getByRole('searchbox', { name: 'Buscar profesor' })`; con `textbox`, Playwright espera hasta el timeout.

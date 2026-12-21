@@ -54,6 +54,10 @@ export function conQuery(ruta: string, parametros: Record<string, ValorQuery>): 
   return texto === '' ? ruta : `${ruta}?${texto}`;
 }
 
+export function esNoAutenticado(error: unknown): boolean {
+  return error instanceof ErrorDeApi && error.status === 401;
+}
+
 export function mensajeDeError(error: unknown): string {
   return error instanceof ErrorDeApi ? error.message : 'Ocurrió un error inesperado. Probá de nuevo.';
 }

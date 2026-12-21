@@ -35,11 +35,22 @@ Hay cuatro errores en la sesión y los usuarios:
 
 Hoy `apps/web/src/lib/api.ts:29-36` convierte cualquier error en una excepción, y la sesión (`['sesion']`, en `features/auth/api.ts:14` y `:18`) tiene `staleTime: Infinity` y no se vuelve a pedir. La sesión vence a los 7 días sin renovarse, y la API cierra todas las sesiones de un usuario cuando cambia su contraseña. En los dos casos, cada pantalla muestra "Tenés que iniciar sesión" con el menú a la vista, hasta que alguien recarga la página.
 
-Después del arreglo, un 401 de cualquier pedido, salvo el del login, pone `['sesion']` en `null`, y `RequiereSesion` lleva a `/login`. `LoginPage` manda a `/agenda` si `['sesion']` tiene datos, así que hay que vaciarla, no alcanza con navegar.
+Después del arreglo, un 401 de cualquier pedido pone `['sesion']` en `null`, y `RequiereSesion` lleva a `/login`. `LoginPage` manda a `/agenda` si `['sesion']` tiene datos, así que hay que vaciarla, no alcanza con navegar.
 
-- [ ] Test: con la sesión vencida, un 401 de `/api/packs` lleva a `/login`.
-- [ ] Test: el admin cambia su propia contraseña en Usuarios, y la app lleva a `/login`.
-- [ ] Test: un 401 del login con la clave equivocada muestra el error en el formulario y no navega.
+Cómo quedó:
+
+- `crearClienteQuery` (`lib/query.ts`) escucha los errores de todas las lecturas y de todas las mutaciones. Varios 401 juntos vacían la sesión más de una vez, sin otro efecto.
+- El plan exceptuaba el 401 del login y no hizo falta: el formulario solo se ve con `['sesion']` en `null`, y volver a ponerla en `null` no cambia nada. El 401 de `GET /auth/yo` lo resuelve `useSesion`, que devuelve `null`.
+- Un 401 no se reintenta. Con el reintento de las lecturas, la app tardaba un segundo más en ir al login.
+- Los datos guardados se borran al entrar (`useLogin`), no con el 401. Sin eso, quien entra después de una sesión vencida ve por un momento lo que cargó la persona anterior. Cerrar sesión ya los borraba y sigue igual.
+
+- [x] Test: con la sesión vencida, un 401 de `/api/packs` lleva a `/login`.
+- [x] Test: el admin cambia su propia contraseña en Usuarios, y la app lleva a `/login`.
+- [x] Test: un 401 del login con la clave equivocada muestra el error en el formulario y no navega.
+- [x] Test: un 401 al guardar un cambio lleva a `/login`.
+- [x] Test: varios 401 juntos llevan a `/login` sin volver a pedir la sesión, y se puede entrar de nuevo.
+- [x] Test: si la sesión vence y entra otra persona, no ve los datos que cargó la anterior.
+- [x] Test: una lectura que falla con 401 no se reintenta, y una que falla con 500 se reintenta una vez.
 
 ### Tarea 2: el admin puede quitarse el rol de administración (L3)
 
@@ -89,9 +100,13 @@ Después del arreglo, para recepción, los profesores traen solo lo que usan sus
 
 | Test | Qué cambio lo rompería |
 |---|---|
-| `features/auth/test/auth.test.tsx`, 401 con la sesión vencida | Dejar de vaciar `['sesion']` ante un 401 |
-| `features/auth/test/auth.test.tsx`, cambio de la propia contraseña | Lo mismo, después de editar al propio usuario |
-| `features/auth/test/auth.test.tsx`, clave equivocada | Tratar el 401 del login como una sesión vencida |
+| `features/auth/test/auth.test.tsx`, 401 al pedir datos | Dejar de vaciar `['sesion']` ante un 401 de una lectura |
+| `features/auth/test/auth.test.tsx`, 401 al guardar un cambio | Escuchar solo los errores de las lecturas |
+| `features/auth/test/auth.test.tsx`, varios 401 juntos | Volver a pedir `['sesion']` en lugar de vaciarla |
+| `features/auth/test/auth.test.tsx`, entra otra persona | No borrar los datos guardados al entrar |
+| `features/auth/test/auth.test.tsx`, cambio de la propia contraseña | No vaciar `['sesion']` cuando falla la recarga que sigue a un cambio guardado |
+| `features/auth/test/auth.test.tsx`, clave equivocada | Que un 401 del login navegue, vacíe el formulario o tape el mensaje |
+| `lib/test/query.test.ts`, reintentos según el error | Reintentar un 401, o dejar de reintentar los demás errores |
 | `modules/usuarios/test/usuarios.test.ts`, último admin a recepción | Sacar el control de admins activos |
 | `modules/usuarios/test/usuarios.test.ts`, baja del último admin | Controlar solo el cambio de rol |
 | `features/usuarios/test/usuarios.test.tsx`, fila propia sin rol | Volver a ofrecer el rol en la fila propia |

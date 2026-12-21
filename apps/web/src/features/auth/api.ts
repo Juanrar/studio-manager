@@ -1,8 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { LoginInput, UsuarioPublico } from '@studio/shared';
-import { api, ErrorDeApi } from '../../lib/api.ts';
-
-const CLAVE_SESION = ['sesion'] as const;
+import { api, esNoAutenticado } from '../../lib/api.ts';
+import { CLAVE_SESION } from '../../lib/query.ts';
 
 export function useSesion() {
   return useQuery({
@@ -11,7 +10,7 @@ export function useSesion() {
       try {
         return await api.get<UsuarioPublico>('/auth/yo');
       } catch (error) {
-        if (error instanceof ErrorDeApi && error.status === 401) return null;
+        if (esNoAutenticado(error)) return null;
         throw error;
       }
     },
@@ -23,7 +22,10 @@ export function useLogin() {
   const clienteQuery = useQueryClient();
   return useMutation({
     mutationFn: (datos: LoginInput) => api.post<UsuarioPublico>('/auth/login', datos),
-    onSuccess: (usuario) => clienteQuery.setQueryData(CLAVE_SESION, usuario),
+    onSuccess: (usuario) => {
+      clienteQuery.removeQueries({ predicate: ({ queryKey }) => queryKey[0] !== CLAVE_SESION[0] });
+      clienteQuery.setQueryData(CLAVE_SESION, usuario);
+    },
   });
 }
 
