@@ -858,3 +858,38 @@ describe('/grilla: dos cambios seguidos', () => {
     expect(screen.getAllByRole('alert')).toHaveLength(2);
   });
 });
+
+const franjaDe = (estilo: string) => botonDe(estilo).querySelector('.cursor-ns-resize')!;
+
+function ubicarEnPantalla(estilo: string, { left, right, top, bottom }: { left: number; right: number; top: number; bottom: number }) {
+  vi.spyOn(botonDe(estilo), 'getBoundingClientRect').mockReturnValue({ left, right, top, bottom } as DOMRect);
+  vi.spyOn(franjaDe(estilo), 'getBoundingClientRect').mockReturnValue({ left, right, top: bottom - 8, bottom } as DOMRect);
+}
+
+describe('/grilla: tocar la franja de estirar', () => {
+  it('con la grilla recién cargada, abre el editor junto a su clase', async () => {
+    const { usuario, pedidos } = grillaEditable([SALSA, JAZZ]);
+    await screen.findByRole('button', { name: /^Salsa,/ });
+    ubicarEnPantalla('Salsa', { left: 300, right: 400, top: 200, bottom: 263 });
+
+    await usuario.click(franjaDe('Salsa'));
+
+    expect(await screen.findByRole('dialog', { name: 'Salsa' })).toHaveStyle({ left: '408px', top: '200px', width: '340px' });
+    expect(pedidos).toEqual([]);
+  });
+
+  it('después de tocar otra clase, abre el editor junto a la suya y no junto a la anterior', async () => {
+    const { usuario, pedidos } = grillaEditable([SALSA, JAZZ]);
+    await screen.findByRole('button', { name: /^Salsa,/ });
+    ubicarEnPantalla('Jazz', { left: 300, right: 400, top: 74, bottom: 137 });
+    ubicarEnPantalla('Salsa', { left: 300, right: 400, top: 200, bottom: 263 });
+
+    await usuario.click(botonDe('Jazz'));
+    expect(await screen.findByRole('dialog', { name: 'Jazz' })).toHaveStyle({ left: '408px', top: '74px', width: '340px' });
+    await usuario.keyboard('{Escape}');
+    await usuario.click(franjaDe('Salsa'));
+
+    expect(await screen.findByRole('dialog', { name: 'Salsa' })).toHaveStyle({ left: '408px', top: '200px', width: '340px' });
+    expect(pedidos).toEqual([]);
+  });
+});

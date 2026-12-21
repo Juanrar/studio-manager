@@ -114,8 +114,10 @@ Hoy `SelectorDeHora.tsx:161-163` no corta la propagación de Escape, y el `Flota
 
 Hoy el editor toma su posición de una referencia que solo actualiza `alApretarClase` (`GrillaPage.tsx:153`), y la franja de estirar corta el evento antes de que llegue (`:327`). Tocar la franja sin arrastrar abre el editor en la esquina de la pantalla, o junto a la última clase tocada. El editor edita la clase correcta.
 
-- [ ] Test: con la grilla recién cargada, tocar la franja de estirar de Salsa abre su editor junto a Salsa.
-- [ ] Test: después de tocar Jazz, tocar la franja de Salsa abre su editor junto a Salsa.
+- [x] Test: con la grilla recién cargada, tocar la franja de estirar de Salsa abre su editor junto a Salsa.
+- [x] Test: después de tocar Jazz, tocar la franja de Salsa abre su editor junto a Salsa.
+
+Cómo quedó: el editor mide la clase en el momento de abrirse, buscándola por `data-clase` dentro de las columnas. Ya no hay una posición guardada al apretar, así que da lo mismo si se tocó la clase o su franja. La referencia es la clase y no la franja: con la franja, que mide 8 px y está al pie, el editor se abriría más abajo.
 
 ## Tests
 
@@ -149,7 +151,8 @@ Hoy el editor toma su posición de una referencia que solo actualiza `alApretarC
 | `features/grilla/test/grilla-edicion.test.tsx`, dos "Aplicar a todas" que fallan | Pasar el error en las opciones de `mutate` del horario |
 | `features/grilla/test/grilla-edicion.test.tsx`, volver a dictar una clase | Dejar en pantalla el aviso de un cambio que ya no vale |
 | `features/grilla/test/grilla-edicion.test.tsx`, Escape en la lista de horas | Sacar el corte de la propagación en `SelectorDeHora`, o cortarla también con la lista cerrada |
-| `features/grilla/test/grilla-edicion.test.tsx`, tocar la franja de estirar | Volver a tomar la posición solo en `alApretarClase` |
+| `features/grilla/test/grilla-edicion.test.tsx`, tocar la franja de estirar con la grilla recién cargada | Volver a tomar la posición solo en `alApretarClase`, o tomar la de la franja en lugar de la de la clase |
+| `features/grilla/test/grilla-edicion.test.tsx`, tocar la franja de estirar después de otra clase | Abrir el editor con la posición de la última clase tocada |
 
 ## Verificación final
 

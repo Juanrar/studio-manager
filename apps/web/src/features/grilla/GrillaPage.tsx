@@ -171,7 +171,6 @@ export function GrillaPage() {
   const volver = `Volver a ${periodo.actual.toLowerCase()}`;
 
   const columnas = useRef<HTMLDivElement>(null);
-  const anclaApretada = useRef<Ancla>({ left: 0, right: 0, top: 0 });
   const [editor, setEditor] = useState<Editor | null>(null);
   const [avisos, setAvisos] = useState<AvisoEnPantalla[]>([]);
   const ultimoAviso = useRef(0);
@@ -321,8 +320,10 @@ export function GrillaPage() {
         return;
       }
       const clase = items.find((item) => item.id === id);
-      if (!clase) return;
-      setEditor({ modo: clase.estado === 'cancelada' ? 'cancelada' : 'editar', clase, ancla: anclaApretada.current });
+      const elemento = columnas.current?.querySelector(`[data-clase="${id}"]`);
+      if (!clase || !elemento) return;
+      const { left, right, top } = elemento.getBoundingClientRect();
+      setEditor({ modo: clase.estado === 'cancelada' ? 'cancelada' : 'editar', clase, ancla: { left, right, top } });
     },
     alSoltar: (arrastre: Arrastre, destino: Destino, id: number | null) => {
       if (arrastre.modo === 'crear') return abrirNueva(destino);
@@ -347,8 +348,6 @@ export function GrillaPage() {
 
   function alApretarClase(evento: PointerEvent, clase: Clase) {
     if (clase.fecha < hoy) return;
-    const caja = (evento.currentTarget as HTMLElement).getBoundingClientRect();
-    anclaApretada.current = { left: caja.left, right: caja.right, top: caja.top };
     empezar(evento, (apretado) => ({ modo: 'mover', clase: enLaGrilla(clase), minutosAlEmpezar: apretado.minutos }), clase.id);
   }
 
