@@ -1,6 +1,6 @@
 # Cierre y tablero de liquidaciones
 
-**Estado:** pendiente  
+**Estado:** en curso  
 **Depende de:** verificacion-de-agentes  
 **Listo cuando:** `pnpm test` y `pnpm typecheck` pasan; el cierre no se pisa con cambios de asistencias y congela el monto que el admin confirmó; cada mes lista solo a los profesores dados de alta hasta ese mes; "Por horario" muestra lo que tuvieron las clases; el CSV neutraliza las fórmulas.
 

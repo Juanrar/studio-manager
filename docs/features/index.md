@@ -90,7 +90,7 @@ Salen de la revisión de errores con subagentes del 2026-12-14: 42 errores confi
 | 45 | [Porcentaje según la fecha de la clase](porcentaje-segun-la-fecha-de-la-clase.md) | lista | 44 |
 | 46 | [Edición en la grilla](edicion-en-la-grilla.md) | lista | 39 |
 | 47 | [Sesión y usuarios](sesion-y-usuarios.md) | lista | 39 |
-| 48 | [Cierre y tablero de liquidaciones](cierre-y-tablero-de-liquidaciones.md) | pendiente | 39 |
+| 48 | [Cierre y tablero de liquidaciones](cierre-y-tablero-de-liquidaciones.md) | en curso | 39 |
 | 49 | [Agenda y mostrador](agenda-y-mostrador.md) | pendiente | 39 |
 | 50 | [Reglas de pagos y asistencias](reglas-de-pagos-y-asistencias.md) | pendiente | 39 |
 | 51 | [Formularios y diálogos](formularios-y-dialogos.md) | pendiente | 39 |
