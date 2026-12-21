@@ -17,6 +17,10 @@ El editor de la grilla es donde el admin cambia clases y horarios. Cinco errores
 - "Aplicar a todas las semanas" manda al horario solo los campos que el admin cambió en esa edición, más `desde`. Lo que la clase tenía distinto del horario antes de abrir el editor no viaja. Estirar manda solo `horaFin`. Arrastrar manda el día y las horas.
 - Una hora tipeada se acepta como `H:MM`, `HH:MM`, `H` o `HH`, y queda como `HH:MM`: "9:00" pasa a "09:00" y "19" a "19:00". Cualquier otra cosa marca el campo con "Escribí la hora como 19:00", y no se manda nada. Las horas se comparan como minutos, no como texto.
 
+## Para decidir
+
+- Una clase puede tener una hora de inicio propia de esa semana. Por ejemplo, el horario va de 10:00 a 11:00 y la clase de esa semana se movió a las 19:00. Si se la estira hasta las 21:00 y se aplica a todas, viaja solo `horaFin`, como está decidido, y el horario queda de 10:00 a 21:00. Si la hora de fin nueva es anterior al inicio del horario, la API responde 422. La alternativa es mandar siempre las dos horas juntas cuando cambia una. Hoy el código hace lo decidido.
+
 ## Qué no se hace
 
 - Mostrar en el aviso de la página los `detalles` de un 400.
@@ -40,6 +44,12 @@ Hoy `comoHorario` (`apps/web/src/features/grilla/GrillaPage.tsx:111-114`) arma e
 - [x] El test de `grilla-edicion.test.tsx:90`, que fija el borrador entero sobre una clase sin cambios propios, pasa a esperar solo lo cambiado.
 - [x] Test: guardar el editor sin cambiar nada no ofrece "Aplicar a todas las semanas". Se agregó al implementar: sin cambios, el pedido al horario llevaría solo `desde` y el botón no haría nada.
 - [x] Test: "Deshacer" después de estirar manda `{ horaFin: '20:30' }`. Se agregó al implementar: estirar ahora manda solo `horaFin` también a la clase, y "Deshacer" vuelve los mismos campos que se mandaron.
+
+- [x] Test: en una clase con el estilo "Dancehall" y el miércoles propios de esa semana, cambiar solo "Termina" a 21:00 avisa "Dancehall ahora termina 21:00, solo esta semana." y manda al horario `{ horaFin: '21:00', desde }`. Salió de la revisión: el aviso decía "pasa al miércoles 19:00" y ninguno de los dos datos viajaba.
+- [x] Test: cambiar solo el día en el editor avisa "Hip-Hop pasa al viernes, solo esta semana." y manda al horario `{ diaSemana: 5, desde }`. Salió de la revisión, por el mismo motivo.
+- [x] Test: arrastrar una clase a otro día con la misma hora y aplicar a todas manda `diaSemana` y las dos horas. Salió de la revisión: el test de arrastrar cambia el día y las dos horas, y pasaba igual si el arrastre mandaba solo lo cambiado.
+
+El aviso nombra solo lo que se cambió: el día, la hora de inicio ("pasa a las 20:00") o, si es lo único que cambió, la hora de fin. Arrastrar manda siempre el día y las horas, así que su aviso sigue con los dos ("pasa al jueves 20:00"). Por eso cambiaron los textos que esperaban tres tests del editor que solo tocan las horas: "pasa al jueves 20:00", "pasa al jueves 09:00" y "pasa al jueves 19:00" ahora son "pasa a las 20:00", "pasa a las 09:00" y "ahora termina 20:00".
 
 El `PATCH` de la clase desde el editor sigue llevando el borrador entero: vale solo para esa semana y no pisa nada del horario. El test de arrastrar ya pasaba antes del cambio, porque arrastrar no cambia; se comprobó que falla si el arrastre manda solo `horaFin`.
 
@@ -94,6 +104,9 @@ Hoy el editor toma su posición de una referencia que solo actualiza `alApretarC
 | `features/grilla/test/grilla-edicion.test.tsx`, aplicar a todas con estilo propio | Lo mismo, con el estilo |
 | `features/grilla/test/grilla-edicion.test.tsx`, estirar una clase movida | Volver a mandar `fecha` y `horaInicio` al estirar |
 | `features/grilla/test/grilla-edicion.test.tsx`, arrastrar y aplicar a todas | Dejar de mandar lo que el arrastre sí cambió |
+| `features/grilla/test/grilla-edicion.test.tsx`, cambiar solo la hora de fin con estilo y día propios | Armar el texto del aviso con el borrador entero |
+| `features/grilla/test/grilla-edicion.test.tsx`, cambiar solo el día | Nombrar en el aviso una hora que no viaja al horario |
+| `features/grilla/test/grilla-edicion.test.tsx`, arrastrar a otro día con la misma hora | Que el arrastre mande al horario solo lo que cambió |
 | `features/grilla/test/grilla-edicion.test.tsx`, guardar sin cambiar nada | Ofrecer "Aplicar a todas" cuando no hay nada para aplicar |
 | `features/grilla/test/grilla-edicion.test.tsx`, "Deshacer" después de estirar | Que "Deshacer" mande campos distintos de los que mandó el cambio |
 | `components/ui/test/selector-de-hora.test.tsx`, horas tipeadas | Sacar la normalización o aceptar horas sin formato |

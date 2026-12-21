@@ -141,7 +141,7 @@ describe('/grilla: editar una semana', () => {
     await usuario.click(within(editor).getByRole('button', { name: 'Guardar' }));
 
     const aviso = await screen.findByRole('status');
-    expect(aviso).toHaveTextContent('Hip-Hop pasa al jueves 20:00, solo esta semana.');
+    expect(aviso).toHaveTextContent('Hip-Hop pasa a las 20:00, solo esta semana.');
     await usuario.click(within(aviso).getByRole('button', { name: 'Aplicar a todas las semanas' }));
 
     await waitFor(() =>
@@ -204,6 +204,50 @@ describe('/grilla: editar una semana', () => {
     );
   });
 
+  it('cambiar solo la hora de fin de una clase con el estilo y el día propios de esa semana avisa solo la hora de fin', async () => {
+    const { usuario, pedidos } = grillaEditable([
+      unaClase({ id: 50, horarioId: 2, fecha: '2026-03-11', estilo: 'Dancehall', tieneCambios: true }),
+    ]);
+
+    await usuario.click(await screen.findByRole('button', { name: /^Dancehall/ }));
+    await elegirHora(usuario, 'Termina', '21:00');
+    await usuario.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Guardar' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Dancehall ahora termina 21:00, solo esta semana.');
+    await aplicarATodas(usuario);
+
+    await waitFor(() =>
+      expect(pedidos).toEqual([
+        [
+          'PATCH',
+          '/api/clases/50',
+          { fecha: '2026-03-11', horaInicio: '19:00', horaFin: '21:00', estilo: 'Dancehall', nivel: 'Inicial', profesorId: 1 },
+        ],
+        ['PATCH', '/api/horarios/2', { horaFin: '21:00', desde: '2026-03-09' }],
+      ]),
+    );
+  });
+
+  it('cambiar solo el día en el editor avisa el día sin la hora, que no viaja al horario', async () => {
+    const { usuario, pedidos } = grillaEditable();
+
+    await usuario.click(await screen.findByRole('button', { name: /^Hip-Hop/ }));
+    await usuario.selectOptions(within(screen.getByRole('dialog')).getByLabelText('Día'), 'Viernes 13');
+    await usuario.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Guardar' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Hip-Hop pasa al viernes, solo esta semana.');
+    await aplicarATodas(usuario);
+
+    await waitFor(() =>
+      expect(pedidos).toEqual([
+        [
+          'PATCH',
+          '/api/clases/50',
+          { fecha: '2026-03-13', horaInicio: '19:00', horaFin: '20:30', estilo: 'Hip-Hop', nivel: 'Inicial', profesorId: 1 },
+        ],
+        ['PATCH', '/api/horarios/2', { diaSemana: 5, desde: '2026-03-09' }],
+      ]),
+    );
+  });
+
   it('estirar una clase movida solo esa semana y aplicar a todas manda solo la hora de fin y no mueve el horario de día', async () => {
     const { usuario, pedidos } = grillaEditable([unaClase({ id: 50, horarioId: 2, fecha: '2026-03-11', tieneCambios: true })]);
     medirColumnas(await screen.findByRole('group', { name: 'Miércoles 11' }));
@@ -256,6 +300,23 @@ describe('/grilla: editar una semana', () => {
     );
   });
 
+  it('arrastrar una clase a otro día con la misma hora y aplicar a todas manda el día y las dos horas', async () => {
+    const { usuario, pedidos } = grillaEditable([unaClase({ id: 50, horarioId: 2, fecha: '2026-03-11', tieneCambios: true })]);
+    medirColumnas(await screen.findByRole('group', { name: 'Miércoles 11' }));
+    const clase = await screen.findByRole('button', { name: /^Hip-Hop/ });
+
+    await arrastrar(usuario, clase, { clientX: MIERCOLES, clientY: alturaDe(19.5) }, { clientX: JUEVES, clientY: alturaDe(19.5) });
+    expect(await screen.findByRole('status')).toHaveTextContent('Hip-Hop pasa al jueves 19:00, solo esta semana.');
+    await aplicarATodas(usuario);
+
+    await waitFor(() =>
+      expect(pedidos).toEqual([
+        ['PATCH', '/api/clases/50', { fecha: '2026-03-12', horaInicio: '19:00', horaFin: '20:30' }],
+        ['PATCH', '/api/horarios/2', { diaSemana: 4, horaInicio: '19:00', horaFin: '20:30', desde: '2026-03-09' }],
+      ]),
+    );
+  });
+
   it('guardar el editor sin cambiar nada no ofrece aplicarlo a todas las semanas', async () => {
     const { usuario } = grillaEditable();
 
@@ -273,7 +334,7 @@ describe('/grilla: editar una semana', () => {
     await tipearHora(usuario, 'Termina', '10:00');
     await usuario.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Guardar' }));
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Hip-Hop pasa al jueves 09:00, solo esta semana.');
+    expect(await screen.findByRole('status')).toHaveTextContent('Hip-Hop pasa a las 09:00, solo esta semana.');
     expect(pedidos).toEqual([
       [
         'PATCH',
@@ -291,7 +352,7 @@ describe('/grilla: editar una semana', () => {
     await tipearHora(usuario, 'Termina', '20');
     await usuario.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Guardar' }));
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Hip-Hop pasa al jueves 19:00, solo esta semana.');
+    expect(await screen.findByRole('status')).toHaveTextContent('Hip-Hop ahora termina 20:00, solo esta semana.');
     expect(pedidos).toEqual([
       [
         'PATCH',
