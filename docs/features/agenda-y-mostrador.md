@@ -41,9 +41,14 @@ Hoy hay tres cargas que fallan sin aviso:
 - Si falla la búsqueda del mostrador, no aparece nada, ni siquiera "No hay coincidencias.".
 - Si fallan los packs en "Registrar pago" (`apps/web/src/features/pagos/PagosDelAlumno.tsx:105`), el selector queda en "Elegí un pack" sin aviso. `FichaParaAnotar.tsx:121` sí muestra el error de esa misma consulta.
 
-- [ ] Test: con la lista de asistencias caída, la pantalla lo avisa y el mostrador no ofrece "Anotar".
-- [ ] Test: con la búsqueda caída, el mostrador lo avisa.
-- [ ] Test: con los packs caídos, "Registrar pago" lo avisa.
+Los avisos usan `Aviso` de `components/ui`, como las demás cargas que fallan. Con la lista de asistencias caída, el buscador del mostrador queda deshabilitado y el mostrador muestra resultados solo con la lista cargada (`asistencias.isSuccess`): una recarga que falla deja los datos viejos con estado de error, y con esos datos el mostrador no sabe quién está en la clase.
+
+- [x] Test: con la lista de asistencias caída, la pantalla lo avisa y el mostrador no ofrece "Anotar". Son dos tests: uno con la lista caída al abrir la clase y otro con la lista que falla al recargarse después de "Quitar". El segundo no estaba en el plan; se sumó porque el `disabled` del buscador no saca los resultados que ya estaban en pantalla.
+- [x] Test: con la búsqueda caída, el mostrador lo avisa.
+- [x] Test: con los packs caídos, "Registrar pago" lo avisa. El test va en `features/alumnos/test/ficha.test.tsx`, donde están los demás tests de "Registrar pago": `features/pagos/` no tiene carpeta de tests.
+- [x] Test: mientras se espera la respuesta, el estado de la búsqueda dice "Buscando…", y "No hay coincidencias." si llega vacía. Este paso salió de la revisión de la Tarea 1: mientras la lista no corresponde a lo escrito el panel quedaba solo con el buscador, sin señal, y un lector de pantalla no se enteraba de los resultados.
+
+El estado de la búsqueda es un solo `<p role="status">`, que reemplaza el `<li>` de "No hay coincidencias.". Con resultados o con un error queda vacío; el error va en su propio `Aviso` (`role="alert"`). Se monta desde la segunda letra y no antes, porque el aviso de anotado también es `role="status"` y los tests y el e2e lo buscan con `getByRole('status')` en el panel. Los dos nunca están a la vez: el aviso de anotado aparece con el buscador vacío y se va al escribir. Vacío lleva `empty:absolute` para no sumar el espacio del `gap` entre el buscador y la lista.
 
 ### Tarea 3: suplencia en una clase única (W7)
 
@@ -68,9 +73,12 @@ Después del arreglo, la agenda pide siempre el día que muestra.
 | `features/agenda/test/clase.test.tsx`, pedido de "sofi" en viaje | Habilitar "Anotar" cuando vence la demora y no cuando llega la respuesta |
 | `features/agenda/test/clase.test.tsx`, respuesta de "sofi" | Dejar los botones deshabilitados para siempre |
 | `features/agenda/test/clase.test.tsx`, borrar "mart" y escribir "sofi" | Habilitar la consulta con el texto demorado aunque ya no sea el escrito, que vuelve a pedir "mart" |
-| `features/agenda/test/clase.test.tsx`, asistencias caídas | No mostrar el error, o volver a ofrecer "Anotar" |
-| `features/agenda/test/clase.test.tsx`, búsqueda caída | No mostrar el error de la búsqueda |
-| `features/pagos/test/pagos.test.tsx`, packs caídos | No mostrar el error de los packs |
+| `features/agenda/test/clase.test.tsx`, asistencias caídas al abrir | No mostrar el error, o dejar el buscador habilitado |
+| `features/agenda/test/clase.test.tsx`, asistencias caídas al recargar | Mostrar los resultados con la lista de asistencias en error, que vuelve a ofrecer "Anotar" |
+| `features/agenda/test/clase.test.tsx`, búsqueda caída | No mostrar el error de la búsqueda, o dejar "Buscando…" con el error a la vista |
+| `features/agenda/test/clase.test.tsx`, "Buscando…" hasta la respuesta de "sofi" | Sacar la región de estado o no decir que se está buscando mientras la lista no corresponde a lo escrito |
+| `features/agenda/test/clase.test.tsx`, búsqueda sin resultados | Volver a poner "No hay coincidencias." fuera de la región de estado |
+| `features/alumnos/test/ficha.test.tsx`, packs caídos | No mostrar el error de los packs |
 | `features/agenda/test/clase.test.tsx`, menú de una clase única | Volver a ofrecer "Registrar suplencia…" en una clase única |
 | `modules/clases/test/clases.test.ts`, profesor de una clase única | Dejar que recepción cambie el profesor de una clase única |
 | `features/agenda/test/agenda.test.tsx`, medianoche sin fecha | Volver a pedir sin `desde` |
