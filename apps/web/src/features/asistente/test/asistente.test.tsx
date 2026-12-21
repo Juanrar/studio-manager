@@ -610,6 +610,15 @@ describe('/asistente', () => {
   });
 
   describe('al cambiar de pantalla', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-03-10T15:00:00Z'));
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
     it('ir a otra pantalla y volver conserva los mensajes, la propuesta creada y lo escrito', async () => {
       asistenteQuePropone(CLASE_UNICA);
       servidor.use(http.post('/api/clases', () => HttpResponse.json({ id: 1 }, { status: 201 })));

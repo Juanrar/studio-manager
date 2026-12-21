@@ -68,6 +68,11 @@ export function renderizarEn(ruta: string) {
 
 export function conAgendaVacia(fecha = '2026-03-10') {
   servidor.use(
-    http.get('/api/clases', () => HttpResponse.json({ desde: fecha, hasta: fecha, finDelHorizonte: '2026-05-03', items: [] })),
+    http.get('/api/clases', ({ request }) => {
+      const parametros = new URL(request.url).searchParams;
+      const desde = parametros.get('desde') ?? fecha;
+      const hasta = parametros.get('hasta') ?? desde;
+      return HttpResponse.json({ desde, hasta, finDelHorizonte: '2026-05-03', items: [] });
+    }),
   );
 }

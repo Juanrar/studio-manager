@@ -33,7 +33,7 @@ export function AgendaPage() {
   useEffect(() => {
     if (esHoy && hayClases) lineaDeAhora.current?.scrollIntoView?.({ block: 'center' });
   }, [esHoy, hayClases, dia]);
-  const fueraDelHorizonte = agenda.data !== undefined && agenda.data.desde > agenda.data.finDelHorizonte;
+  const fueraDelHorizonte = agenda.data !== undefined && dia > agenda.data.finDelHorizonte;
 
   return (
     <Pagina
