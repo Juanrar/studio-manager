@@ -22,8 +22,11 @@ import { AHORA } from './app.ts';
 
 export const ALTA_PROFESORES = '2026-01-01';
 
-export async function crearProfesorDeTest(datos: Partial<CrearProfesorInput> = {}): Promise<Profesor> {
-  return crearProfesor({ nombre: 'Erik', apellido: 'Zapata', porcentajeBp: 5000, ...datos }, ALTA_PROFESORES);
+export async function crearProfesorDeTest(
+  datos: Partial<CrearProfesorInput> = {},
+  alta: FechaDia = ALTA_PROFESORES,
+): Promise<Profesor> {
+  return crearProfesor({ nombre: 'Erik', apellido: 'Zapata', porcentajeBp: 5000, ...datos }, alta);
 }
 
 export async function crearHorarioDeTest(

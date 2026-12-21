@@ -16,8 +16,8 @@
 
 - **Período como `AAAA-MM`** en la API. En la base se guarda el día 1 del mes.
 - **Monto de un profesor en un mes** = suma, por cada asistencia de sus sesiones de ese mes, de `aplicarPorcentaje(valorClase, porcentajeBp)`. Cuenta el profesor de la sesión (el suplente, si hubo).
-- **El resumen muestra a todos los profesores activos**, aunque no tengan asistencias, y a los inactivos que sí tengan.
-- **Cerrar una liquidación** guarda el monto calculado en ese momento. El `POST` lleva el monto que confirmó el admin, y si no es el calculado responde 422 y no cierra. Solo se puede cerrar un mes que ya terminó. Cerrar dos veces responde 422.
+- **El resumen de un mes muestra a los profesores activos dados de alta hasta el último día de ese mes**, aunque no tengan asistencias, y a los inactivos que sí tengan. El día de alta es el `vigente_desde` de su primer porcentaje (estudio, 2026-12-15).
+- **Cerrar una liquidación** guarda el monto calculado en ese momento. El `POST` lleva el monto que confirmó el admin, y si no es el calculado responde 422 y no cierra. Solo se puede cerrar un mes que ya terminó y que no es anterior al alta del profesor. Cerrar dos veces responde 422.
 - **Mes cerrado, mes congelado:** con la liquidación de un profesor cerrada, no se pueden registrar ni borrar asistencias de sus sesiones de ese mes, ni cambiar el profesor de esas sesiones. Si no, el monto guardado dejaría de coincidir con las asistencias.
 - **Ingresos del mes:** pagos no anulados cuya fecha, en la zona del estudio, cae en el mes. Un pago a las 23:00 del 31 es del mes que termina, aunque en UTC ya sea el día 1.
 - **Todo esto es solo para admin.**

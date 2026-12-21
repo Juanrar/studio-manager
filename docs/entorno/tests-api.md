@@ -26,7 +26,7 @@ Trampas de los tests de integración y de service. El modelo a seguir está en l
 ## Datos de prueba
 
 - **El alta de un alumno usa el reloj de la app:** `crearAlumno(datos, ahora)`. En los tests, `crearAlumnoDeTest(datos, ahora)` usa `AHORA` si no se le pasa otro momento.
-- **Asistencias y suplencias en fechas pasadas:** el profesor tiene que tener un porcentaje vigente desde antes de esa fecha, si no la API responde 422. `crearProfesorDeTest` lo pone desde `2026-01-01`.
+- **Asistencias y suplencias en fechas pasadas:** el profesor tiene que tener un porcentaje vigente desde antes de esa fecha, si no la API responde 422. `crearProfesorDeTest` lo pone desde `2026-01-01`, y acepta otro día de alta como segundo parámetro. Ese día es también el alta del profesor: las liquidaciones y el tablero de un mes anterior no lo listan.
 - **Las clases se crean por adelantado** con `generarClases(ej, hoy)` de `modules/horarios/horarios.service.ts`. `crearHorarioDeTest` inserta solo la fila del horario: para tener sus clases se llama a `generarClases(db, hoy)`, y para una fecha anterior a `hoy`, que el generador no crea (ni en una semana pasada ni en un día pasado de la semana actual), a `crearClaseDeTest(horarioId, fecha)` de `apps/api/test/fabricas.ts`, que devuelve `{ id, fecha }`. `POST /api/horarios` sí las crea, también desde hoy. Con `AHORA` (martes 10 a las 12), un horario de los lunes generado ese día empieza el 16.
 
 ## Tareas que corren solas

@@ -198,6 +198,36 @@ describe('GET /api/tablero', () => {
     ]);
   });
 
+  it('no lista en el mes a un profesor dado de alta después, y en el mes del alta lo compara contra cero', async () => {
+    const pedro = await crearProfesorDeTest({ nombre: 'Pedro', apellido: 'Luna' }, '2026-04-03');
+
+    const marzo = await get('/api/tablero?periodo=2026-03');
+    const abril = await get('/api/tablero?periodo=2026-04');
+
+    const sinAsistencias = { asistencias: 0, montoCalculado: 0, liquidacion: null };
+    expect(marzo.json().profesores).toEqual([
+      {
+        profesor: { id: erik.id, nombre: 'Erik', apellido: 'Zapata' },
+        asistencias: 2,
+        montoCalculado: 1400,
+        liquidacion: null,
+        asistenciasMesAnterior: 1,
+      },
+      {
+        profesor: { id: iaru.id, nombre: 'Iaru', apellido: 'Speroni' },
+        asistencias: 1,
+        montoCalculado: 780,
+        liquidacion: null,
+        asistenciasMesAnterior: 0,
+      },
+    ]);
+    expect(abril.json().profesores).toEqual([
+      { profesor: { id: pedro.id, nombre: 'Pedro', apellido: 'Luna' }, ...sinAsistencias, asistenciasMesAnterior: 0 },
+      { profesor: { id: iaru.id, nombre: 'Iaru', apellido: 'Speroni' }, ...sinAsistencias, asistenciasMesAnterior: 1 },
+      { profesor: { id: erik.id, nombre: 'Erik', apellido: 'Zapata' }, ...sinAsistencias, asistenciasMesAnterior: 2 },
+    ]);
+  });
+
   it('suma el monto guardado de una liquidación cerrada aunque cambie la asistencia de otro profesor abierto', async () => {
     await app.inject({
       method: 'POST',
@@ -314,22 +344,7 @@ describe('GET /api/tablero', () => {
         cobrado: 0,
       })),
       ingresosPorMedio: [],
-      profesores: [
-        {
-          profesor: { id: iaru.id, nombre: 'Iaru', apellido: 'Speroni' },
-          asistencias: 0,
-          montoCalculado: 0,
-          liquidacion: null,
-          asistenciasMesAnterior: 0,
-        },
-        {
-          profesor: { id: erik.id, nombre: 'Erik', apellido: 'Zapata' },
-          asistencias: 0,
-          montoCalculado: 0,
-          liquidacion: null,
-          asistenciasMesAnterior: 0,
-        },
-      ],
+      profesores: [],
       alumnosPorEstado: { vigente: 1, por_vencer: 1, sin_clases: 1, vencido: 1, sin_pack: 1 },
     });
   });
@@ -586,6 +601,36 @@ describe('GET /api/tablero/profesores/:id', () => {
       { periodo: '2026-03', monto: 1500 },
       { periodo: '2026-04', monto: 0 },
     ]);
+  });
+
+  it('la ficha de un mes anterior al alta responde en cero', async () => {
+    const pedro = await crearProfesorDeTest({ nombre: 'Pedro', apellido: 'Luna' }, '2026-04-03');
+
+    const respuesta = await get(`/api/tablero/profesores/${pedro.id}?periodo=2026-03`);
+
+    expect(respuesta.statusCode).toBe(200);
+    expect(respuesta.json()).toEqual({
+      periodo: '2026-03',
+      profesor: { id: pedro.id, nombre: 'Pedro', apellido: 'Luna', aliasCbu: null, porcentajeBp: 5000 },
+      liquidacion: null,
+      montoCalculado: 0,
+      clasesDictadas: 0,
+      clasesCanceladas: 0,
+      asistencias: 0,
+      alumnosDistintos: 0,
+      suplenciasDadas: 0,
+      suplenciasRecibidas: 0,
+      sueldoPorMes: [
+        { periodo: '2025-10', monto: 0 },
+        { periodo: '2025-11', monto: 0 },
+        { periodo: '2025-12', monto: 0 },
+        { periodo: '2026-01', monto: 0 },
+        { periodo: '2026-02', monto: 0 },
+        { periodo: '2026-03', monto: 0 },
+      ],
+      porHorario: [],
+      clases: [],
+    });
   });
 
   it('muestra la liquidación cerrada y el monto calculado por separado', async () => {

@@ -26,6 +26,7 @@ import { asistencia, clase as tablaClase, liquidacion, profesor as tablaProfesor
 import { registrarAsistencia } from '../../asistencias/asistencias.service.ts';
 import { actualizarHorario, listarHorarios } from '../../horarios/horarios.service.ts';
 import { registrarPago } from '../../pagos/pagos.service.ts';
+import { actualizarProfesor } from '../../profesores/profesores.service.ts';
 
 const CINCO_DE_ABRIL = new Date('2026-04-05T15:00:00Z');
 
@@ -116,6 +117,65 @@ describe('GET /api/liquidaciones', () => {
           montoCalculado: 0,
           liquidacion: null,
         },
+        {
+          profesor: { id: erik.id, nombre: 'Erik', apellido: 'Zapata' },
+          asistencias: 3,
+          montoCalculado: 2050,
+          liquidacion: null,
+        },
+      ],
+    });
+  });
+
+  it('lista a un profesor desde el mes de su alta, aunque sea el último día, y no antes', async () => {
+    const pedro = await crearProfesorDeTest({ nombre: 'Pedro', apellido: 'Luna' }, '2026-04-03');
+    const vera = await crearProfesorDeTest({ nombre: 'Vera', apellido: 'Ponce' }, '2026-03-31');
+
+    const marzo = await get('/api/liquidaciones?periodo=2026-03');
+    const abril = await get('/api/liquidaciones?periodo=2026-04');
+
+    const sinAsistencias = { asistencias: 0, montoCalculado: 0, liquidacion: null };
+    expect(marzo.json()).toEqual({
+      periodo: '2026-03',
+      items: [
+        { profesor: { id: vera.id, nombre: 'Vera', apellido: 'Ponce' }, ...sinAsistencias },
+        { profesor: { id: iaru.id, nombre: 'Iaru', apellido: 'Speroni' }, ...sinAsistencias },
+        {
+          profesor: { id: erik.id, nombre: 'Erik', apellido: 'Zapata' },
+          asistencias: 3,
+          montoCalculado: 2050,
+          liquidacion: null,
+        },
+      ],
+    });
+    expect(abril.json()).toEqual({
+      periodo: '2026-04',
+      items: [
+        { profesor: { id: pedro.id, nombre: 'Pedro', apellido: 'Luna' }, ...sinAsistencias },
+        { profesor: { id: vera.id, nombre: 'Vera', apellido: 'Ponce' }, ...sinAsistencias },
+        { profesor: { id: iaru.id, nombre: 'Iaru', apellido: 'Speroni' }, ...sinAsistencias },
+        { profesor: { id: erik.id, nombre: 'Erik', apellido: 'Zapata' }, ...sinAsistencias },
+      ],
+    });
+  });
+
+  it('un profesor dado de baja sale en el mes en que tuvo asistencias y no en los otros', async () => {
+    await actualizarProfesor(erik.id, { activo: false }, '2026-04-05');
+
+    const enero = await get('/api/liquidaciones?periodo=2026-01');
+    const marzo = await get('/api/liquidaciones?periodo=2026-03');
+
+    const deIaru = {
+      profesor: { id: iaru.id, nombre: 'Iaru', apellido: 'Speroni' },
+      asistencias: 0,
+      montoCalculado: 0,
+      liquidacion: null,
+    };
+    expect(enero.json()).toEqual({ periodo: '2026-01', items: [deIaru] });
+    expect(marzo.json()).toEqual({
+      periodo: '2026-03',
+      items: [
+        deIaru,
         {
           profesor: { id: erik.id, nombre: 'Erik', apellido: 'Zapata' },
           asistencias: 3,
@@ -221,6 +281,24 @@ describe('POST /api/liquidaciones', () => {
 
     expect(respuesta.statusCode).toBe(422);
     expect(respuesta.json()).toEqual({ error: 'La liquidación de 2026-03 de Erik Zapata ya está cerrada' });
+  });
+
+  it('no cierra un mes anterior al alta del profesor, y sí el mes del alta', async () => {
+    const pedro = await crearProfesorDeTest({ nombre: 'Pedro', apellido: 'Luna' }, '2026-03-31');
+
+    const antesDelAlta = await cerrar('2026-02', 0, app, cookieAdmin, pedro);
+    const mesDelAlta = await cerrar('2026-03', 0, app, cookieAdmin, pedro);
+
+    expect(antesDelAlta.statusCode).toBe(422);
+    expect(antesDelAlta.json()).toEqual({ error: 'El profesor todavía no estaba dado de alta en 2026-02' });
+    expect(mesDelAlta.statusCode).toBe(201);
+    expect(mesDelAlta.json()).toEqual({
+      id: expect.any(Number),
+      profesorId: pedro.id,
+      periodo: '2026-03',
+      monto: 0,
+      pagadoEn: null,
+    });
   });
 
   it('no cierra un mes que todavía no terminó', async () => {

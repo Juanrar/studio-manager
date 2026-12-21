@@ -81,6 +81,10 @@ export async function listarProfesores(incluirInactivos: boolean, hoy: FechaDia)
   return repo.listar(db, incluirInactivos, hoy);
 }
 
+export async function idsDadosDeAltaAntesDe(ej: Ejecutor, dia: FechaDia): Promise<Set<number>> {
+  return new Set(await repo.idsConPorcentajeAntesDe(ej, dia));
+}
+
 export async function agregarPorcentaje(
   profesorId: number,
   datos: NuevoPorcentajeInput,

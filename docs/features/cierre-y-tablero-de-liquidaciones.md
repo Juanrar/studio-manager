@@ -59,6 +59,7 @@ El orden es horario, clases, profesor y después pagos o asistencias. Una operac
 | `actualizarClase`, cancelar, y `borrarClaseUnica` | clase `for update` | No hace falta: rechazan una clase con asistencias |
 | `actualizarHorario` | horario `for update`, sus clases `for update`, los dos profesores `for key share`, asistencias de cada clase | No hace falta: solo toca clases que no empezaron |
 | `agregarPorcentaje` | profesor `for update`, asistencias desde `vigenteDesde` | No hace falta: rige desde hoy o después |
+| `crearHorario` con `claseId` | profesor `for key share` (lo toma la clave foránea al insertar el horario), clase `for update` | No hace falta: no cambia quién da la clase ni su fecha, y no toca asistencias |
 
 Un mes se cierra recién desde el día 1 del siguiente, así que las clases de hoy en adelante nunca son de un mes que se puede cerrar.
 
@@ -68,6 +69,7 @@ Por qué el cierre no agrega un deadlock:
 - `for key share` no choca con `for key share`. Dos suplencias cruzadas, una de Erik a Iaru y otra de Iaru a Erik, no se esperan entre sí, aunque haya un cierre esperando a alguno de los dos.
 - Una suplencia puede tener a Erik y esperar a Iaru. A Iaru lo puede tener un cierre, que no espera a nadie, o `agregarPorcentaje`, que espera solo asistencias de clases de Iaru. Quien cambia esas asistencias bloquea antes al profesor de la clase, así que nadie las tiene mientras `agregarPorcentaje` tiene a Iaru.
 - `registrarAsistencia` ahora bloquea al profesor antes que los pagos, y antes era al revés. Ninguna otra operación tiene un pago y espera a un profesor.
+- `crearHorario` con `claseId` va al revés del orden: tiene al profesor y espera la clase. No hay deadlock porque quien tiene una clase pide al profesor solo con `for key share`, que no choca con el suyo. Un `for update` del profesor pedido con una clase bloqueada sí lo crearía. Por eso `bloquearProfesor` se llama solo sin clases bloqueadas, como hacen el cierre y `agregarPorcentaje`.
 
 Se comprobó además con una prueba de estrés que no quedó en el repositorio: 120 rondas con diez operaciones a la vez sobre dos profesores (un alta, dos borrados, dos suplencias cruzadas, los dos cierres, dos porcentajes nuevos y un cambio de horario). No hubo deadlocks ni otros errores que no fueran 422, y todos los montos cerrados coincidieron con sus asistencias. Con `verificarMesAbierto` sin el bloqueo, la misma prueba dio 6 montos que no coincidían.
 
@@ -92,10 +94,29 @@ Después del arreglo, el `POST` lleva el `monto` confirmado (en el esquema de `p
 
 Hoy `liquidaciones.service.ts:28` lista a todos los activos y a los inactivos con asistencias. Pedro, dado de alta el 3 de diciembre, aparece en noviembre con $0 y "sin cerrar" en `/api/liquidaciones`, en `/api/tablero` y en Liquidar, que muestra "1 de 2 profesores pagados". También aparece en junio de 2025. La API deja cerrar su noviembre por $0.
 
-- [ ] Test: con Pedro dado de alta el 3 de diciembre, la liquidación de noviembre no lo lista y la de diciembre sí.
-- [ ] Test: el tablero de noviembre no lo lista.
-- [ ] Test: cerrar su noviembre responde 422.
-- [ ] `liquidaciones.md:19` ("El resumen muestra a todos los profesores activos, aunque no tengan asistencias") dice la regla nueva.
+- [x] Test: con Pedro dado de alta el 3 de diciembre, la liquidación de noviembre no lo lista y la de diciembre sí.
+- [x] Test: el tablero de noviembre no lo lista.
+- [x] Test: cerrar su noviembre responde 422.
+- [x] `liquidaciones.md:19` ("El resumen muestra a todos los profesores activos, aunque no tengan asistencias") dice la regla nueva.
+
+#### Cambios al plan (2026-12-21)
+
+- Los tests usan abril y marzo de 2026 en lugar de diciembre y noviembre, porque el reloj de esos archivos es el 5 de abril de 2026. Cubren también un alta el último día del mes, que cuenta para ese mes. `crearProfesorDeTest` acepta el día de alta como segundo parámetro.
+- La regla del alta sale de una sola función, `idsDadosDeAltaAntesDe(ej, dia)` de `profesores.service.ts`: los profesores con algún porcentaje vigente desde antes de ese día. Eso equivale a comparar el primer porcentaje, y un porcentaje posterior no cambia el resultado.
+- El test del tablero de enero de 1900 esperaba a Erik y a Iaru, dados de alta el 2026-01-01. Con la regla nueva la lista sale vacía.
+- Si el mes ya está cerrado, el cierre lo dice antes de mirar el alta. Un mes anterior al alta que se cerró por $0 antes de este arreglo sigue en la base, pero deja de listarse. No suma nada a los sueldos.
+
+Qué responde cada lugar en un mes anterior al alta:
+
+| Lugar | Respuesta |
+|---|---|
+| `GET /api/liquidaciones` | No lista al profesor |
+| `GET /api/tablero`, y con él Resumen, Liquidar y Estadísticas | No lista al profesor |
+| Comparación con el mes anterior | En el mes del alta, `asistenciasMesAnterior` es 0 |
+| `POST /api/liquidaciones` | 422 "El profesor todavía no estaba dado de alta en 2026-11" |
+| `GET /api/liquidaciones/detalle` | Lista vacía, sin cambios: no hay asistencias anteriores al alta |
+| `GET /api/tablero/profesores/:id` | 200 sin sueldo ni clases dictadas, sin cambios. El profesor existe, y `sueldoPorMes` necesita los seis meses para el gráfico, con 0 en los anteriores al alta. Las suplencias recibidas siguen contando por el titular actual del horario |
+| CSV | La web lo arma con la ficha del profesor elegido en la lista, así que no se puede descargar |
 
 ### Tarea 4: "Por horario" muestra el horario de hoy en meses pasados (C17)
 
@@ -129,9 +150,11 @@ Después del arreglo, una celda de texto que empieza con `=`, `+`, `-`, `@`, tab
 | `features/liquidaciones/test/liquidar.test.tsx`, monto en el `POST` y 422 | Dejar de mandar el monto, no mostrar el error, o volver a pedir el tablero solo si el cierre salió bien |
 | `features/liquidaciones/test/liquidar.test.tsx`, otra persona ya cerró el mes | Dejar confirmar de nuevo un mes cerrado |
 | `features/liquidaciones/test/liquidar.test.tsx`, error de la API en el diálogo | Cerrar el diálogo antes de la respuesta, o guardar el error de un intento cancelado |
-| `modules/liquidaciones/test/liquidaciones.test.ts`, profesor dado de alta después | Volver a listar a todos los activos |
+| `modules/liquidaciones/test/liquidaciones.test.ts`, profesor dado de alta después | Volver a listar a todos los activos, o dejar afuera a quien se dio de alta el último día del mes |
+| `modules/liquidaciones/test/liquidaciones.test.ts`, profesor dado de baja con asistencias en el mes | Filtrar solo por activo y alta, y perder el sueldo de alguien que ya no trabaja |
 | `modules/tablero/test/tablero.test.ts`, tablero sin el profesor nuevo | Filtrar en liquidaciones y no en el tablero |
-| `modules/liquidaciones/test/liquidaciones.test.ts`, cierre antes del alta | Dejar cerrar un mes anterior al alta |
+| `modules/tablero/test/tablero.test.ts`, ficha de un mes anterior al alta | Suponer que el profesor está siempre en el resumen del mes |
+| `modules/liquidaciones/test/liquidaciones.test.ts`, cierre antes del alta | Dejar cerrar un mes anterior al alta, o rechazar también el mes del alta |
 | `modules/tablero/test/tablero.test.ts`, rótulo de un mes pasado | Volver a leer el estilo y el día del horario |
 | `modules/tablero/test/tablero.test.ts`, cambio a mitad de mes | Agrupar solo por horario |
 | `modules/tablero/test/tablero.test.ts`, hora de un mes pasado | Volver a leer la hora del horario |
@@ -141,4 +164,4 @@ Después del arreglo, una celda de texto que empieza con `=`, `+`, `-`, `@`, tab
 ## Verificación final
 
 - `pnpm test` y `pnpm typecheck` en todo el repositorio.
-- Skill `verify` con `pnpm mirar "/liquidaciones?periodo=:periodo" "/liquidaciones/:profesor" --rol admin`.
+- Skill `verify` con `pnpm mirar "/liquidaciones?periodo=:periodo" "/liquidaciones/:profesor" --rol admin`. La profesora de ejemplo se da de alta el día de la corrida: `/liquidaciones/:profesor` abre el mes anterior y muestra "Ese profesor no tiene datos en este mes.".

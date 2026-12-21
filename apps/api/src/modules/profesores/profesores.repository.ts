@@ -113,6 +113,14 @@ export async function buscarPorcentajeVigente(
   return fila?.porcentajeBp ?? null;
 }
 
+export async function idsConPorcentajeAntesDe(ej: Ejecutor, dia: FechaDia): Promise<number[]> {
+  const filas = await ej
+    .selectDistinct({ profesorId: porcentajeProfesor.profesorId })
+    .from(porcentajeProfesor)
+    .where(lt(porcentajeProfesor.vigenteDesde, dia));
+  return filas.map((fila) => fila.profesorId);
+}
+
 export async function buscarVigenciaSiguiente(
   ej: Ejecutor,
   profesorId: number,
