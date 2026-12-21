@@ -1,3 +1,4 @@
+import { eq, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { Alumno, Asistencia, Pack, Profesor, UsuarioPublico } from '@studio/shared';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -10,6 +11,7 @@ import {
   loguear,
   relojFijo,
 } from '../../../../test/app.ts';
+import { esperarConsultasBloqueadas } from '../../../../test/bloqueos.ts';
 import { levantarBaseDeTest, type BaseDeTest } from '../../../../test/db.ts';
 import {
   crearAlumnoDeTest,
@@ -19,6 +21,8 @@ import {
   crearPackDeTest,
   crearProfesorDeTest,
 } from '../../../../test/fabricas.ts';
+import { db } from '../../../db/client.ts';
+import { asistencia, clase as tablaClase, liquidacion, profesor as tablaProfesor } from '../../../db/schema.ts';
 import { registrarAsistencia } from '../../asistencias/asistencias.service.ts';
 import { actualizarHorario, listarHorarios } from '../../horarios/horarios.service.ts';
 import { registrarPago } from '../../pagos/pagos.service.ts';
@@ -90,11 +94,11 @@ function get(url: string, cookie = cookieAdmin) {
   return app.inject({ method: 'GET', url, headers: { cookie } });
 }
 
-function cerrar(periodo: string, appCierre = app, cookie = cookieAdmin) {
+function cerrar(periodo: string, appCierre = app, cookie = cookieAdmin, profesor = erik) {
   return appCierre.inject({
     method: 'POST',
     url: '/api/liquidaciones',
-    payload: { profesorId: erik.id, periodo },
+    payload: { profesorId: profesor.id, periodo },
     headers: { cookie },
   });
 }
@@ -233,6 +237,167 @@ describe('con el mes liquidado', () => {
 
     expect(respuesta.statusCode).toBe(422);
     expect(respuesta.json()).toEqual(MENSAJE);
+  });
+});
+
+describe('un cierre y un cambio de asistencias al mismo tiempo', () => {
+  type Respuesta = ReturnType<typeof get>;
+
+  function anotarAJoaquinEl3() {
+    return app.inject({
+      method: 'POST',
+      url: `/api/clases/${clase3DeMarzo.id}/asistencias`,
+      payload: { alumnoId: joaquin.id, cobrar: { packId: claseSuelta.id, medio: 'efectivo' } },
+      headers: { cookie: cookieAdmin },
+    });
+  }
+
+  function borrarLaDeMartinaEl10() {
+    return app.inject({
+      method: 'DELETE',
+      url: `/api/asistencias/${asistenciaDeMartinaEl10.id}`,
+      headers: { cookie: cookieAdmin },
+    });
+  }
+
+  function pasarLaDel10AIaru() {
+    return app.inject({
+      method: 'PATCH',
+      url: `/api/clases/${clase10DeMarzo.id}`,
+      payload: { profesorId: iaru.id },
+      headers: { cookie: cookieAdmin },
+    });
+  }
+
+  async function detalleDeMarzo(profesor: Profesor) {
+    return (await get(`/api/liquidaciones/detalle?profesorId=${profesor.id}&periodo=2026-03`)).json();
+  }
+
+  async function lanzarDuranteElCierreDe(profesor: Profesor, monto: number, operacion: () => Respuesta) {
+    let respuesta: Respuesta | undefined;
+    await db.transaction(async (cierre) => {
+      await cierre.select({ id: tablaProfesor.id }).from(tablaProfesor).where(eq(tablaProfesor.id, profesor.id)).for('update');
+      respuesta = operacion();
+      await Promise.race([respuesta, esperarConsultasBloqueadas(1)]);
+      await cierre
+        .insert(liquidacion)
+        .values({ profesorId: profesor.id, periodo: '2026-03-01', monto, registradoPor: recepcion.id });
+    });
+    return (await respuesta)!;
+  }
+
+  const marzoDeErikSinCambios = () => ({
+    items: [
+      { claseId: clase3DeMarzo.id, fecha: '2026-03-03', estilo: 'Hip-Hop', asistentes: 1, monto: 650 },
+      { claseId: clase10DeMarzo.id, fecha: '2026-03-10', estilo: 'Hip-Hop', asistentes: 2, monto: 1400 },
+    ],
+  });
+
+  it('un cierre que llega mientras se borra una asistencia espera y cierra por las que quedaron', async () => {
+    let cierre: Respuesta | undefined;
+
+    await db.transaction(async (borrado) => {
+      await borrado.select({ id: tablaProfesor.id }).from(tablaProfesor).where(eq(tablaProfesor.id, erik.id)).for('key share');
+      await borrado.delete(asistencia).where(eq(asistencia.id, asistenciaDeMartinaEl10.id));
+      cierre = cerrar('2026-03');
+      await Promise.race([cierre, esperarConsultasBloqueadas(1)]);
+    });
+
+    const respuesta = (await cierre)!;
+    expect(respuesta.statusCode).toBe(201);
+    expect(respuesta.json()).toEqual({
+      id: expect.any(Number),
+      profesorId: erik.id,
+      periodo: '2026-03',
+      monto: 1400,
+      pagadoEn: null,
+    });
+  });
+
+  it('una asistencia que se registra durante el cierre responde 422 y no queda anotada', async () => {
+    const respuesta = await lanzarDuranteElCierreDe(erik, 2050, anotarAJoaquinEl3);
+
+    expect(respuesta.statusCode).toBe(422);
+    expect(respuesta.json()).toEqual({ error: 'La liquidación de 2026-03 de Erik Zapata ya está cerrada' });
+    expect(await detalleDeMarzo(erik)).toEqual(marzoDeErikSinCambios());
+  });
+
+  it('una asistencia que se borra durante el cierre responde 422 y sigue anotada', async () => {
+    const respuesta = await lanzarDuranteElCierreDe(erik, 2050, borrarLaDeMartinaEl10);
+
+    expect(respuesta.statusCode).toBe(422);
+    expect(respuesta.json()).toEqual({ error: 'La liquidación de 2026-03 de Erik Zapata ya está cerrada' });
+    expect(await detalleDeMarzo(erik)).toEqual(marzoDeErikSinCambios());
+  });
+
+  it('una suplencia que se carga durante el cierre del profesor que tenía la clase responde 422 y no la cambia', async () => {
+    const respuesta = await lanzarDuranteElCierreDe(erik, 2050, pasarLaDel10AIaru);
+
+    expect(respuesta.statusCode).toBe(422);
+    expect(respuesta.json()).toEqual({ error: 'La liquidación de 2026-03 de Erik Zapata ya está cerrada' });
+    expect(await detalleDeMarzo(erik)).toEqual(marzoDeErikSinCambios());
+    expect(await detalleDeMarzo(iaru)).toEqual({ items: [] });
+  });
+
+  it('una suplencia que se carga durante el cierre del suplente responde 422 y no la cambia', async () => {
+    const respuesta = await lanzarDuranteElCierreDe(iaru, 0, pasarLaDel10AIaru);
+
+    expect(respuesta.statusCode).toBe(422);
+    expect(respuesta.json()).toEqual({ error: 'La liquidación de 2026-03 de Iaru Speroni ya está cerrada' });
+    expect(await detalleDeMarzo(erik)).toEqual(marzoDeErikSinCambios());
+    expect(await detalleDeMarzo(iaru)).toEqual({ items: [] });
+  });
+
+  it('una asistencia que se borra mientras su clase pasa a un profesor con el mes cerrado responde 422 y sigue anotada', async () => {
+    let borrado: Respuesta | undefined;
+
+    await db.transaction(async (suplencia) => {
+      await suplencia.update(tablaClase).set({ profesorId: iaru.id }).where(eq(tablaClase.id, clase10DeMarzo.id));
+      borrado = borrarLaDeMartinaEl10();
+      await Promise.race([borrado, esperarConsultasBloqueadas(1)]);
+      await suplencia
+        .insert(liquidacion)
+        .values({ profesorId: iaru.id, periodo: '2026-03-01', monto: 1400, registradoPor: recepcion.id });
+    });
+
+    const respuesta = (await borrado)!;
+    expect(respuesta.statusCode).toBe(422);
+    expect(respuesta.json()).toEqual({ error: 'La liquidación de 2026-03 de Iaru Speroni ya está cerrada' });
+    expect(await detalleDeMarzo(iaru)).toEqual({
+      items: [{ claseId: clase10DeMarzo.id, fecha: '2026-03-10', estilo: 'Hip-Hop', asistentes: 2, monto: 1400 }],
+    });
+  });
+
+  it('los cierres de los dos profesores esperan a la suplencia sin trabarse y la clase se paga una sola vez', async () => {
+    let suplencia: Respuesta | undefined;
+    let cierreDeErik: Respuesta | undefined;
+    let cierreDeIaru: Respuesta | undefined;
+
+    await db.transaction(async (test) => {
+      await test.execute(sql`lock table ${tablaClase} in share mode`);
+      suplencia = pasarLaDel10AIaru();
+      await esperarConsultasBloqueadas(1);
+      cierreDeErik = cerrar('2026-03');
+      await Promise.race([cierreDeErik, esperarConsultasBloqueadas(2)]);
+      cierreDeIaru = cerrar('2026-03', app, cookieAdmin, iaru);
+      await Promise.race([cierreDeIaru, esperarConsultasBloqueadas(3)]);
+    });
+
+    expect((await suplencia)!.statusCode).toBe(200);
+    expect((await cierreDeErik)!.json()).toEqual({
+      id: expect.any(Number),
+      profesorId: erik.id,
+      periodo: '2026-03',
+      monto: 650,
+      pagadoEn: null,
+    });
+    expect((await cierreDeIaru)!.json()).toEqual({
+      id: expect.any(Number),
+      profesorId: iaru.id,
+      periodo: '2026-03',
+      monto: 1680,
+      pagadoEn: null,
+    });
   });
 });
 

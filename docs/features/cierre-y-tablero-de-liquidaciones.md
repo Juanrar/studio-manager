@@ -28,12 +28,48 @@ El cierre de una liquidación congela un sueldo. Hoy ese sueldo puede no ser el 
 
 Hoy `cerrarLiquidacion` (`apps/api/src/modules/liquidaciones/liquidaciones.service.ts:57-99`) no abre una transacción ni bloquea nada: lee las asistencias y después inserta la liquidación. Si en el medio se borra o se registra una asistencia de ese profesor y mes, o se registra una suplencia, el monto cerrado no coincide con las asistencias. Con la suplencia, la clase se paga dos veces: 650 a Erik y 780 a Iaru, por una asistencia de 1300.
 
-Después del arreglo, el cierre corre en una transacción que bloquea la fila del profesor (`for update`), lee las asistencias y guarda la liquidación. `verificarMesAbierto`, que usan registrar y borrar una asistencia y cambiar el profesor de una clase, bloquea la fila del profesor con `for share` antes de mirar. Así el cierre y esas operaciones van una después de la otra, y la segunda ve lo que hizo la primera.
+Después del arreglo, el cierre corre en una transacción que bloquea la fila del profesor (`for update`), lee las asistencias y guarda la liquidación. `verificarMesAbierto`, que usan registrar y borrar una asistencia y cambiar el profesor de una clase, bloquea la fila del profesor con `for key share` antes de mirar. Así el cierre y esas operaciones van una después de la otra, y la segunda ve lo que hizo la primera.
 
-Los tests siguen el método de `docs/entorno/tests-api.md` ("Errores y concurrencia"): una transacción del test toma el bloqueo, y adentro la operación corre con `lock_timeout` y tiene que fallar con `55P03`.
+Los tests son de carrera, con `esperarConsultasBloqueadas` (`docs/entorno/tests-api.md`, "Errores y concurrencia"). Una transacción del test hace de cierre, de suplencia o de borrado, la app corre la otra operación, y al final se miran la respuesta y los datos.
 
-- [ ] Test: con la fila del profesor bloqueada `for share` por una transacción del test, cerrar su liquidación falla con `55P03`.
-- [ ] Test: con la fila del profesor bloqueada `for update` por una transacción del test, registrar una asistencia, borrarla y cambiar el profesor de una clase de ese mes fallan con `55P03`.
+- [x] Test: un cierre que llega mientras se borra una asistencia espera y cierra por las asistencias que quedaron.
+- [x] Test: registrar una asistencia, borrarla o cambiar el profesor de una clase durante el cierre de ese profesor responde 422 y no cambia nada. Lo mismo al cambiar el profesor durante el cierre del suplente.
+- [x] Test: borrar una asistencia mientras su clase pasa a un profesor con el mes cerrado responde 422 y la asistencia sigue anotada.
+- [x] Test: los cierres de los dos profesores de una suplencia esperan a que termine, ninguno falla por deadlock y la clase se paga una sola vez.
+
+#### Cambios al plan (2026-12-21)
+
+- El plan pedía `for share` en `verificarMesAbierto`. Se usa `for key share`, que ya toma `porcentajeVigente`. Choca con el `for update` del cierre, que es lo que hace falta. `for share` choca además con editar los datos del profesor, sin ninguna ventaja.
+- El plan pedía tests con `lock_timeout` y `55P03`. No sirven para registrar ni para la suplencia: las dos ya esperaban la fila del profesor en `porcentajeVigente`, después de mirar si el mes estaba abierto, así que darían `55P03` también sin el arreglo. Lo que importa es que el bloqueo va antes de mirar. Además, los services abren su propia transacción y el test no puede ponerle un `lock_timeout`.
+- `borrarAsistencia` bloquea también la clase, como el resto. Sin eso leía el profesor de la clase, una suplencia la pasaba a otro profesor, ese otro cerraba el mes, y el borrado miraba solo el mes del primero.
+- `actualizarClase` ya no bloquea aparte al profesor anterior. Si cambia el profesor, lo bloquea `verificarMesAbierto`; si cambia solo la fecha, el profesor es el mismo y lo bloquea `porcentajeVigente`. Los dos van antes de actualizar las asistencias.
+- `bloquearCambiosDePorcentaje` pasó a llamarse `bloquearProfesorCompartido`, porque ahora también frena el cierre. `bloquearProfesor` es el `for update` que comparten el cierre y `agregarPorcentaje`.
+
+#### Orden de bloqueos
+
+El orden es horario, clases, profesor y después pagos o asistencias. Una operación que no usa una de esas filas la saltea.
+
+| Operación | Qué bloquea, en orden | ¿Mira si el mes está abierto? |
+|---|---|---|
+| `cerrarLiquidacion` | profesor `for update` | Lo cierra |
+| `registrarAsistencia` | clase `for update`, profesor `for key share`, pagos del alumno `for update`, y el alumno si se cobra en el acto | Sí |
+| `borrarAsistencia` | clase `for update`, profesor `for key share`, la asistencia al borrarla | Sí |
+| `actualizarClase`, cambio de profesor | clase `for update`, profesor anterior y después el nuevo `for key share`, asistencias de la clase | Sí, el de los dos |
+| `actualizarClase`, cambio de fecha | clase `for update`, profesor `for key share`, asistencias de la clase | No hace falta: solo toca clases de hoy en adelante |
+| `actualizarClase`, cancelar, y `borrarClaseUnica` | clase `for update` | No hace falta: rechazan una clase con asistencias |
+| `actualizarHorario` | horario `for update`, sus clases `for update`, los dos profesores `for key share`, asistencias de cada clase | No hace falta: solo toca clases que no empezaron |
+| `agregarPorcentaje` | profesor `for update`, asistencias desde `vigenteDesde` | No hace falta: rige desde hoy o después |
+
+Un mes se cierra recién desde el día 1 del siguiente, así que las clases de hoy en adelante nunca son de un mes que se puede cerrar.
+
+Por qué el cierre no agrega un deadlock:
+
+- El cierre bloquea una sola fila de profesor, y no tiene nada bloqueado mientras la espera. Una vez que la tiene no espera clases, pagos ni asistencias: las asistencias las lee sin bloquear. Quien espera al cierre siempre termina pasando.
+- `for key share` no choca con `for key share`. Dos suplencias cruzadas, una de Erik a Iaru y otra de Iaru a Erik, no se esperan entre sí, aunque haya un cierre esperando a alguno de los dos.
+- Una suplencia puede tener a Erik y esperar a Iaru. A Iaru lo puede tener un cierre, que no espera a nadie, o `agregarPorcentaje`, que espera solo asistencias de clases de Iaru. Quien cambia esas asistencias bloquea antes al profesor de la clase, así que nadie las tiene mientras `agregarPorcentaje` tiene a Iaru.
+- `registrarAsistencia` ahora bloquea al profesor antes que los pagos, y antes era al revés. Ninguna otra operación tiene un pago y espera a un profesor.
+
+Se comprobó además con una prueba de estrés que no quedó en el repositorio: 120 rondas con diez operaciones a la vez sobre dos profesores (un alta, dos borrados, dos suplencias cruzadas, los dos cierres, dos porcentajes nuevos y un cambio de horario). No hubo deadlocks ni otros errores que no fueran 422, y todos los montos cerrados coincidieron con sus asistencias. Con `verificarMesAbierto` sin el bloqueo, la misma prueba dio 6 montos que no coincidían.
 
 ### Tarea 2: la confirmación del cierre muestra un sueldo viejo (L7)
 
@@ -75,8 +111,11 @@ Después del arreglo, una celda de texto que empieza con `=`, `+`, `-`, `@`, tab
 
 | Test | Qué cambio lo rompería |
 |---|---|
-| `modules/liquidaciones/test/liquidaciones.test.ts`, cierre con el profesor bloqueado | Sacar la transacción o el bloqueo del cierre |
-| `modules/liquidaciones/test/liquidaciones.test.ts`, operaciones con el profesor bloqueado | Sacar el bloqueo de `verificarMesAbierto` |
+| `modules/liquidaciones/test/liquidaciones.test.ts`, cierre mientras se borra una asistencia | Sacar la transacción o el bloqueo del cierre, o pasarlo a `for no key update` |
+| `modules/liquidaciones/test/liquidaciones.test.ts`, registrar, borrar o cambiar el profesor durante el cierre | Sacar el bloqueo de `verificarMesAbierto`, o ponerlo después de mirar si el mes está cerrado |
+| `modules/liquidaciones/test/liquidaciones.test.ts`, cambiar el profesor durante el cierre del suplente | Mirar solo el mes del profesor anterior |
+| `modules/liquidaciones/test/liquidaciones.test.ts`, borrar mientras la clase cambia de profesor | Leer el profesor de la clase sin bloquearla |
+| `modules/liquidaciones/test/liquidaciones.test.ts`, cierres de los dos profesores durante una suplencia | Sacar el bloqueo del cierre o el de `verificarMesAbierto` |
 | `modules/liquidaciones/test/liquidaciones.test.ts`, monto distinto | Volver a congelar el monto calculado sin compararlo |
 | `features/liquidaciones/test/liquidar.test.tsx`, monto en el `POST` y 422 | Dejar de mandar el monto, o no mostrar el error |
 | `modules/liquidaciones/test/liquidaciones.test.ts`, profesor dado de alta después | Volver a listar a todos los activos |

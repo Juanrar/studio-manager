@@ -5,7 +5,7 @@ import { finDelHorizonte, lunesDe, sumarDias, yaEmpezo, type FechaDia, type Mome
 import { sinIndefinidos } from '../../lib/objetos.ts';
 import { esViolacionCheck } from '../../lib/postgres.ts';
 import { verificarMesAbierto } from '../liquidaciones/liquidaciones.service.ts';
-import { bloquearCambiosDePorcentaje, porcentajeVigente, verificarProfesorActivo } from '../profesores/profesores.service.ts';
+import { bloquearProfesorCompartido, porcentajeVigente, verificarProfesorActivo } from '../profesores/profesores.service.ts';
 import * as repo from './clases.repository.ts';
 
 export async function listarClases(desde: FechaDia, hasta: FechaDia, hoy: FechaDia): Promise<ClasesDelRango> {
@@ -53,7 +53,6 @@ export async function actualizarClase(id: number, datos: ActualizarClaseInput, h
       if (profesorId !== actual.profesorTitularId) await verificarProfesorActivo(tx, profesorId);
     }
     if (cambiaElProfesor || fecha !== actual.fecha) {
-      await bloquearCambiosDePorcentaje(tx, actual.profesorId);
       const porcentajeBp = await porcentajeVigente(tx, profesorId, fecha);
       await repo.actualizarPorcentajeDeAsistencias(tx, id, porcentajeBp);
     }
@@ -134,7 +133,7 @@ export async function seguirAlHorario(
     }
     await repo.copiarDelHorario(ej, clase.id, fecha);
     if (nuevo.profesorId !== clase.profesorId || fecha !== clase.fecha) {
-      await bloquearCambiosDePorcentaje(ej, clase.profesorId);
+      await bloquearProfesorCompartido(ej, clase.profesorId);
       await repo.actualizarPorcentajeDeAsistencias(ej, clase.id, await porcentajeVigente(ej, nuevo.profesorId, fecha));
     }
   }

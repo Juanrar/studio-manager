@@ -87,9 +87,7 @@ export async function agregarPorcentaje(
   hoy: FechaDia,
 ): Promise<PorcentajeProfesor> {
   return db.transaction(async (tx) => {
-    if (!(await repo.bloquearParaCambiarPorcentaje(tx, profesorId))) {
-      throw new NoEncontradoError(`No existe el profesor ${profesorId}`);
-    }
+    await bloquearProfesor(tx, profesorId);
     if (datos.vigenteDesde < hoy) {
       throw new ReglaDeNegocioError(
         `Un porcentaje nuevo rige desde hoy o desde un día posterior: el ${datos.vigenteDesde} ya pasó`,
@@ -126,12 +124,16 @@ export async function listarPorcentajes(profesorId: number): Promise<PorcentajeP
   return repo.listarPorcentajes(db, profesorId);
 }
 
-export async function bloquearCambiosDePorcentaje(ej: Ejecutor, profesorId: number): Promise<void> {
-  await repo.bloquearParaLeerPorcentaje(ej, profesorId);
+export async function bloquearProfesor(ej: Ejecutor, id: number): Promise<void> {
+  if (!(await repo.bloquear(ej, id))) throw new NoEncontradoError(`No existe el profesor ${id}`);
+}
+
+export async function bloquearProfesorCompartido(ej: Ejecutor, id: number): Promise<void> {
+  await repo.bloquearCompartido(ej, id);
 }
 
 export async function porcentajeVigente(ej: Ejecutor, profesorId: number, fecha: FechaDia): Promise<number> {
-  await bloquearCambiosDePorcentaje(ej, profesorId);
+  await bloquearProfesorCompartido(ej, profesorId);
   const porcentaje = await repo.buscarPorcentajeVigente(ej, profesorId, fecha);
   if (porcentaje === null) {
     throw new ReglaDeNegocioError(`El profesor no tiene un porcentaje vigente el ${fecha}`);

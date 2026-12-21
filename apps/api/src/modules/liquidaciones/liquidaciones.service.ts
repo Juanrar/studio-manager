@@ -4,7 +4,12 @@ import { aplicarPorcentaje } from '../../lib/dinero.ts';
 import { NoEncontradoError, ReglaDeNegocioError } from '../../lib/errores.ts';
 import { periodoDe, rangoDelPeriodo, type FechaDia, type Periodo } from '../../lib/fechas.ts';
 import { esViolacionUnica } from '../../lib/postgres.ts';
-import { listarProfesores, obtenerProfesor } from '../profesores/profesores.service.ts';
+import {
+  bloquearProfesor,
+  bloquearProfesorCompartido,
+  listarProfesores,
+  obtenerProfesor,
+} from '../profesores/profesores.service.ts';
 import * as repo from './liquidaciones.repository.ts';
 
 function montoDe(asistencias: repo.AsistenciaLiquidable[]): number {
@@ -64,13 +69,16 @@ export async function cerrarLiquidacion(
   if (hoy < hasta) throw new ReglaDeNegocioError(`El período ${periodo} todavía no terminó`);
 
   const profesor = await obtenerProfesor(profesorId, hoy);
-  const asistencias = await repo.listarAsistenciasDelPeriodo(db, desde, hasta, profesorId);
   try {
-    return await repo.insertar(db, {
-      profesorId,
-      periodo: desde,
-      monto: montoDe(asistencias),
-      registradoPor: usuarioId,
+    return await db.transaction(async (tx) => {
+      await bloquearProfesor(tx, profesorId);
+      const asistencias = await repo.listarAsistenciasDelPeriodo(tx, desde, hasta, profesorId);
+      return repo.insertar(tx, {
+        profesorId,
+        periodo: desde,
+        monto: montoDe(asistencias),
+        registradoPor: usuarioId,
+      });
     });
   } catch (error) {
     if (esViolacionUnica(error, 'liquidacion_profesor_periodo_uq')) {
@@ -89,6 +97,7 @@ export async function marcarPagada(id: number, ahora: Date): Promise<Liquidacion
 }
 
 export async function verificarMesAbierto(ej: Ejecutor, profesorId: number, fecha: FechaDia): Promise<void> {
+  await bloquearProfesorCompartido(ej, profesorId);
   const periodo = periodoDe(fecha);
   const cerrada = await repo.buscarCerrada(ej, profesorId, `${periodo}-01`);
   if (cerrada !== null) {

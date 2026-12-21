@@ -52,12 +52,12 @@ export async function existe(ej: Ejecutor, id: number): Promise<boolean> {
   return fila !== undefined;
 }
 
-export async function bloquearParaCambiarPorcentaje(ej: Ejecutor, id: number): Promise<boolean> {
+export async function bloquear(ej: Ejecutor, id: number): Promise<boolean> {
   const [fila] = await ej.select({ id: profesor.id }).from(profesor).where(eq(profesor.id, id)).for('update');
   return fila !== undefined;
 }
 
-export async function bloquearParaLeerPorcentaje(ej: Ejecutor, id: number): Promise<void> {
+export async function bloquearCompartido(ej: Ejecutor, id: number): Promise<void> {
   await ej.select({ id: profesor.id }).from(profesor).where(eq(profesor.id, id)).for('key share');
 }
 
