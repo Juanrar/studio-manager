@@ -16,7 +16,15 @@ import { mensajeDeError } from '../../lib/api.ts';
 import { fechaValida } from '../../lib/direccion.ts';
 import { useSesion } from '../auth/api.ts';
 import { formatearDiaYMes, formatearMes, nombreDelDia, nombreDelMes } from '../../lib/formato.ts';
-import { useBorrarClase, useCambiarClase, useCambiarHorario, useClasesDelRango, useCrearClaseUnica, useCrearHorario } from './api.ts';
+import {
+  useBorrarClase,
+  useCambiarClase,
+  useCambiarHorario,
+  useClasesConPedidosPendientes,
+  useClasesDelRango,
+  useCrearClaseUnica,
+  useCrearHorario,
+} from './api.ts';
 import type { Arrastre, Destino } from './arrastre.ts';
 import { AvisoDeCambio, type ContenidoDelAviso } from './AvisoDeCambio.tsx';
 import { EditorDeClase, type Borrador } from './EditorDeClase.tsx';
@@ -104,6 +112,8 @@ type Editor =
   | { modo: 'crear'; borrador: Borrador; ancla: Ancla }
   | { modo: 'cancelada'; clase: Clase; ancla: Ancla };
 
+type AvisoEnPantalla = { id: number; claseId: number | null; contenido: ContenidoDelAviso };
+
 const diaEnTexto = (fecha: string) => nombreDelDia(diaSemanaIso(fecha)).toLowerCase();
 const tituloDe = (clase: { estilo: string; nivel: string | null }) =>
   clase.nivel === null ? clase.estilo : `${clase.estilo} ${clase.nivel}`;
@@ -163,9 +173,22 @@ export function GrillaPage() {
   const columnas = useRef<HTMLDivElement>(null);
   const anclaApretada = useRef<Ancla>({ left: 0, right: 0, top: 0 });
   const [editor, setEditor] = useState<Editor | null>(null);
-  const [aviso, setAviso] = useState<ContenidoDelAviso | null>(null);
-  const cerrarAviso = useCallback(() => setAviso(null), []);
-  const mostrarError = (error: unknown) => setAviso({ tipo: 'error', texto: mensajeDeError(error) });
+  const [avisos, setAvisos] = useState<AvisoEnPantalla[]>([]);
+  const ultimoAviso = useRef(0);
+  const cerrarAviso = useCallback((id: number) => setAvisos((anteriores) => anteriores.filter((aviso) => aviso.id !== id)), []);
+  const mostrar = (contenido: ContenidoDelAviso, claseId: number | null) => {
+    ultimoAviso.current += 1;
+    const id = ultimoAviso.current;
+    setAvisos((anteriores) => [...anteriores, { id, claseId, contenido }]);
+  };
+  const retirarCambiosDe = (claseId: number) =>
+    setAvisos((anteriores) => anteriores.filter((aviso) => aviso.claseId !== claseId));
+  const mostrarCambio = (claseId: number, contenido: ContenidoDelAviso) => {
+    retirarCambiosDe(claseId);
+    mostrar(contenido, claseId);
+  };
+  const mostrarError = (error: unknown) => mostrar({ tipo: 'error', texto: mensajeDeError(error) }, null);
+  const conPedidosPendientes = useClasesConPedidosPendientes();
 
   const cambiarClase = useCambiarClase();
   const crearUnica = useCrearClaseUnica();
@@ -173,85 +196,76 @@ export function GrillaPage() {
   const cambiarHorario = useCambiarHorario();
   const crearHorario = useCrearHorario();
 
-  function cambiarSoloEsta(clase: Clase, datos: ActualizarClaseInput, paraTodas = datos) {
+  function cambiarSoloEsta(clase: Clase, datos: ActualizarClaseInput, paraTodas = datos, profesor?: Clase['profesor']) {
     setEditor(null);
-    const anteriores = anterioresDe(clase, datos);
-    cambiarClase.mutate(
-      { id: clase.id, datos },
-      {
-        onSuccess: () =>
-          setAviso({
-            tipo: 'cambio',
-            texto: `${textoDelCambio(datos.estilo ?? clase.estilo, paraTodas)}, solo esta semana.`,
-            todas:
-              clase.horarioId === null || Object.keys(paraTodas).length === 0
-                ? undefined
-                : {
-                    etiqueta: 'Aplicar a todas las semanas',
-                    hacer: () =>
-                      cambiarHorario.mutate(
-                        { id: clase.horarioId!, datos: { ...comoHorario(paraTodas), desde: lunesDe(clase.fecha) } },
-                        { onError: mostrarError },
-                      ),
-                  },
-            deshacer: () => cambiarClase.mutate({ id: clase.id, datos: anteriores }, { onError: mostrarError }),
-          }),
-        onError: mostrarError,
-      },
+    cambiarClase({ clase, datos, profesor }).then(
+      ({ antes }) =>
+        mostrarCambio(clase.id, {
+          tipo: 'cambio',
+          texto: `${textoDelCambio(datos.estilo ?? clase.estilo, paraTodas)}, solo esta semana.`,
+          todas:
+            clase.horarioId === null || Object.keys(paraTodas).length === 0
+              ? undefined
+              : {
+                  etiqueta: 'Aplicar a todas las semanas',
+                  hacer: () => aplicarAlHorario(clase.horarioId!, { ...comoHorario(paraTodas), desde: lunesDe(clase.fecha) }),
+                },
+          deshacer: () => cambiarSinAviso(clase, anterioresDe(antes, datos)),
+        }),
+      mostrarError,
     );
+  }
+
+  function cambiarSinAviso(clase: Clase, datos: ActualizarClaseInput) {
+    cambiarClase({ clase, datos }).then(() => retirarCambiosDe(clase.id), mostrarError);
+  }
+
+  function aplicarAlHorario(id: number, datos: ActualizarHorarioInput) {
+    cambiarHorario.mutateAsync({ id, datos }).catch(mostrarError);
   }
 
   function quitar(clase: Clase) {
     setEditor(null);
     if (clase.horarioId === null) {
-      const { fecha, horaInicio, horaFin, estilo, nivel } = clase;
-      borrar.mutate(clase.id, {
-        onSuccess: () =>
-          setAviso({
-            tipo: 'cambio',
-            texto: `${estilo} se quitó.`,
-            deshacer: () =>
-              crearUnica.mutate({ fecha, horaInicio, horaFin, estilo, nivel, profesorId: clase.profesor.id }, { onError: mostrarError }),
-          }),
-        onError: mostrarError,
-      });
+      borrar(clase).then(({ fecha, horaInicio, horaFin, estilo, nivel, profesor }) => {
+        mostrarCambio(clase.id, {
+          tipo: 'cambio',
+          texto: `${estilo} se quitó.`,
+          deshacer: () => {
+            crearUnica.mutateAsync({ fecha, horaInicio, horaFin, estilo, nivel, profesorId: profesor.id }).catch(mostrarError);
+          },
+        });
+      }, mostrarError);
       return;
     }
-    cambiarClase.mutate(
-      { id: clase.id, datos: { estado: 'cancelada' } },
-      {
-        onSuccess: () =>
-          setAviso({
-            tipo: 'cambio',
-            texto: `${clase.estilo} no se dicta esta semana.`,
-            todas: {
-              etiqueta: 'Quitar de todas las semanas',
-              hacer: () =>
-                cambiarHorario.mutate(
-                  { id: clase.horarioId!, datos: { activo: false, desde: lunesDe(clase.fecha) } },
-                  { onError: mostrarError },
-                ),
-            },
-            deshacer: () => cambiarClase.mutate({ id: clase.id, datos: { estado: 'programada' } }, { onError: mostrarError }),
-          }),
-        onError: mostrarError,
-      },
+    cambiarClase({ clase, datos: { estado: 'cancelada' } }).then(
+      () =>
+        mostrarCambio(clase.id, {
+          tipo: 'cambio',
+          texto: `${clase.estilo} no se dicta esta semana.`,
+          todas: {
+            etiqueta: 'Quitar de todas las semanas',
+            hacer: () => aplicarAlHorario(clase.horarioId!, { activo: false, desde: lunesDe(clase.fecha) }),
+          },
+          deshacer: () => cambiarSinAviso(clase, { estado: 'programada' }),
+        }),
+      mostrarError,
     );
   }
 
   function agregar(borrador: Borrador) {
     setEditor(null);
     const datos = { ...borrador, nivel: borrador.nivel === '' ? null : borrador.nivel };
-    crearUnica.mutate(datos, {
-      onSuccess: (creada) =>
-        setAviso({
+    crearUnica.mutateAsync(datos).then(
+      (creada) =>
+        mostrarCambio(creada.id, {
           tipo: 'cambio',
           texto: `${datos.estilo} agregada el ${diaEnTexto(datos.fecha)} ${datos.horaInicio}, solo esta semana.`,
           todas: {
             etiqueta: 'Agregar a todas las semanas',
-            hacer: () =>
-              crearHorario.mutate(
-                {
+            hacer: () => {
+              crearHorario
+                .mutateAsync({
                   estilo: datos.estilo,
                   nivel: datos.nivel,
                   diaSemana: diaSemanaIso(datos.fecha),
@@ -260,19 +274,21 @@ export function GrillaPage() {
                   profesorId: datos.profesorId,
                   desde: lunesDe(datos.fecha),
                   claseId: creada.id,
-                },
-                { onError: mostrarError },
-              ),
+                })
+                .catch(mostrarError);
+            },
           },
-          deshacer: () => borrar.mutate(creada.id, { onError: mostrarError }),
+          deshacer: () => {
+            borrar(creada).catch(mostrarError);
+          },
         }),
-      onError: mostrarError,
-    });
+      mostrarError,
+    );
   }
 
-  function guardar(clase: Clase, borrador: Borrador) {
+  function guardar(clase: Clase, borrador: Borrador, profesor: Clase['profesor'] | undefined) {
     const datos: ActualizarClaseInput = { ...borrador, nivel: borrador.nivel === '' ? null : borrador.nivel };
-    cambiarSoloEsta(clase, datos, soloLoCambiado(clase, datos));
+    cambiarSoloEsta(clase, datos, soloLoCambiado(clase, datos), profesor);
   }
 
   function anclaDe(destino: Destino): Ancla {
@@ -446,7 +462,9 @@ export function GrillaPage() {
                     profesorId: editor.clase.profesor.id,
                   }
             }
-            alGuardar={(borrador) => (editor.modo === 'crear' ? agregar(borrador) : guardar(editor.clase, borrador))}
+            alGuardar={(borrador, profesor) =>
+              editor.modo === 'crear' ? agregar(borrador) : guardar(editor.clase, borrador, profesor)
+            }
             alQuitar={() => editor.modo === 'editar' && quitar(editor.clase)}
             alCerrar={() => setEditor(null)}
           />
@@ -463,7 +481,7 @@ export function GrillaPage() {
             onClick={() => {
               const clase = editor.clase;
               setEditor(null);
-              cambiarClase.mutate({ id: clase.id, datos: { estado: 'programada' } }, { onError: mostrarError });
+              cambiarSinAviso(clase, { estado: 'programada' });
             }}
           >
             Volver a dictarla
@@ -471,7 +489,19 @@ export function GrillaPage() {
         </Flotante>
       )}
 
-      {aviso !== null && <AvisoDeCambio aviso={aviso} alCerrar={cerrarAviso} />}
+      {avisos.length > 0 && (
+        <div className="pointer-events-none fixed bottom-6 left-1/2 z-20 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-col items-center gap-2">
+          {avisos.map(({ id, claseId, contenido }) => (
+            <AvisoDeCambio
+              key={id}
+              id={id}
+              aviso={contenido}
+              ocupado={claseId !== null && conPedidosPendientes.includes(claseId)}
+              alCerrar={cerrarAviso}
+            />
+          ))}
+        </div>
+      )}
     </Pagina>
   );
 }

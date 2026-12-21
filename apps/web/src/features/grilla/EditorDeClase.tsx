@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { diaSemanaIso } from '@studio/shared';
+import { diaSemanaIso, type Clase } from '@studio/shared';
 import { Aviso, Boton, BotonIcono, BuscadorDeOpciones, Campo, Entrada, SelectorDeHora, Selector } from '../../components/ui/index.tsx';
 import { nombreDelDia } from '../../lib/formato.ts';
 import { normalizarHora } from '../../lib/hora.ts';
@@ -30,7 +30,7 @@ export function EditorDeClase({
   inicial: Borrador;
   fechas: string[];
   nueva: boolean;
-  alGuardar: (borrador: Borrador) => void;
+  alGuardar: (borrador: Borrador, profesor: Clase['profesor'] | undefined) => void;
   alQuitar: () => void;
   alCerrar: () => void;
 }) {
@@ -53,7 +53,11 @@ export function EditorDeClase({
     const horaFin = normalizarHora(borrador.horaFin);
     if (horaInicio === null || horaFin === null) return setError(null);
     if (aMinutos(horaFin) <= aMinutos(horaInicio)) return setError('La hora de fin tiene que ser posterior a la de inicio');
-    alGuardar({ ...borrador, horaInicio, horaFin, estilo: borrador.estilo.trim(), nivel: borrador.nivel.trim() });
+    const elegido = opciones.find((profesor) => profesor.id === borrador.profesorId);
+    alGuardar(
+      { ...borrador, horaInicio, horaFin, estilo: borrador.estilo.trim(), nivel: borrador.nivel.trim() },
+      elegido && { id: elegido.id, nombre: elegido.nombre, apellido: elegido.apellido },
+    );
   }
 
   return (

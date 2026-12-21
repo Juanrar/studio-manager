@@ -78,10 +78,25 @@ Hoy `GrillaPage.tsx:168-189` pasa los avisos y los errores en las opciones de ca
 
 Hay dos efectos más. El `onError` restaura la copia de la grilla tomada antes de los dos cambios, así que Jazz vuelve un momento a su lugar viejo. Y la recarga del `onSettled` de Jazz borra el cambio optimista de Salsa mientras su pedido sigue pendiente.
 
-Después del arreglo, el aviso o el error de cada cambio se muestra aunque haya otro después. Un error deshace solo la clase que falló. La grilla se recarga cuando no queda ningún cambio pendiente.
+Después del arreglo, el aviso o el error de cada cambio se muestra aunque haya otro después. Un error deshace solo la clase que falló. Una recarga no toca los cambios que siguen pendientes.
 
-- [ ] Test, con respuestas que el test libera a mano en lugar de demoras: mover Salsa y después Jazz, con 422 para Salsa, muestra "No se puede mover", y Jazz no vuelve a su lugar viejo mientras se recarga.
-- [ ] Test: con los dos cambios bien, Salsa no vuelve a su lugar viejo antes de que responda su pedido.
+- [x] Test, con respuestas que el test libera a mano en lugar de demoras: mover Salsa y después Jazz, con 422 para Salsa, muestra "No se puede mover", y Jazz no vuelve a su lugar viejo mientras se recarga.
+- [x] Test: con los dos cambios bien, Salsa no vuelve a su lugar viejo antes de que responda su pedido.
+- [x] Test: el error de Salsa no saca una clase agregada mientras tanto ni devuelve una quitada. Se agregó al implementar, igual que los que siguen.
+- [x] Test: con dos cambios seguidos sobre la misma clase, el segundo pedido sale cuando responde el primero. Si el primero falla, "Deshacer" del segundo vuelve al lugar anterior a los dos, también si se cambió de semana. Antes volvía al lugar que la API había rechazado.
+- [x] Test: con el segundo cambio de la misma clase pendiente, los botones del aviso del primero quedan deshabilitados, y el aviso del segundo lo reemplaza.
+- [x] Test: volver a abrir una clase con el cambio de profesor pendiente muestra el profesor nuevo. Antes mostraba el viejo, y guardar otro cambio lo devolvía.
+- [x] Test: cambiar de semana con un cambio pendiente muestra su aviso, y al volver la clase está en el lugar nuevo antes de recargar.
+- [x] Test: si fallan dos "Aplicar a todas las semanas" seguidos, se ven los dos errores.
+- [x] Test: "Volver a dictarla" saca el aviso de que la clase no se dicta.
+
+Cómo quedó:
+
+- El cambio optimista ya no se escribe en la caché. `useClasesDelRango` les suma a las clases guardadas los cambios que siguen pendientes (`useMutationState`). Cuando un cambio falla deja de sumarse, y no hay copia de la grilla para restaurar.
+- El plan decía recargar solo cuando no queda ningún cambio pendiente. Se recarga después de cada uno, porque la recarga ya no puede borrar un cambio pendiente. Saltear recargas pedía además contar los pedidos: uno que terminó pero sigue recargando figura como pendiente.
+- Cuando la API acepta un cambio, la clase de la respuesta se escribe en todos los rangos guardados. Así no vuelve a su lugar viejo mientras recarga ni al volver a esa semana.
+- Los pedidos sobre una misma clase salen de a uno (`scope` de TanStack Query, `enviarEnTurno` en `features/grilla/api.ts`). Los de clases distintas siguen saliendo juntos.
+- Los avisos se apilan, cada uno con sus 8 segundos. Con un solo lugar, el aviso de Jazz tapaba el error de Salsa apenas aparecía. Una clase tiene un solo aviso de cambio a la vez; los errores no se reemplazan.
 
 ### Tarea 4: Escape en la lista de horas cierra el editor (L4)
 
@@ -116,8 +131,16 @@ Hoy el editor toma su posición de una referencia que solo actualiza `alApretarC
 | `features/grilla/test/grilla-edicion.test.tsx`, "9:00" a "10:00" | Volver a comparar las horas como texto |
 | `features/grilla/test/grilla-edicion.test.tsx`, "19" a "20" y "hola" | Mandar horas sin validar, o cerrar el editor antes de validar |
 | `features/grilla/test/grilla-edicion.test.tsx`, apretar "Quitar" con una hora mal escrita | Que el campo pierda el foco al apretar "Quitar": el error corre el botón y el clic se pierde |
-| `features/grilla/test/grilla-edicion.test.tsx`, dos cambios con un 422 | Volver a pasar los avisos en las opciones de `mutate`, o restaurar la grilla entera |
-| `features/grilla/test/grilla-edicion.test.tsx`, dos cambios bien | Recargar la grilla con un cambio todavía pendiente |
+| `features/grilla/test/grilla-edicion.test.tsx`, dos cambios con un 422 | Volver a pasar los avisos en las opciones de `mutate`, mostrar un solo aviso a la vez o restaurar la grilla entera |
+| `features/grilla/test/grilla-edicion.test.tsx`, dos cambios bien | Que una recarga borre de la pantalla un cambio todavía pendiente |
+| `features/grilla/test/grilla-edicion.test.tsx`, error con una clase agregada o quitada mientras tanto | Restaurar una copia vieja de la grilla |
+| `features/grilla/test/grilla-edicion.test.tsx`, dos veces la misma clase | Mandar los dos pedidos juntos, o armar "Deshacer" con lo que mostraba la pantalla |
+| `features/grilla/test/grilla-edicion.test.tsx`, dos veces la misma clase y cambiar de semana | Buscar la clase anterior solo en la semana que se ve |
+| `features/grilla/test/grilla-edicion.test.tsx`, el aviso del primero con el segundo pendiente | Dejar usar un "Deshacer" viejo, o apilar dos avisos de la misma clase |
+| `features/grilla/test/grilla-edicion.test.tsx`, reabrir con el profesor pendiente | No mostrar el profesor nuevo hasta que responda la API |
+| `features/grilla/test/grilla-edicion.test.tsx`, cambiar de semana con un cambio pendiente | No escribir la respuesta en los rangos guardados |
+| `features/grilla/test/grilla-edicion.test.tsx`, dos "Aplicar a todas" que fallan | Pasar el error en las opciones de `mutate` del horario |
+| `features/grilla/test/grilla-edicion.test.tsx`, volver a dictar una clase | Dejar en pantalla el aviso de un cambio que ya no vale |
 | `features/grilla/test/grilla-edicion.test.tsx`, Escape en la lista de horas | Sacar el corte de la propagación en `SelectorDeHora` |
 | `features/grilla/test/grilla-edicion.test.tsx`, tocar la franja de estirar | Volver a tomar la posición solo en `alApretarClase` |
 
