@@ -33,11 +33,15 @@ Hoy `comoHorario` (`apps/web/src/features/grilla/GrillaPage.tsx:111-114`) arma e
 
 `Clase` no trae el estilo, el nivel ni el día del horario, así que la web solo puede arreglarlo mandando lo que el admin cambió.
 
-- [ ] Test: en una clase con suplente, cambiar la hora de fin y aplicar a todas manda `{ horaFin: '21:00', desde }`, sin `profesorId`.
-- [ ] Test: en una clase con un estilo propio de esa semana, lo mismo manda `{ horaFin: '21:00', desde }`, sin `estilo`.
-- [ ] Test: en una clase movida al miércoles solo esa semana, estirarla hasta las 21:00 y aplicar a todas manda `{ horaFin: '21:00', desde }`, sin `diaSemana`.
-- [ ] Test: arrastrar una clase al jueves a las 20:00 y aplicar a todas manda `diaSemana`, `horaInicio` y `horaFin`.
-- [ ] El test de `grilla-edicion.test.tsx:90`, que fija el borrador entero sobre una clase sin cambios propios, pasa a esperar solo lo cambiado.
+- [x] Test: en una clase con suplente, cambiar la hora de fin y aplicar a todas manda `{ horaFin: '21:00', desde }`, sin `profesorId`.
+- [x] Test: en una clase con un estilo propio de esa semana, lo mismo manda `{ horaFin: '21:00', desde }`, sin `estilo`.
+- [x] Test: en una clase movida al miércoles solo esa semana, estirarla hasta las 21:00 y aplicar a todas manda `{ horaFin: '21:00', desde }`, sin `diaSemana`.
+- [x] Test: arrastrar una clase al jueves a las 20:00 y aplicar a todas manda `diaSemana`, `horaInicio` y `horaFin`.
+- [x] El test de `grilla-edicion.test.tsx:90`, que fija el borrador entero sobre una clase sin cambios propios, pasa a esperar solo lo cambiado.
+- [x] Test: guardar el editor sin cambiar nada no ofrece "Aplicar a todas las semanas". Se agregó al implementar: sin cambios, el pedido al horario llevaría solo `desde` y el botón no haría nada.
+- [x] Test: "Deshacer" después de estirar manda `{ horaFin: '20:30' }`. Se agregó al implementar: estirar ahora manda solo `horaFin` también a la clase, y "Deshacer" vuelve los mismos campos que se mandaron.
+
+El `PATCH` de la clase desde el editor sigue llevando el borrador entero: vale solo para esa semana y no pisa nada del horario. El test de arrastrar ya pasaba antes del cambio, porque arrastrar no cambia; se comprobó que falla si el arrastre manda solo `horaFin`.
 
 ### Tarea 2: el editor acepta horas tipeadas sin formato (G2)
 
@@ -80,6 +84,8 @@ Hoy el editor toma su posición de una referencia que solo actualiza `alApretarC
 | `features/grilla/test/grilla-edicion.test.tsx`, aplicar a todas con estilo propio | Lo mismo, con el estilo |
 | `features/grilla/test/grilla-edicion.test.tsx`, estirar una clase movida | Volver a mandar `fecha` y `horaInicio` al estirar |
 | `features/grilla/test/grilla-edicion.test.tsx`, arrastrar y aplicar a todas | Dejar de mandar lo que el arrastre sí cambió |
+| `features/grilla/test/grilla-edicion.test.tsx`, guardar sin cambiar nada | Ofrecer "Aplicar a todas" cuando no hay nada para aplicar |
+| `features/grilla/test/grilla-edicion.test.tsx`, "Deshacer" después de estirar | Que "Deshacer" mande campos distintos de los que mandó el cambio |
 | `components/ui/test/selector-de-hora.test.tsx`, horas tipeadas | Sacar la normalización o aceptar horas sin formato |
 | `features/grilla/test/grilla-edicion.test.tsx`, "9:00" a "10:00" | Volver a comparar las horas como texto |
 | `features/grilla/test/grilla-edicion.test.tsx`, "19" a "20" y "hola" | Mandar horas sin validar, o cerrar el editor antes de validar |

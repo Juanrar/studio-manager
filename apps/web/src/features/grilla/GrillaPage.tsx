@@ -126,6 +126,11 @@ function anterioresDe(clase: Clase, datos: ActualizarClaseInput): ActualizarClas
   return Object.fromEntries(Object.keys(datos).map((clave) => [clave, actuales[clave as keyof ActualizarClaseInput]]));
 }
 
+function soloLoCambiado(clase: Clase, datos: ActualizarClaseInput): ActualizarClaseInput {
+  const anteriores = anterioresDe(clase, datos);
+  return Object.fromEntries(Object.entries(datos).filter(([clave, valor]) => valor !== anteriores[clave as keyof ActualizarClaseInput]));
+}
+
 export function GrillaPage() {
   const [parametros, setParametros] = useSearchParams();
   const hoy = hoyEnEstudio();
@@ -161,7 +166,7 @@ export function GrillaPage() {
   const cambiarHorario = useCambiarHorario();
   const crearHorario = useCrearHorario();
 
-  function cambiarSoloEsta(clase: Clase, datos: ActualizarClaseInput, texto: string) {
+  function cambiarSoloEsta(clase: Clase, datos: ActualizarClaseInput, texto: string, paraTodas = datos) {
     setEditor(null);
     const anteriores = anterioresDe(clase, datos);
     cambiarClase.mutate(
@@ -172,13 +177,13 @@ export function GrillaPage() {
             tipo: 'cambio',
             texto: `${texto}, solo esta semana.`,
             todas:
-              clase.horarioId === null
+              clase.horarioId === null || Object.keys(paraTodas).length === 0
                 ? undefined
                 : {
                     etiqueta: 'Aplicar a todas las semanas',
                     hacer: () =>
                       cambiarHorario.mutate(
-                        { id: clase.horarioId!, datos: { ...comoHorario(datos), desde: lunesDe(clase.fecha) } },
+                        { id: clase.horarioId!, datos: { ...comoHorario(paraTodas), desde: lunesDe(clase.fecha) } },
                         { onError: mostrarError },
                       ),
                   },
@@ -264,7 +269,7 @@ export function GrillaPage() {
     const texto = seMovio
       ? `${borrador.estilo} pasa al ${diaEnTexto(borrador.fecha)} ${borrador.horaInicio}`
       : `${borrador.estilo} cambia`;
-    cambiarSoloEsta(clase, datos, texto);
+    cambiarSoloEsta(clase, datos, texto, soloLoCambiado(clase, datos));
   }
 
   function anclaDe(destino: Destino): Ancla {
@@ -304,13 +309,14 @@ export function GrillaPage() {
       if (arrastre.modo === 'crear') return abrirNueva(destino);
       const clase = items.find((item) => item.id === id);
       if (!clase || clase.estado === 'cancelada') return;
-      const datos = { fecha: fechas[destino.dia - 1]!, horaInicio: aHora(destino.inicio), horaFin: aHora(destino.fin) };
+      const horaFin = aHora(destino.fin);
+      if (arrastre.modo === 'estirar') {
+        if (horaFin !== clase.horaFin) cambiarSoloEsta(clase, { horaFin }, `${clase.estilo} ahora termina ${horaFin}`);
+        return;
+      }
+      const datos = { fecha: fechas[destino.dia - 1]!, horaInicio: aHora(destino.inicio), horaFin };
       if (datos.fecha === clase.fecha && datos.horaInicio === clase.horaInicio && datos.horaFin === clase.horaFin) return;
-      const texto =
-        arrastre.modo === 'estirar'
-          ? `${clase.estilo} ahora termina ${datos.horaFin}`
-          : `${clase.estilo} pasa al ${diaEnTexto(datos.fecha)} ${datos.horaInicio}`;
-      cambiarSoloEsta(clase, datos, texto);
+      cambiarSoloEsta(clase, datos, `${clase.estilo} pasa al ${diaEnTexto(datos.fecha)} ${datos.horaInicio}`);
     },
   });
 

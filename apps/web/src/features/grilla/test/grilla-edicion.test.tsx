@@ -29,6 +29,8 @@ const SALSA_CANCELADA = unaClase({
 });
 const BALLET_DEL_LUNES = unaClase({ id: 53, horarioId: 4, fecha: '2026-03-09', estilo: 'Ballet', nivel: null, horaInicio: '10:00', horaFin: '11:00' });
 
+const IARU = { id: 2, nombre: 'Iaru', apellido: 'Speroni' };
+
 type Pedido = [string, string, unknown];
 
 function grillaEditable(clases: Clase[] = [HIP_HOP_DEL_JUEVES, SALSA_CANCELADA, BALLET_DEL_LUNES]) {
@@ -86,6 +88,32 @@ async function elegirHora(usuario: ReturnType<typeof renderizarEn>['usuario'], c
   await usuario.click(screen.getByRole('option', { name: hora }));
 }
 
+async function aplicarATodas(usuario: ReturnType<typeof renderizarEn>['usuario']) {
+  await usuario.click(within(await screen.findByRole('status')).getByRole('button', { name: 'Aplicar a todas las semanas' }));
+}
+
+const ALTO_DE_UNA_HORA = 63;
+const MIERCOLES = 250;
+const JUEVES = 350;
+const alturaDe = (hora: number) => (hora - 8) * ALTO_DE_UNA_HORA;
+
+function medirColumnas(dia: HTMLElement) {
+  vi.spyOn(dia.parentElement!, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 700, height: 945 } as DOMRect);
+}
+
+async function arrastrar(
+  usuario: ReturnType<typeof renderizarEn>['usuario'],
+  target: Element,
+  desde: { clientX: number; clientY: number },
+  hasta: { clientX: number; clientY: number },
+) {
+  await usuario.pointer([
+    { keys: '[MouseLeft>]', target, coords: desde },
+    { target, coords: hasta },
+    { keys: '[/MouseLeft]', target, coords: hasta },
+  ]);
+}
+
 describe('/grilla: editar una semana', () => {
   it('guardar el editor manda el cambio de esa clase y el aviso ofrece aplicarlo a todas las semanas', async () => {
     const { usuario, pedidos } = grillaEditable();
@@ -110,18 +138,115 @@ describe('/grilla: editar una semana', () => {
         [
           'PATCH',
           '/api/horarios/2',
-          {
-            diaSemana: 4,
-            horaInicio: '20:00',
-            horaFin: '21:30',
-            estilo: 'Hip-Hop',
-            nivel: 'Inicial',
-            profesorId: 1,
-            desde: '2026-03-09',
-          },
+          { horaInicio: '20:00', horaFin: '21:30', desde: '2026-03-09' },
         ],
       ]),
     );
+  });
+
+  it('aplicar a todas en una clase con suplente manda solo la hora de fin y no deja al suplente de titular', async () => {
+    const { usuario, pedidos } = grillaEditable([
+      unaClase({ id: 50, horarioId: 2, fecha: '2026-03-12', profesor: IARU, tieneCambios: true }),
+    ]);
+
+    await usuario.click(await screen.findByRole('button', { name: /^Hip-Hop/ }));
+    await elegirHora(usuario, 'Termina', '21:00');
+    await usuario.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Guardar' }));
+    await aplicarATodas(usuario);
+
+    await waitFor(() =>
+      expect(pedidos).toEqual([
+        [
+          'PATCH',
+          '/api/clases/50',
+          { fecha: '2026-03-12', horaInicio: '19:00', horaFin: '21:00', estilo: 'Hip-Hop', nivel: 'Inicial', profesorId: 2 },
+        ],
+        ['PATCH', '/api/horarios/2', { horaFin: '21:00', desde: '2026-03-09' }],
+      ]),
+    );
+  });
+
+  it('aplicar a todas en una clase con un estilo propio de esa semana manda solo la hora de fin y no renombra el horario', async () => {
+    const { usuario, pedidos } = grillaEditable([
+      unaClase({ id: 50, horarioId: 2, fecha: '2026-03-12', estilo: 'Dancehall', tieneCambios: true }),
+    ]);
+
+    await usuario.click(await screen.findByRole('button', { name: /^Dancehall/ }));
+    await elegirHora(usuario, 'Termina', '21:00');
+    await usuario.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Guardar' }));
+    await aplicarATodas(usuario);
+
+    await waitFor(() =>
+      expect(pedidos).toEqual([
+        [
+          'PATCH',
+          '/api/clases/50',
+          { fecha: '2026-03-12', horaInicio: '19:00', horaFin: '21:00', estilo: 'Dancehall', nivel: 'Inicial', profesorId: 1 },
+        ],
+        ['PATCH', '/api/horarios/2', { horaFin: '21:00', desde: '2026-03-09' }],
+      ]),
+    );
+  });
+
+  it('estirar una clase movida solo esa semana y aplicar a todas manda solo la hora de fin y no mueve el horario de día', async () => {
+    const { usuario, pedidos } = grillaEditable([unaClase({ id: 50, horarioId: 2, fecha: '2026-03-11', tieneCambios: true })]);
+    medirColumnas(await screen.findByRole('group', { name: 'Miércoles 11' }));
+    const franja = (await screen.findByRole('button', { name: /^Hip-Hop/ })).querySelector('.cursor-ns-resize')!;
+
+    await arrastrar(usuario, franja, { clientX: MIERCOLES, clientY: alturaDe(20.5) }, { clientX: MIERCOLES, clientY: alturaDe(21) });
+    expect(await screen.findByRole('status')).toHaveTextContent('Hip-Hop ahora termina 21:00, solo esta semana.');
+    await aplicarATodas(usuario);
+
+    await waitFor(() =>
+      expect(pedidos).toEqual([
+        ['PATCH', '/api/clases/50', { horaFin: '21:00' }],
+        ['PATCH', '/api/horarios/2', { horaFin: '21:00', desde: '2026-03-09' }],
+      ]),
+    );
+  });
+
+  it('"Deshacer" después de estirar vuelve solo la hora de fin', async () => {
+    const { usuario, pedidos } = grillaEditable([unaClase({ id: 50, horarioId: 2, fecha: '2026-03-11', tieneCambios: true })]);
+    medirColumnas(await screen.findByRole('group', { name: 'Miércoles 11' }));
+    const franja = (await screen.findByRole('button', { name: /^Hip-Hop/ })).querySelector('.cursor-ns-resize')!;
+
+    await arrastrar(usuario, franja, { clientX: MIERCOLES, clientY: alturaDe(20.5) }, { clientX: MIERCOLES, clientY: alturaDe(21) });
+    await usuario.click(within(await screen.findByRole('status')).getByRole('button', { name: 'Deshacer' }));
+
+    await waitFor(() =>
+      expect(pedidos).toEqual([
+        ['PATCH', '/api/clases/50', { horaFin: '21:00' }],
+        ['PATCH', '/api/clases/50', { horaFin: '20:30' }],
+      ]),
+    );
+  });
+
+  it('arrastrar una clase a otro día y aplicar a todas manda el día y las horas', async () => {
+    const { usuario, pedidos } = grillaEditable([
+      unaClase({ id: 50, horarioId: 2, fecha: '2026-03-11', profesor: IARU, tieneCambios: true }),
+    ]);
+    medirColumnas(await screen.findByRole('group', { name: 'Miércoles 11' }));
+    const clase = await screen.findByRole('button', { name: /^Hip-Hop/ });
+
+    await arrastrar(usuario, clase, { clientX: MIERCOLES, clientY: alturaDe(19.5) }, { clientX: JUEVES, clientY: alturaDe(20.5) });
+    expect(await screen.findByRole('status')).toHaveTextContent('Hip-Hop pasa al jueves 20:00, solo esta semana.');
+    await aplicarATodas(usuario);
+
+    await waitFor(() =>
+      expect(pedidos).toEqual([
+        ['PATCH', '/api/clases/50', { fecha: '2026-03-12', horaInicio: '20:00', horaFin: '21:30' }],
+        ['PATCH', '/api/horarios/2', { diaSemana: 4, horaInicio: '20:00', horaFin: '21:30', desde: '2026-03-09' }],
+      ]),
+    );
+  });
+
+  it('guardar el editor sin cambiar nada no ofrece aplicarlo a todas las semanas', async () => {
+    const { usuario } = grillaEditable();
+
+    await usuario.click(await screen.findByRole('button', { name: /^Hip-Hop/ }));
+    await usuario.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Guardar' }));
+
+    expect(within(await screen.findByRole('status')).getAllByRole('button').map((boton) => boton.textContent)).toEqual(['Deshacer']);
   });
 
   // Si el campo de profesor volviera a ser una lista desplegable, no habría nada que tipear ni filtrar.
@@ -208,7 +333,7 @@ describe('/grilla: editar una semana', () => {
   it('tocar un hueco crea una clase única de una hora, y el aviso ofrece agregarla a todas las semanas', async () => {
     const { usuario, pedidos } = grillaEditable();
     const sabado = await screen.findByRole('group', { name: 'Sábado 14' });
-    vi.spyOn(sabado.parentElement!, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 700, height: 945 } as DOMRect);
+    medirColumnas(sabado);
 
     await usuario.pointer([
       { keys: '[MouseLeft>]', target: sabado, coords: { clientX: 550, clientY: 600 * 1.05 + 5 } },
