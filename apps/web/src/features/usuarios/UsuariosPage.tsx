@@ -73,7 +73,11 @@ export function UsuariosPage() {
       >
         {editando === 'nuevo' && <NuevoUsuarioForm alTerminar={() => setEditando(null)} />}
         {editando !== null && editando !== 'nuevo' && (
-          <EditarUsuarioForm usuario={editando} alTerminar={() => setEditando(null)} />
+          <EditarUsuarioForm
+            usuario={editando}
+            esUnoMismo={editando.id === sesion.data?.id}
+            alTerminar={() => setEditando(null)}
+          />
         )}
       </Dialogo>
     </Pagina>
@@ -135,7 +139,15 @@ const editarUsuarioSchema = z.object({
   password: z.union([z.literal(''), z.string().min(8, 'La contraseña debe tener al menos 8 caracteres')]),
 });
 
-function EditarUsuarioForm({ usuario, alTerminar }: { usuario: UsuarioPublico; alTerminar: () => void }) {
+function EditarUsuarioForm({
+  usuario,
+  esUnoMismo,
+  alTerminar,
+}: {
+  usuario: UsuarioPublico;
+  esUnoMismo: boolean;
+  alTerminar: () => void;
+}) {
   const actualizar = useActualizarUsuario();
   const formulario = useForm({
     resolver: zodResolver(editarUsuarioSchema),
@@ -143,9 +155,12 @@ function EditarUsuarioForm({ usuario, alTerminar }: { usuario: UsuarioPublico; a
   });
   const { errors, isSubmitting } = formulario.formState;
 
-  const enviar = formulario.handleSubmit(async ({ password, ...resto }) => {
+  const enviar = formulario.handleSubmit(async ({ nombre, rol, password }) => {
     try {
-      await actualizar.mutateAsync({ id: usuario.id, datos: password === '' ? resto : { ...resto, password } });
+      await actualizar.mutateAsync({
+        id: usuario.id,
+        datos: { nombre, ...(esUnoMismo ? {} : { rol }), ...(password === '' ? {} : { password }) },
+      });
       alTerminar();
     } catch (error) {
       mostrarErrorDeApi(error, formulario.setError);
@@ -159,9 +174,11 @@ function EditarUsuarioForm({ usuario, alTerminar }: { usuario: UsuarioPublico; a
       <Campo etiqueta="Nombre" error={errors.nombre?.message}>
         {(id) => <Entrada id={id} {...formulario.register('nombre')} />}
       </Campo>
-      <Campo etiqueta="Rol" error={errors.rol?.message}>
-        {(id) => <SelectorDeRol id={id} {...formulario.register('rol')} />}
-      </Campo>
+      {!esUnoMismo && (
+        <Campo etiqueta="Rol" error={errors.rol?.message}>
+          {(id) => <SelectorDeRol id={id} {...formulario.register('rol')} />}
+        </Campo>
+      )}
       <Campo etiqueta="Contraseña nueva (opcional)" error={errors.password?.message}>
         {(id) => <Entrada id={id} type="password" autoComplete="new-password" {...formulario.register('password')} />}
       </Campo>

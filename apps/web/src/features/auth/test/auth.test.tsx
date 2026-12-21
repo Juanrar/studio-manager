@@ -124,10 +124,10 @@ describe('sesión', () => {
   });
 
   it('cambiar la propia contraseña lleva al login', async () => {
-    conSesion(ADMIN);
     let sesionCerrada = false;
     let cuerpoRecibido: unknown;
     servidor.use(
+      http.get('/api/auth/yo', () => (sesionCerrada ? sinSesion() : HttpResponse.json(ADMIN))),
       http.get('/api/usuarios', () => (sesionCerrada ? sinSesion() : HttpResponse.json({ items: [ADMIN] }))),
       http.patch('/api/usuarios/1', async ({ request }) => {
         cuerpoRecibido = await request.json();
@@ -144,7 +144,7 @@ describe('sesión', () => {
 
     expect(await screen.findByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/login');
-    expect(cuerpoRecibido).toEqual({ nombre: 'Ana Admin', rol: 'admin', password: 'clave-nueva-de-ana' });
+    expect(cuerpoRecibido).toEqual({ nombre: 'Ana Admin', password: 'clave-nueva-de-ana' });
   });
 
   it('si la sesión vence y entra otra persona, no ve los datos que cargó la anterior', async () => {

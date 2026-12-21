@@ -58,10 +58,16 @@ Hoy "Editar" en la fila propia de Usuarios ofrece el selector de rol (`UsuariosP
 
 Después del arreglo, la API rechaza con 422 un cambio de rol o una baja que dejaría cero admins activos. La web no ofrece cambiar el propio rol, y después de editar al propio usuario vuelve a pedir `['sesion']`.
 
-- [ ] Test: el único admin que se pasa a recepción recibe 422 y sigue siendo admin.
-- [ ] Test: el único admin no puede darse de baja (422). Con dos admins, uno puede pasar al otro a recepción.
-- [ ] Test: "Editar" en la fila propia no ofrece el rol.
-- [ ] Test: después de cambiarse el nombre, el menú lateral muestra el nombre nuevo.
+Cómo quedó:
+
+- La API hace el cambio y, en la misma transacción, busca un admin activo. Si no queda ninguno, lanza el error y la transacción se deshace. Un admin dado de baja no cuenta.
+- "Editar" en la fila propia no manda el rol. Por eso el test "cambiar la propia contraseña lleva al login" de la tarea 1 ahora espera un cuerpo sin `rol`.
+- Ese mismo test simulaba una API que cerraba la sesión y seguía respondiendo 200 en `GET /auth/yo`. Ahora responde 401, como la API real. Sin eso, volver a pedir `['sesion']` devolvía al admin a la app. El 401 de la lista de usuarios y el de la sesión llevan al login por caminos distintos, y alcanza con uno.
+
+- [x] Test: el único admin que se pasa a recepción recibe 422 y sigue siendo admin.
+- [x] Test: el único admin no puede darse de baja (422). Con dos admins, uno puede pasar al otro a recepción.
+- [x] Test: "Editar" en la fila propia no ofrece el rol.
+- [x] Test: después de cambiarse el nombre, el menú lateral muestra el nombre nuevo.
 
 ### Tarea 3: un login en curso sobrevive a un cambio de contraseña (C19)
 
@@ -104,12 +110,13 @@ Después del arreglo, para recepción, los profesores traen solo lo que usan sus
 | `features/auth/test/auth.test.tsx`, 401 al guardar un cambio | Escuchar solo los errores de las lecturas |
 | `features/auth/test/auth.test.tsx`, varios 401 juntos | Volver a pedir `['sesion']` en lugar de vaciarla |
 | `features/auth/test/auth.test.tsx`, entra otra persona | No borrar los datos guardados al entrar |
-| `features/auth/test/auth.test.tsx`, cambio de la propia contraseña | No vaciar `['sesion']` cuando falla la recarga que sigue a un cambio guardado |
+| `features/auth/test/auth.test.tsx`, cambio de la propia contraseña | No recargar nada después de guardar el cambio, ni la lista ni `['sesion']` |
 | `features/auth/test/auth.test.tsx`, clave equivocada | Que un 401 del login navegue, vacíe el formulario o tape el mensaje |
 | `lib/test/query.test.ts`, reintentos según el error | Reintentar un 401, o dejar de reintentar los demás errores |
-| `modules/usuarios/test/usuarios.test.ts`, último admin a recepción | Sacar el control de admins activos |
-| `modules/usuarios/test/usuarios.test.ts`, baja del último admin | Controlar solo el cambio de rol |
-| `features/usuarios/test/usuarios.test.tsx`, fila propia sin rol | Volver a ofrecer el rol en la fila propia |
+| `modules/usuarios/test/usuarios.test.ts`, último admin a recepción | Sacar el control de admins activos, o contar a un admin dado de baja |
+| `modules/usuarios/test/usuarios.test.ts`, baja del último admin | Controlar solo el cambio de rol, o cerrar sus sesiones aunque la baja se rechace |
+| `modules/usuarios/test/usuarios.test.ts`, un admin pasa a otro a recepción | Rechazar todo cambio a recepción, aunque quede otro admin activo |
+| `features/usuarios/test/usuarios.test.tsx`, fila propia sin rol | Volver a ofrecer o mandar el rol en la fila propia, o dejar de ofrecerlo en las demás |
 | `features/usuarios/test/usuarios.test.tsx`, nombre en el menú | No volver a pedir `['sesion']` después de editar al propio usuario |
 | `modules/auth/test/auth.test.ts`, clave cambiada durante el login | Crear la sesión sin bloquear al usuario ni volver a mirar la clave |
 | `modules/auth/test/auth.test.ts`, baja durante el login | No volver a mirar si el usuario sigue activo |

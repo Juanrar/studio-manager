@@ -1,4 +1,4 @@
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import type { UsuarioPublico } from '@studio/shared';
 import type { Ejecutor } from '../../db/client.ts';
 import { usuario, type NuevoUsuario } from '../../db/schema.ts';
@@ -23,6 +23,15 @@ export async function listar(ej: Ejecutor): Promise<UsuarioPublico[]> {
 export async function buscarPorId(ej: Ejecutor, id: number): Promise<UsuarioPublico | null> {
   const [fila] = await ej.select(columnasPublicas).from(usuario).where(eq(usuario.id, id));
   return fila ?? null;
+}
+
+export async function hayAdminActivo(ej: Ejecutor): Promise<boolean> {
+  const [fila] = await ej
+    .select({ id: usuario.id })
+    .from(usuario)
+    .where(and(eq(usuario.rol, 'admin'), eq(usuario.activo, true)))
+    .limit(1);
+  return fila !== undefined;
 }
 
 export async function actualizar(

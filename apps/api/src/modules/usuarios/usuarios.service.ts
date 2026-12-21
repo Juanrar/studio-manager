@@ -27,6 +27,10 @@ export async function listarUsuarios(): Promise<UsuarioPublico[]> {
   return repo.listar(db);
 }
 
+function puedeDejarSinAdmins({ rol, activo }: ActualizarUsuarioInput): boolean {
+  return rol === 'recepcion' || activo === false;
+}
+
 export async function actualizarUsuario(
   id: number,
   datos: ActualizarUsuarioInput,
@@ -41,6 +45,9 @@ export async function actualizarUsuario(
     const actualizado = await repo.actualizar(tx, id, cambios);
     if (actualizado === null) {
       throw new NoEncontradoError(`No existe el usuario ${id}`);
+    }
+    if (puedeDejarSinAdmins(datos) && !(await repo.hayAdminActivo(tx))) {
+      throw new ReglaDeNegocioError('Tiene que quedar al menos un usuario activo de administración');
     }
     if (datos.activo === false || datos.password !== undefined) {
       await cerrarSesionesDeUsuario(tx, id);
