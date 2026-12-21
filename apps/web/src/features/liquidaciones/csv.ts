@@ -3,8 +3,14 @@ import { formatearFecha } from '../../lib/formato.ts';
 
 const SEPARADOR = ';';
 
+const INICIO_DE_FORMULA = /^[=+\-@\t\r]/;
+
+function neutralizarFormula(texto: string): string {
+  return INICIO_DE_FORMULA.test(texto) ? `'${texto}` : texto;
+}
+
 function celda(valor: string | number): string {
-  const texto = String(valor);
+  const texto = typeof valor === 'number' ? String(valor) : neutralizarFormula(valor);
   return /[;"\r\n]/.test(texto) ? `"${texto.replaceAll('"', '""')}"` : texto;
 }
 

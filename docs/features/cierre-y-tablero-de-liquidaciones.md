@@ -146,9 +146,14 @@ Hoy `apps/web/src/features/liquidaciones/csv.ts:6-9` escribe los textos tal cual
 
 Después del arreglo, una celda de texto que empieza con `=`, `+`, `-`, `@`, tabulación o retorno de carro lleva un apóstrofo delante. Los montos son números y no cambian.
 
-- [ ] Test: "=1+1 García" sale como `'=1+1 García`, y lo mismo con `+`, `-` y `@`.
-- [ ] Test: un estilo con fórmula y punto y coma sale entre comillas, con el apóstrofo adentro.
-- [ ] Test: un monto de -500 sale como número, sin apóstrofo.
+- [x] Test: "=1+1 García" sale como `'=1+1 García`, y lo mismo con `+`, `-` y `@`.
+- [x] Test: un estilo con fórmula y punto y coma sale entre comillas, con el apóstrofo adentro.
+- [x] Test: un monto de -500 sale como número, sin apóstrofo.
+
+#### Cambios al plan (2026-12-21)
+
+- El primer test cubre también la tabulación y el retorno de carro. Con el retorno de carro la celda va entre comillas, con el apóstrofo adentro.
+- Los tests de los pasos 2 y 3 pasaron apenas se escribieron, porque la implementación del paso 1 ya los cubría. El del paso 2 falla con el código anterior al arreglo, y el del paso 3 falla si el apóstrofo se pone también a los números.
 
 ## Tests
 
