@@ -424,7 +424,7 @@ describe('POST /api/profesores/:id/porcentajes con alumnas ya anotadas', () => {
     const tango = await crearHorarioDeTest(lucia.id, { estilo: 'Tango', diaSemana: 4 });
     const salsaDel17 = await crearClaseDeTest(salsa.id, '2026-03-17');
     const tangoDel19 = await crearClaseDeTest(tango.id, '2026-03-19');
-    await actualizarClase(tangoDel19.id, { profesorId: erik.id }, '2026-03-10');
+    await actualizarClase(tangoDel19.id, { profesorId: erik.id }, '2026-03-10', 'admin');
     await anotar(salsaDel17, sofia);
     await anotar(tangoDel19, martina);
 

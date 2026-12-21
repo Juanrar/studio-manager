@@ -874,6 +874,32 @@ describe('/clases/:id', () => {
     ]);
   });
 
+  it('en una clase única, el menú del lápiz ofrece solo "Cancelar clase…", sin separador, y cancelarla manda el estado cancelada', async () => {
+    let cuerpoRecibido: unknown;
+    const workshop = unaClase({ horarioId: null, profesorTitular: null, tieneCambios: true });
+    servidor.use(
+      http.patch('/api/clases/50', async ({ request }) => {
+        cuerpoRecibido = await request.json();
+        return HttpResponse.json({ ...workshop, estado: 'cancelada' });
+      }),
+    );
+    const { usuario } = claseDeHipHop([], workshop);
+
+    await usuario.click(await screen.findByRole('button', { name: 'Editar clase' }));
+
+    const menu = screen.getByRole('menu', { name: 'Editar clase' });
+    expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Cancelar clase…']);
+    expect(within(menu).queryByRole('separator')).toBeNull();
+    expect(within(menu).getByRole('menuitem', { name: 'Cancelar clase…' })).toHaveFocus();
+    await usuario.click(within(menu).getByRole('menuitem', { name: 'Cancelar clase…' }));
+    await usuario.click(
+      within(screen.getByRole('dialog', { name: '¿Cancelar la clase?' })).getByRole('button', { name: 'Sí, cancelar la clase' }),
+    );
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(cuerpoRecibido).toEqual({ estado: 'cancelada' });
+  });
+
   it('"Cancelar clase…" pide confirmación y "Sí, cancelar la clase" manda el estado cancelada', async () => {
     let cuerpoRecibido: unknown;
     servidor.use(

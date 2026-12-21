@@ -233,7 +233,7 @@ describe('GET /api/alumnos/:id/actividad', () => {
     );
     for (const martes of ['2026-03-03', HOY, '2026-03-17']) {
       const clase = await crearClaseDeTest(hipHop.id, martes);
-      if (martes === HOY) await actualizarClase(clase.id, { profesorId: julia.id }, HOY);
+      if (martes === HOY) await actualizarClase(clase.id, { profesorId: julia.id }, HOY, 'admin');
       await registrarAsistencia(clase.id, { alumnoId: martina.id }, recepcion.id, AHORA, HOY);
     }
 
@@ -356,7 +356,7 @@ describe('GET /api/alumnos/:id/resumen', () => {
     );
     for (const martes of ['2026-03-03', HOY, '2026-03-17']) {
       const clase = await crearClaseDeTest(hipHop.id, martes);
-      if (martes === HOY) await actualizarClase(clase.id, { profesorId: julia.id }, HOY);
+      if (martes === HOY) await actualizarClase(clase.id, { profesorId: julia.id }, HOY, 'admin');
       await registrarAsistencia(clase.id, { alumnoId: martina.id }, recepcion.id, AHORA, HOY);
     }
     return { martina, erik, julia };

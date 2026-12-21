@@ -54,8 +54,10 @@ El estado de la búsqueda es un solo `<p role="status">`, que reemplaza el `<li>
 
 Hoy el menú de la clase (`apps/web/src/features/agenda/EditarClase.tsx:166-168`) ofrece "Registrar suplencia…" también en una clase única, y la confirmación dice "Las otras semanas siguen con Lucía Fernández", aunque no hay otras semanas. Después de confirmar no queda registro del profesor original. `PATCH /api/clases/:id` deja que recepción cambie el profesor de cualquier clase.
 
-- [ ] Test: en una clase única, el menú ofrece solo "Cancelar clase…".
-- [ ] Test: recepción recibe 403 al cambiar el profesor de una clase única, y el admin recibe 200.
+- [x] Test: en una clase única, el menú ofrece solo "Cancelar clase…".
+- [x] Test: recepción recibe 403 al cambiar el profesor de una clase única, y el admin recibe 200.
+
+El 403 sale del service, porque solo con la clase bloqueada se sabe si es única: `actualizarClase` recibe el rol. Cubre también un PATCH que manda `profesorId` junto con `estado`: no cambia nada. "Volver a {titular}" no aparece en una clase única, que no tiene titular, y el asistente no tiene herramienta para cambiar el profesor de una clase. Recepción sigue cancelando una clase única: el test de la web y el de la API lo miran. El menú de una clase única queda sin separador, porque no hay nada arriba de "Cancelar clase…".
 
 ### Tarea 4: la agenda sin fecha puede mostrar el día anterior (W4)
 
@@ -79,8 +81,10 @@ Después del arreglo, la agenda pide siempre el día que muestra.
 | `features/agenda/test/clase.test.tsx`, "Buscando…" hasta la respuesta de "sofi" | Sacar la región de estado o no decir que se está buscando mientras la lista no corresponde a lo escrito |
 | `features/agenda/test/clase.test.tsx`, búsqueda sin resultados | Volver a poner "No hay coincidencias." fuera de la región de estado |
 | `features/alumnos/test/ficha.test.tsx`, packs caídos | No mostrar el error de los packs |
-| `features/agenda/test/clase.test.tsx`, menú de una clase única | Volver a ofrecer "Registrar suplencia…" en una clase única |
+| `features/agenda/test/clase.test.tsx`, menú de una clase única | Volver a ofrecer "Registrar suplencia…" en una clase única, o esconder también "Cancelar clase…" |
 | `modules/clases/test/clases.test.ts`, profesor de una clase única | Dejar que recepción cambie el profesor de una clase única |
+| `modules/clases/test/clases.test.ts`, el admin le cambia el profesor a una clase única | Negarle al admin el cambio de profesor de una clase única |
+| `modules/clases/test/clases.test.ts`, recepción cancela una clase única | Negarle a recepción cualquier PATCH de una clase única |
 | `features/agenda/test/agenda.test.tsx`, medianoche sin fecha | Volver a pedir sin `desde` |
 
 ## Verificación final

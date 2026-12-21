@@ -81,8 +81,8 @@ describe('GET /api/clases', () => {
     });
     await crearHorarioDeTest(erik.id, { estilo: 'Jazz', diaSemana: 3 });
     await generarClases(db, MARTES);
-    await actualizarClase(await claseDe(ballet.id, MARTES), { estado: 'cancelada' }, MARTES);
-    await actualizarClase(await claseDe(hipHopMartes.id, MARTES), { profesorId: iaru.id }, MARTES);
+    await actualizarClase(await claseDe(ballet.id, MARTES), { estado: 'cancelada' }, MARTES, 'admin');
+    await actualizarClase(await claseDe(hipHopMartes.id, MARTES), { profesorId: iaru.id }, MARTES, 'admin');
 
     const respuesta = await pedirClases(`?desde=${MARTES}&hasta=${MARTES}`);
 
@@ -165,7 +165,7 @@ describe('GET /api/clases', () => {
   it('una clase de una semana anterior no marca cambios propios aunque haya tenido suplente', async () => {
     const iaru = await crearProfesorDeTest({ nombre: 'Iaru', apellido: 'Speroni' });
     const pasada = await crearClaseDeTest(hipHopMartes.id, '2026-03-03');
-    await actualizarClase(pasada.id, { profesorId: iaru.id }, MARTES);
+    await actualizarClase(pasada.id, { profesorId: iaru.id }, MARTES, 'admin');
 
     const respuesta = await pedirClases('?desde=2026-03-03&hasta=2026-03-03');
 
@@ -392,6 +392,73 @@ describe('POST /api/clases: una clase única', () => {
     expect(detalle.json()).toEqual({
       items: [{ claseId: workshop.id, fecha: '2026-03-14', estilo: 'Tango', asistentes: 1, monto: 650 }],
     });
+  });
+});
+
+describe('PATCH /api/clases/:id en una clase única', () => {
+  let iaru: Profesor;
+  let workshop: number;
+
+  beforeEach(async () => {
+    iaru = await crearProfesorDeTest({ nombre: 'Iaru', apellido: 'Speroni' });
+    const respuesta = await app.inject({
+      method: 'POST',
+      url: '/api/clases',
+      payload: { fecha: '2026-03-14', horaInicio: '18:00', horaFin: '20:00', estilo: 'Tango', nivel: 'Workshop', profesorId: erik.id },
+      headers: { cookie: cookieAdmin },
+    });
+    workshop = respuesta.json().id;
+  });
+
+  function cambiar(cambios: Record<string, unknown>, conCookie: string) {
+    return app.inject({ method: 'PATCH', url: `/api/clases/${workshop}`, payload: cambios, headers: { cookie: conCookie } });
+  }
+
+  async function profesorYEstado() {
+    const [fila] = await db
+      .select({ profesorId: clase.profesorId, estado: clase.estado })
+      .from(clase)
+      .where(eq(clase.id, workshop));
+    return fila;
+  }
+
+  const workshopDe = (profesor: { id: number; nombre: string; apellido: string }, estado: string) => ({
+    id: workshop,
+    horarioId: null,
+    fecha: '2026-03-14',
+    horaInicio: '18:00',
+    horaFin: '20:00',
+    estilo: 'Tango',
+    nivel: 'Workshop',
+    estado,
+    profesor,
+    profesorTitular: null,
+    tieneCambios: true,
+    asistentes: 0,
+  });
+
+  it('recepción recibe 403 al cambiarle el profesor, también junto con cancelarla, y no cambia nada', async () => {
+    const solo = await cambiar({ profesorId: iaru.id }, cookie);
+    const conCancelar = await cambiar({ estado: 'cancelada', profesorId: iaru.id }, cookie);
+
+    expect([solo.statusCode, conCancelar.statusCode]).toEqual([403, 403]);
+    expect(solo.json()).toEqual({ error: 'Una clase única no tiene suplencia: solo un administrador le cambia el profesor' });
+    expect(conCancelar.json()).toEqual(solo.json());
+    expect(await profesorYEstado()).toEqual({ profesorId: erik.id, estado: 'programada' });
+  });
+
+  it('el admin le cambia el profesor', async () => {
+    const respuesta = await cambiar({ profesorId: iaru.id }, cookieAdmin);
+
+    expect(respuesta.statusCode).toBe(200);
+    expect(respuesta.json()).toEqual(workshopDe({ id: iaru.id, nombre: 'Iaru', apellido: 'Speroni' }, 'programada'));
+  });
+
+  it('recepción la cancela', async () => {
+    const respuesta = await cambiar({ estado: 'cancelada' }, cookie);
+
+    expect(respuesta.statusCode).toBe(200);
+    expect(respuesta.json()).toEqual(workshopDe(erikResumen(), 'cancelada'));
   });
 });
 
@@ -630,7 +697,7 @@ describe('el titular de cada clase', () => {
       await registrarPago({ alumnoId: martina.id, packId: pack.id, medio: 'efectivo' }, recepcion.id, ahora, MARTES);
       const id = await claseDe(hipHopMartes.id, '2026-03-17');
       await registrarAsistencia(id, { alumnoId: martina.id }, recepcion.id, ahora, MARTES);
-      await actualizarClase(id, { profesorId: iaru.id }, MARTES);
+      await actualizarClase(id, { profesorId: iaru.id }, MARTES, 'admin');
       const conSuplente = await app.inject({ method: 'GET', url: `/api/clases/${id}`, headers: { cookie } });
 
       const respuesta = await app.inject({
@@ -911,7 +978,7 @@ describe('el porcentaje de las asistencias de una clase que cambia', () => {
 
     await db.transaction(async (test) => {
       await test.execute(sql`lock table ${clase} in share mode`);
-      cambio = actualizarClase(delDiecisiete, { profesorId: lucia.id }, MARTES);
+      cambio = actualizarClase(delDiecisiete, { profesorId: lucia.id }, MARTES, 'admin');
       await esperarConsultasBloqueadas(1);
       carga = cargarPorcentajeDeErik();
       await Promise.race([carga, esperarConsultasBloqueadas(2)]);

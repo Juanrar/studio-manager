@@ -236,7 +236,7 @@ describe('PATCH /api/horarios/:id', () => {
 
   it('cambiar la hora cambia las clases desde hoy, salvo la que tiene suplente y la de la semana pasada', async () => {
     const iaru = await crearProfesorDeTest({ nombre: 'Iaru', apellido: 'Speroni' });
-    await actualizarClase((await claseDel('2026-03-17')).id, { profesorId: iaru.id }, MARTES);
+    await actualizarClase((await claseDel('2026-03-17')).id, { profesorId: iaru.id }, MARTES, 'admin');
 
     const respuesta = await cambiarHorario({ horaInicio: '20:00', horaFin: '21:30' });
 
@@ -302,9 +302,9 @@ describe('PATCH /api/horarios/:id', () => {
 
   it('aplicar a todas desde una semana cambia esa semana y las siguientes; las anteriores y la que tiene suplente quedan', async () => {
     const iaru = await crearProfesorDeTest({ nombre: 'Iaru', apellido: 'Speroni' });
-    await actualizarClase((await claseDel('2026-04-07')).id, { profesorId: iaru.id }, MARTES);
+    await actualizarClase((await claseDel('2026-04-07')).id, { profesorId: iaru.id }, MARTES, 'admin');
     const delVeinticuatro = (await claseDel('2026-03-24')).id;
-    await actualizarClase(delVeinticuatro, { horaInicio: '20:00', horaFin: '21:30' }, MARTES);
+    await actualizarClase(delVeinticuatro, { horaInicio: '20:00', horaFin: '21:30' }, MARTES, 'admin');
 
     const respuesta = await cambiarHorario({ horaInicio: '20:00', horaFin: '21:30', desde: '2026-03-23' });
 
