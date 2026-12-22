@@ -1,7 +1,6 @@
 import { z } from 'zod';
+import { idSchema } from './comun.ts';
 import { MEDIOS_PAGO, type MedioPago } from './constantes.ts';
-
-const idSchema = z.number().int().positive();
 
 export const registrarAsistenciaSchema = z.object({
   alumnoId: idSchema,

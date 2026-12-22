@@ -63,9 +63,13 @@ Hoy no hay topes, y estos casos responden 500:
 
 Un pack con precio 1e16 se guarda (201), y después cada asistencia de un pago de ese pack responde 500. `pagina` tampoco tiene máximo. El formulario de packs usa el mismo esquema, así que esos valores llegan también desde la pantalla.
 
-- [ ] Test: un pack con 1001 clases, con precio 1.000.000.001 o con precio 1e19 responde 400 con el campo. Con 1000 clases y precio 1.000.000.000 responde 201.
-- [ ] Test: el id 99999999999999999999 y `pagina=100001` responden 400.
-- [ ] Test: el formulario de packs marca el precio y la cantidad fuera de tope.
+- [x] Test: un pack con 1001 clases, con precio 1.000.000.001 o con precio 1e19 responde 400 con el campo. Con 1000 clases y precio 1.000.000.000 responde 201.
+- [x] Test: el id 99999999999999999999 y `pagina=100001` responden 400.
+- [x] Test: el formulario de packs marca el precio y la cantidad fuera de tope.
+
+Los topes viven en `packages/shared`. `idSchema` e `idEnTextoSchema` (en `comun.ts`) reemplazan a los `idSchema` locales de `asistencias.ts`, `clases.ts`, `horarios.ts` y `pagos.ts`, a los ids de consulta de `horarios.ts`, `pagos.ts` y `liquidaciones.ts`, y al id de `idParamSchema`. Un id del cuerpo también daba 500: `POST /api/pagos` con `alumnoId: 99999999999999999999` llegaba a Postgres y fallaba con `22003`. Por eso se agregó un test en `pagos.test.ts` que no estaba en el plan. Los mensajes de id y de página ahora están en español, también el del mínimo; ningún test ni formulario usaba el mensaje viejo en inglés. El formulario de packs pone `max` en los campos con las mismas constantes del esquema.
+
+- [x] Test (`modules/pagos/test/pagos.test.ts`): un `alumnoId` fuera de tope en el cuerpo de `POST /api/pagos` y en la consulta de `GET /api/pagos` responde 400. Se agregó fuera del plan.
 
 ### Tarea 4: dos compras simultáneas del mismo alumno terminan en deadlock (C14)
 
@@ -98,7 +102,8 @@ El test no usa esperas fijas. Una transacción del test deja la compra sin confi
 | `modules/alumnos/test/alumnos.test.ts`, búsqueda con `_` y `%` | Dejar de escapar, o escapar mal |
 | `modules/profesores/test/profesores.test.ts`, DNI repetido al editar | Dejar de traducir la violación única en el `PATCH` |
 | `modules/packs/test/packs.test.ts`, topes del pack | Sacar el máximo de `cantidadClases` o de `precioSchema` |
-| `modules/alumnos/test/alumnos.test.ts`, id y página fuera de tope | Sacar el máximo de `idParamSchema` o de `pagina` |
+| `modules/alumnos/test/alumnos.test.ts`, id y página fuera de tope | Sacar el máximo de `idEnTextoSchema` o de `pagina` |
+| `modules/pagos/test/pagos.test.ts`, id fuera de tope en el cuerpo y en la consulta | Sacar el máximo de `idSchema` o de `idEnTextoSchema` |
 | `features/packs/test/packs.test.tsx`, topes en el formulario | Usar en la web un esquema distinto del de la API |
 | `modules/pagos/test/pagos.service.test.ts`, dos compras cruzadas | Volver a pedir `FOR UPDATE` sobre el alumno después del `INSERT` |
 | `modules/alumnos/test/baja-automatica.service.test.ts`, compra durante la baja | Hacer el `UPDATE` sin bloquear y volver a mirar las compras |

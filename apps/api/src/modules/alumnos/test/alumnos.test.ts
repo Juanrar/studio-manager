@@ -156,6 +156,22 @@ describe('GET /api/alumnos', () => {
     });
   });
 
+  it('un id o una página fuera de tope responden 400 con el campo', async () => {
+    const idEnorme = await app.inject({ method: 'GET', url: '/api/alumnos/99999999999999999999', headers: { cookie } });
+    const paginaEnorme = await app.inject({ method: 'GET', url: '/api/alumnos?pagina=100001', headers: { cookie } });
+
+    expect(idEnorme.statusCode).toBe(400);
+    expect(idEnorme.json()).toEqual({
+      error: 'Datos inválidos',
+      detalles: [{ campo: 'id', mensaje: 'El id va de 1 a 9007199254740991' }],
+    });
+    expect(paginaEnorme.statusCode).toBe(400);
+    expect(paginaEnorme.json()).toEqual({
+      error: 'Datos inválidos',
+      detalles: [{ campo: 'pagina', mensaje: 'La página va de 1 a 100000' }],
+    });
+  });
+
   it('trae el estado del pack, el pago en uso y la última clase, sin pagos anulados ni clases futuras, y cuenta vigentes entre los activos', async () => {
     const packX8 = await crearPackDeTest({ nombre: 'Pack x8', cantidadClases: 8, precio: 9600 });
     const packX4 = await crearPackDeTest({ nombre: 'Pack x4', cantidadClases: 4, precio: 5200 });

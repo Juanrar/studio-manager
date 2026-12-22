@@ -1,8 +1,6 @@
 import { z } from 'zod';
-import { fechaDiaSchema, nombreSchema, textoOpcional, type PersonaResumen } from './comun.ts';
+import { fechaDiaSchema, idSchema, nombreSchema, textoOpcional, type PersonaResumen } from './comun.ts';
 import { horaSchema } from './horarios.ts';
-
-const idSchema = z.number().int().positive();
 
 export const actualizarClaseSchema = z.object({
   profesorId: idSchema.optional(),

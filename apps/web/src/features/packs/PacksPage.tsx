@@ -1,7 +1,13 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { crearPackSchema, type CrearPackInput, type Pack } from '@studio/shared';
+import {
+  CLASES_POR_PACK_MAXIMO,
+  PRECIO_MAXIMO,
+  crearPackSchema,
+  type CrearPackInput,
+  type Pack,
+} from '@studio/shared';
 import {
   Aviso,
   Boton,
@@ -139,10 +145,26 @@ function PackForm({
         {(id) => <Entrada id={id} {...formulario.register('nombre')} />}
       </Campo>
       <Campo etiqueta="Cantidad de clases" error={errors.cantidadClases?.message}>
-        {(id) => <Entrada id={id} type="number" min={1} {...formulario.register('cantidadClases', { valueAsNumber: true })} />}
+        {(id) => (
+          <Entrada
+            id={id}
+            type="number"
+            min={1}
+            max={CLASES_POR_PACK_MAXIMO}
+            {...formulario.register('cantidadClases', { valueAsNumber: true })}
+          />
+        )}
       </Campo>
       <Campo etiqueta="Precio" error={errors.precio?.message}>
-        {(id) => <Entrada id={id} type="number" min={0} {...formulario.register('precio', { valueAsNumber: true })} />}
+        {(id) => (
+          <Entrada
+            id={id}
+            type="number"
+            min={0}
+            max={PRECIO_MAXIMO}
+            {...formulario.register('precio', { valueAsNumber: true })}
+          />
+        )}
       </Campo>
       <div className="flex justify-end gap-2">
         <Boton variante="secundario" disabled={isSubmitting} onClick={alCancelar}>

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { diaSemanaIso, esFechaDia } from './fechas.ts';
-import { fechaDiaSchema, listadoQuerySchema, nombreSchema, textoOpcional, type PersonaResumen } from './comun.ts';
+import { fechaDiaSchema, idEnTextoSchema, idSchema, listadoQuerySchema, nombreSchema, textoOpcional, type PersonaResumen } from './comun.ts';
 
 export const horaSchema = z
   .string()
@@ -11,8 +11,6 @@ export const diaSemanaSchema = z
   .int()
   .min(1, 'El día va de 1 (lunes) a 7 (domingo)')
   .max(7, 'El día va de 1 (lunes) a 7 (domingo)');
-
-const idSchema = z.number().int().positive();
 
 const lunesSchema = fechaDiaSchema.refine((fecha) => esFechaDia(fecha) && diaSemanaIso(fecha) === 1, {
   message: 'Tiene que ser el lunes de una semana',
@@ -50,7 +48,7 @@ export const actualizarHorarioSchema = z.object({
 export type ActualizarHorarioInput = z.infer<typeof actualizarHorarioSchema>;
 
 export const horariosQuerySchema = listadoQuerySchema.extend({
-  profesorId: z.coerce.number().int().positive().optional(),
+  profesorId: idEnTextoSchema.optional(),
 });
 
 export type Horario = {

@@ -1,8 +1,6 @@
 import { z } from 'zod';
-import { fechaDiaSchema } from './comun.ts';
+import { fechaDiaSchema, idEnTextoSchema, idSchema } from './comun.ts';
 import { MEDIOS_PAGO, type MedioPago } from './constantes.ts';
-
-const idSchema = z.number().int().positive();
 
 export const registrarPagoSchema = z.object({
   alumnoId: idSchema,
@@ -21,7 +19,7 @@ export const extenderVencimientoSchema = z.object({
 });
 
 export const pagosQuerySchema = z.object({
-  alumnoId: z.coerce.number().int().positive(),
+  alumnoId: idEnTextoSchema,
 });
 
 export type EstadoPack = 'vigente' | 'por_vencer' | 'sin_clases' | 'vencido' | 'sin_pack';

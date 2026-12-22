@@ -109,6 +109,26 @@ describe('POST /api/pagos', () => {
     expect(pago).toMatchObject({ monto: 9600, cantidadClases: 8 });
   });
 
+  it('un id fuera de tope en el cuerpo o en la consulta responde 400 con el campo', async () => {
+    const cobro = await registrarPago({ alumnoId: 99999999999999999999, packId: packX8.id, medio: 'efectivo' });
+    const consulta = await app.inject({
+      method: 'GET',
+      url: '/api/pagos?alumnoId=99999999999999999999',
+      headers: { cookie: cookieRecepcion },
+    });
+
+    expect(cobro.statusCode).toBe(400);
+    expect(cobro.json()).toEqual({
+      error: 'Datos inválidos',
+      detalles: [{ campo: 'alumnoId', mensaje: 'El id va de 1 a 9007199254740991' }],
+    });
+    expect(consulta.statusCode).toBe(400);
+    expect(consulta.json()).toEqual({
+      error: 'Datos inválidos',
+      detalles: [{ campo: 'alumnoId', mensaje: 'El id va de 1 a 9007199254740991' }],
+    });
+  });
+
   it('responde 422 si el pack está dado de baja', async () => {
     await actualizarPack(packX8.id, { activo: false });
 
