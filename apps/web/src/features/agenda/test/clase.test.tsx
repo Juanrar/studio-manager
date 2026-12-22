@@ -430,6 +430,147 @@ describe('/clases/:id', () => {
     expect(buscadorDe(panel)).toHaveFocus();
   });
 
+  it('una búsqueda sin resultados lo dice en el estado de la búsqueda, sin lista', async () => {
+    const { usuario } = claseDeHipHop([]);
+    conAlumnosEnLaBusqueda([]);
+    const panel = await panelParaAnotar();
+
+    await usuario.type(buscadorDe(panel), 'zzz');
+
+    expect(await within(panel).findByText('No hay coincidencias.')).toBe(within(panel).getByRole('status'));
+    expect(within(panel).queryByRole('list')).toBeNull();
+  });
+
+  it('con más de 5 resultados, el mostrador muestra los primeros 5 y el estado de la búsqueda dice "5 alumnos encontrados."', async () => {
+    const { usuario } = claseDeHipHop([]);
+    conAlumnosEnLaBusqueda(
+      ['Ana', 'Bruno', 'Carla', 'Dante', 'Elena', 'Fabio'].map((nombre, indice) =>
+        unAlumnoEnListado({ id: 20 + indice, nombre, apellido: 'Paz', ...CON_PACK_X8 }),
+      ),
+    );
+    const panel = await panelParaAnotar();
+
+    await usuario.type(buscadorDe(panel), 'paz');
+    const resultados = await within(panel).findByRole('list');
+
+    expect(within(resultados).getAllByRole('button')).toEqual(
+      ['Ana', 'Bruno', 'Carla', 'Dante', 'Elena'].flatMap((nombre) => [
+        within(resultados).getByRole('button', { name: `Paz, ${nombre}` }),
+        within(resultados).getByRole('button', { name: `Anotar a ${nombre} Paz` }),
+      ]),
+    );
+    expect(within(panel).getByRole('status')).toHaveTextContent(/^5 alumnos encontrados\.$/);
+  });
+
+  describe('mientras la lista no corresponde a lo escrito', () => {
+    const MARTIN_CON_PACK = unAlumnoEnListado({ id: 11, nombre: 'Martín', apellido: 'Gómez', ...CON_PACK_X8 });
+    const MARTA_SIN_PACK = unAlumnoEnListado({ id: 12, nombre: 'Marta', apellido: 'Ruiz' });
+    const SOFIA_CON_PACK = unAlumnoEnListado({ id: 13, nombre: 'Sofía', apellido: 'Paz', ...CON_PACK_X8 });
+
+    function conLaBusquedaDeSofiRetenida() {
+      const pedidos: (string | null)[] = [];
+      let avisarQueLlegoSofi = () => {};
+      const llegoElPedidoDeSofi = new Promise<void>((resolver) => {
+        avisarQueLlegoSofi = resolver;
+      });
+      let soltarLaRespuestaDeSofi = () => {};
+      const respuestaDeSofi = new Promise<void>((resolver) => {
+        soltarLaRespuestaDeSofi = resolver;
+      });
+      servidor.use(
+        http.get('/api/alumnos', async ({ request }) => {
+          const q = new URL(request.url).searchParams.get('q');
+          pedidos.push(q);
+          if (q !== 'sofi') return HttpResponse.json(unListadoDeAlumnos([MARTIN_CON_PACK, MARTA_SIN_PACK]));
+          avisarQueLlegoSofi();
+          await respuestaDeSofi;
+          return HttpResponse.json(unListadoDeAlumnos([SOFIA_CON_PACK]));
+        }),
+      );
+      return { pedidos, llegoElPedidoDeSofi, soltarLaRespuestaDeSofi };
+    }
+
+    async function buscarMartYEscribirSofiEncima(usuario: Usuario, panel: HTMLElement) {
+      await usuario.type(buscadorDe(panel), 'mart');
+      await within(panel).findByRole('button', { name: 'Anotar a Martín Gómez' });
+      expect(within(panel).getAllByRole('button')).toEqual([
+        within(panel).getByRole('button', { name: 'Gómez, Martín' }),
+        within(panel).getByRole('button', { name: 'Anotar a Martín Gómez' }),
+        within(panel).getByRole('button', { name: 'Ruiz, Marta' }),
+        within(panel).getByRole('button', { name: 'Cobrar a Marta Ruiz' }),
+      ]);
+      await usuario.type(buscadorDe(panel), 'sofi', { initialSelectionStart: 0, initialSelectionEnd: 4 });
+      expect(buscadorDe(panel)).toHaveValue('sofi');
+    }
+
+    it('apenas se escribe "sofi" sobre los resultados de "mart", el panel no tiene botones para Martín ni para Marta', async () => {
+      const { usuario } = claseDeHipHop([]);
+      conLaBusquedaDeSofiRetenida();
+      const panel = await panelParaAnotar();
+
+      await buscarMartYEscribirSofiEncima(usuario, panel);
+
+      expect(within(panel).queryAllByRole('button')).toEqual([]);
+    });
+
+    it('pasada la demora, mientras viaja el pedido de "sofi", el panel tampoco tiene botones para Martín ni para Marta', async () => {
+      const { usuario } = claseDeHipHop([]);
+      const { llegoElPedidoDeSofi } = conLaBusquedaDeSofiRetenida();
+      const panel = await panelParaAnotar();
+
+      await buscarMartYEscribirSofiEncima(usuario, panel);
+      await llegoElPedidoDeSofi;
+
+      expect(within(panel).queryAllByRole('button')).toEqual([]);
+    });
+
+    it('cuando llega la respuesta de "sofi", Sofía Paz tiene "Anotar"', async () => {
+      const { usuario } = claseDeHipHop([]);
+      const { llegoElPedidoDeSofi, soltarLaRespuestaDeSofi } = conLaBusquedaDeSofiRetenida();
+      const panel = await panelParaAnotar();
+
+      await buscarMartYEscribirSofiEncima(usuario, panel);
+      await llegoElPedidoDeSofi;
+      soltarLaRespuestaDeSofi();
+
+      expect(await within(panel).findByRole('button', { name: 'Anotar a Sofía Paz' })).toBeEnabled();
+      expect(within(panel).getAllByRole('button')).toEqual([
+        within(panel).getByRole('button', { name: 'Paz, Sofía' }),
+        within(panel).getByRole('button', { name: 'Anotar a Sofía Paz' }),
+      ]);
+    });
+
+    it('el estado de la búsqueda dice "Buscando…" hasta que llega la respuesta de "sofi", y después "1 alumno encontrado."', async () => {
+      const { usuario } = claseDeHipHop([]);
+      const { llegoElPedidoDeSofi, soltarLaRespuestaDeSofi } = conLaBusquedaDeSofiRetenida();
+      const panel = await panelParaAnotar();
+
+      await buscarMartYEscribirSofiEncima(usuario, panel);
+      expect(within(panel).getByRole('status')).toHaveTextContent(/^Buscando…$/);
+      await llegoElPedidoDeSofi;
+      expect(within(panel).getByRole('status')).toHaveTextContent(/^Buscando…$/);
+      soltarLaRespuestaDeSofi();
+
+      await within(panel).findByRole('button', { name: 'Anotar a Sofía Paz' });
+      expect(within(panel).getByRole('status')).toHaveTextContent(/^1 alumno encontrado\.$/);
+    });
+
+    it('al borrar "mart" y escribir "sofi", la búsqueda no vuelve a pedir "mart"', async () => {
+      const { usuario } = claseDeHipHop([]);
+      const { pedidos, soltarLaRespuestaDeSofi } = conLaBusquedaDeSofiRetenida();
+      soltarLaRespuestaDeSofi();
+      const panel = await panelParaAnotar();
+
+      await usuario.type(buscadorDe(panel), 'mart');
+      await within(panel).findByRole('button', { name: 'Anotar a Martín Gómez' });
+      await usuario.clear(buscadorDe(panel));
+      await usuario.type(buscadorDe(panel), 'sofi');
+      await within(panel).findByRole('button', { name: 'Anotar a Sofía Paz' });
+
+      expect(pedidos).toEqual(['mart', 'sofi']);
+    });
+  });
+
   describe('el aviso de anotado', () => {
     beforeEach(() => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
@@ -519,6 +660,58 @@ describe('/clases/:id', () => {
     ]);
     expect(within(deMartin!).getByRole('button', { name: 'Gómez, Martín' })).toBeEnabled();
     expect(within(deMartin!).queryByText('En la clase')).toBeNull();
+  });
+
+  describe('cuando falla una carga', () => {
+    function errorInterno() {
+      return HttpResponse.json({ error: 'Error interno del servidor' }, { status: 500 });
+    }
+
+    it('con la lista de asistencias caída, la pantalla lo avisa y el buscador del mostrador no deja buscar', async () => {
+      const { usuario } = claseDeHipHop([]);
+      servidor.use(http.get('/api/clases/50/asistencias', errorInterno));
+      conMartinaEnLaBusqueda(CON_PACK_X8);
+      const panel = await panelParaAnotar();
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(/^Error interno del servidor$/);
+      await usuario.type(buscadorDe(panel), 'mart');
+      expect(buscadorDe(panel)).toBeDisabled();
+      expect(buscadorDe(panel)).toHaveValue('');
+      expect(within(panel).queryAllByRole('button')).toEqual([]);
+    });
+
+    it('si la lista de asistencias falla al recargarse, el mostrador deja de mostrar los resultados', async () => {
+      const asistencias = [unaAsistencia({ id: 900 })];
+      servidor.use(http.delete('/api/asistencias/:id', () => new HttpResponse(null, { status: 204 })));
+      const { usuario } = claseDeHipHop(asistencias);
+      conAlumnosEnLaBusqueda([
+        unAlumnoEnListado({ id: 10, nombre: 'Martina', apellido: 'García', ...CON_PACK_X8 }),
+        unAlumnoEnListado({ id: 11, nombre: 'Martín', apellido: 'Gómez', ...CON_PACK_X8 }),
+      ]);
+      const panel = await panelParaAnotar();
+      const fila = await screen.findByRole('row', { name: /García, Martina/ });
+      await usuario.type(buscadorDe(panel), 'mart');
+      await within(panel).findByRole('button', { name: 'Anotar a Martín Gómez' });
+
+      servidor.use(http.get('/api/clases/50/asistencias', errorInterno));
+      await usuario.click(within(fila).getByRole('button', { name: 'Quitar' }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(/^Error interno del servidor$/);
+      expect(within(panel).queryAllByRole('button')).toEqual([]);
+      expect(within(panel).getByRole('status')).toHaveTextContent(/^$/);
+    });
+
+    it('con la búsqueda caída, el mostrador lo avisa', async () => {
+      const { usuario } = claseDeHipHop([]);
+      servidor.use(http.get('/api/alumnos', errorInterno));
+      const panel = await panelParaAnotar();
+
+      await usuario.type(buscadorDe(panel), 'mart');
+
+      expect(await within(panel).findByRole('alert')).toHaveTextContent(/^Error interno del servidor$/);
+      expect(within(panel).queryAllByRole('button')).toEqual([]);
+      expect(within(panel).getByRole('status')).toHaveTextContent(/^$/);
+    });
   });
 
   it('"Anotar" en la lista sin clases para la fecha de la clase abre la ficha con el cobro y esa fecha, sin aviso de error', async () => {
@@ -701,6 +894,32 @@ describe('/clases/:id', () => {
       'Volver a Lucía Fernández',
       'Cancelar clase…',
     ]);
+  });
+
+  it('en una clase única, el menú del lápiz ofrece solo "Cancelar clase…", sin separador, y cancelarla manda el estado cancelada', async () => {
+    let cuerpoRecibido: unknown;
+    const workshop = unaClase({ horarioId: null, profesorTitular: null, tieneCambios: true });
+    servidor.use(
+      http.patch('/api/clases/50', async ({ request }) => {
+        cuerpoRecibido = await request.json();
+        return HttpResponse.json({ ...workshop, estado: 'cancelada' });
+      }),
+    );
+    const { usuario } = claseDeHipHop([], workshop);
+
+    await usuario.click(await screen.findByRole('button', { name: 'Editar clase' }));
+
+    const menu = screen.getByRole('menu', { name: 'Editar clase' });
+    expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Cancelar clase…']);
+    expect(within(menu).queryByRole('separator')).toBeNull();
+    expect(within(menu).getByRole('menuitem', { name: 'Cancelar clase…' })).toHaveFocus();
+    await usuario.click(within(menu).getByRole('menuitem', { name: 'Cancelar clase…' }));
+    await usuario.click(
+      within(screen.getByRole('dialog', { name: '¿Cancelar la clase?' })).getByRole('button', { name: 'Sí, cancelar la clase' }),
+    );
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(cuerpoRecibido).toEqual({ estado: 'cancelada' });
   });
 
   it('"Cancelar clase…" pide confirmación y "Sí, cancelar la clase" manda el estado cancelada', async () => {

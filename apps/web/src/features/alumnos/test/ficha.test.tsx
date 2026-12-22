@@ -277,6 +277,22 @@ describe('/alumnos/:id', () => {
     expect(respuestas.pedidosDelResumen).toBe(2);
   });
 
+  it('con los packs caídos, "Registrar pago" lo avisa y el selector no tiene packs', async () => {
+    const { usuario } = fichaDeMartina();
+    servidor.use(http.get('/api/packs', () => HttpResponse.json({ error: 'Error interno del servidor' }, { status: 500 })));
+    const ficha = await laFicha();
+
+    await usuario.click(within(ficha).getByRole('button', { name: 'Registrar pago' }));
+    const dialogo = screen.getByRole('dialog', { name: 'Registrar pago' });
+
+    expect(await within(dialogo).findByRole('alert')).toHaveTextContent(/^Error interno del servidor$/);
+    expect(
+      within(within(dialogo).getByLabelText('Pack'))
+        .getAllByRole('option')
+        .map((opcion) => opcion.textContent),
+    ).toEqual(['Elegí un pack']);
+  });
+
   it('la pestaña Pagos muestra cada pago con su estado, sus clases y el monto en pesos', async () => {
     const { usuario } = fichaDeMartina({
       pagos: [

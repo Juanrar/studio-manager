@@ -63,6 +63,24 @@ function renglones(): string[] {
   });
 }
 
+function agendaConElRelojDelServidorAtrasado() {
+  conSesion(RECEPCION);
+  const pedidos: string[] = [];
+  servidor.use(
+    http.get('/api/clases', ({ request }) => {
+      const url = new URL(request.url);
+      pedidos.push(url.search);
+      if (url.searchParams.get('desde') !== '2026-03-11') return HttpResponse.json(CLASES_DEL_10);
+      return HttpResponse.json({ desde: '2026-03-11', hasta: '2026-03-11', finDelHorizonte: '2026-05-03', items: [] });
+    }),
+  );
+  return pedidos;
+}
+
+function barraDeLaAgenda() {
+  return screen.getByText(/^(lunes|martes|miércoles|jueves|viernes|sábado|domingo), /);
+}
+
 const G1 = '18:00 a 19:00 Ballet Erik Zapata Jazz Iaru Speroni';
 const G2 = '19:00 a 20:30 Hip-Hop Iaru Speroni suplente';
 const G3 = '21:00 a 22:00 Salsa Erik Zapata cancelada';
@@ -108,19 +126,34 @@ describe('/agenda', () => {
     expect(renglones()).toEqual([G1, 'Ahora', `${G2} en curso`, G3]);
   });
 
-  it('sin fecha, al pasar la medianoche la agenda pide el día nuevo', async () => {
+  it('sin fecha, al pasar la medianoche la agenda pide el día nuevo con desde y hasta, y la barra muestra ese día', async () => {
     vi.setSystemTime(new Date('2026-03-11T02:59:30Z'));
-    const pedidos = agendaQueDevuelve(CLASES_DEL_10);
+    const pedidos = agendaConElRelojDelServidorAtrasado();
     renderizarEn('/agenda');
 
     await screen.findByRole('list', { name: 'Clases del día' });
-    expect(pedidos).toEqual(['']);
+    expect(barraDeLaAgenda()).toHaveTextContent(/^martes, 10 de marzo$/);
+    expect(pedidos).toEqual(['?desde=2026-03-10&hasta=2026-03-10']);
 
     act(() => {
       vi.advanceTimersByTime(60_000);
     });
 
-    await vi.waitFor(() => expect(pedidos).toEqual(['', '']));
+    expect(await screen.findByText('No hay clases este día.')).toBeInTheDocument();
+    expect(barraDeLaAgenda()).toHaveTextContent(/^miércoles, 11 de marzo$/);
+    expect(pedidos).toEqual(['?desde=2026-03-10&hasta=2026-03-10', '?desde=2026-03-11&hasta=2026-03-11']);
+  });
+
+  it('"Hoy" pide el día de hoy con desde y hasta, y la barra muestra ese día', async () => {
+    const pedidos = agendaConElRelojDelServidorAtrasado();
+    const { usuario } = renderizarEn('/agenda?fecha=2026-03-10');
+    await screen.findByRole('list', { name: 'Clases del día' });
+
+    await usuario.click(screen.getByRole('button', { name: 'Hoy' }));
+
+    expect(await screen.findByText('No hay clases este día.')).toBeInTheDocument();
+    expect(barraDeLaAgenda()).toHaveTextContent(/^miércoles, 11 de marzo$/);
+    expect(pedidos).toEqual(['?desde=2026-03-10&hasta=2026-03-10', '?desde=2026-03-11&hasta=2026-03-11']);
   });
 
   it.each([
@@ -176,12 +209,14 @@ describe('/agenda', () => {
     expect(router.state.location.pathname).toBe('/clases/49');
   });
 
-  it('sin fecha en la dirección pide las clases de hoy y muestra el día que devuelve la API', async () => {
+  it('sin fecha en la dirección pide las clases de hoy con desde y hasta, y la barra muestra ese día', async () => {
+    vi.setSystemTime(new Date('2026-03-10T15:00:00Z'));
     const pedidos = agendaQueDevuelve(CLASES_DEL_10);
     renderizarEn('/agenda');
 
-    expect(await screen.findByText('martes, 10 de marzo')).toBeInTheDocument();
-    expect(pedidos).toEqual(['']);
+    await screen.findByRole('list', { name: 'Clases del día' });
+    expect(barraDeLaAgenda()).toHaveTextContent(/^martes, 10 de marzo$/);
+    expect(pedidos).toEqual(['?desde=2026-03-10&hasta=2026-03-10']);
   });
 
   it.each(['2026-02-30', 'hola', '0099-12-31'])(
@@ -195,12 +230,12 @@ describe('/agenda', () => {
       });
       renderizarEn(`/agenda?fecha=${fecha}`);
 
-      expect(await screen.findByText('miércoles, 11 de marzo')).toBeInTheDocument();
-      expect(screen.getByText('No hay clases este día.')).toBeInTheDocument();
+      expect(await screen.findByText('No hay clases este día.')).toBeInTheDocument();
+      expect(barraDeLaAgenda()).toHaveTextContent(/^miércoles, 11 de marzo$/);
       expect(screen.getByRole('button', { name: 'Día anterior' })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Hoy' })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Día siguiente' })).toBeInTheDocument();
-      expect(pedidos).toEqual(['']);
+      expect(pedidos).toEqual(['?desde=2026-03-11&hasta=2026-03-11']);
     },
   );
 

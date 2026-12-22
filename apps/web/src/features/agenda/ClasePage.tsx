@@ -52,6 +52,7 @@ function ListaDeAsistencias({ claseId }: { claseId: number }) {
         {asistencias.data && <span className="text-apagado">{asistencias.data.length}</span>}
       </div>
       {asistencias.isPending && <Cargando />}
+      {asistencias.isError && <Aviso>{mensajeDeError(asistencias.error)}</Aviso>}
       {quitar.isError && <Aviso>{mensajeDeError(quitar.error)}</Aviso>}
       {asistencias.data?.length === 0 && <p className="text-apagado">Todavía no hay asistencias.</p>}
       {asistencias.data && asistencias.data.length > 0 && (

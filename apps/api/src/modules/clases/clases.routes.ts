@@ -37,7 +37,7 @@ export async function rutasClases(app: FastifyInstance): Promise<void> {
     if (request.usuario?.rol !== 'admin' && CAMPOS_PARA_MOVER_UNA_CLASE.some((campo) => datos[campo] !== undefined)) {
       throw new SinPermisoError('Solo un administrador puede mover una clase o cambiarle la hora o el estilo');
     }
-    await actualizarClase(id, datos, app.hoy());
+    await actualizarClase(id, datos, app.hoy(), request.usuario!.rol);
     return obtenerClase(id, app.hoy());
   });
 }

@@ -117,6 +117,7 @@ function RegistrarPagoForm({ alumnoId, alTerminar }: { alumnoId: number; alTermi
     >
       {registrar.isError && <Aviso>{mensajeDeError(registrar.error)}</Aviso>}
       {packs.isPending && <Cargando />}
+      {packs.isError && <Aviso>{mensajeDeError(packs.error)}</Aviso>}
       <Campo etiqueta="Pack">
         {(id) => (
           <Selector id={id} value={packId} onChange={(evento) => setPackId(evento.target.value)} required>

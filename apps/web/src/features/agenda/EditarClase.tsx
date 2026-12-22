@@ -45,6 +45,10 @@ function esSuplencia(clase: Clase) {
   return clase.profesor.id !== titularDe(clase).id;
 }
 
+function admiteSuplencia(clase: Clase) {
+  return clase.horarioId !== null;
+}
+
 export function ProfesorDeLaClase({ clase }: { clase: Clase }) {
   return (
     <span className="flex items-center gap-2 text-tenue">
@@ -163,18 +167,22 @@ export function EditarClase({ clase }: { clase: Clase }) {
           onKeyDown={moverEntreItems}
           className="absolute top-full right-0 z-10 mt-1 w-60 rounded-md border border-borde-fuerte bg-panel p-1 shadow-2xl shadow-black/60"
         >
-          <ItemDeMenu icono="profesores" alElegir={abrirLaEleccion}>
-            Registrar suplencia…
-          </ItemDeMenu>
-          {esSuplencia(clase) && (
-            <ItemDeMenu
-              icono="historial"
-              alElegir={() => abrir({ tipo: 'confirmar', elegido: titularDe(clase), desdeLaLista: false })}
-            >
-              Volver a {nombreDe(titularDe(clase))}
-            </ItemDeMenu>
+          {admiteSuplencia(clase) && (
+            <>
+              <ItemDeMenu icono="profesores" alElegir={abrirLaEleccion}>
+                Registrar suplencia…
+              </ItemDeMenu>
+              {esSuplencia(clase) && (
+                <ItemDeMenu
+                  icono="historial"
+                  alElegir={() => abrir({ tipo: 'confirmar', elegido: titularDe(clase), desdeLaLista: false })}
+                >
+                  Volver a {nombreDe(titularDe(clase))}
+                </ItemDeMenu>
+              )}
+              <div role="separator" className="my-1 border-t border-borde" />
+            </>
           )}
-          <div role="separator" className="my-1 border-t border-borde" />
           <ItemDeMenu icono="cerrar" peligro alElegir={() => abrir({ tipo: 'cancelar' })}>
             Cancelar clase…
           </ItemDeMenu>

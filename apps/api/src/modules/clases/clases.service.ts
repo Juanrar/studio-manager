@@ -1,6 +1,6 @@
-import type { ActualizarClaseInput, Clase, ClasesDelRango, CrearClaseUnicaInput } from '@studio/shared';
+import type { ActualizarClaseInput, Clase, ClasesDelRango, CrearClaseUnicaInput, Rol } from '@studio/shared';
 import { db, type Ejecutor } from '../../db/client.ts';
-import { NoEncontradoError, ReglaDeNegocioError } from '../../lib/errores.ts';
+import { NoEncontradoError, ReglaDeNegocioError, SinPermisoError } from '../../lib/errores.ts';
 import { finDelHorizonte, lunesDe, sumarDias, yaEmpezo, type FechaDia, type MomentoDelEstudio } from '../../lib/fechas.ts';
 import { sinIndefinidos } from '../../lib/objetos.ts';
 import { esViolacionCheck } from '../../lib/postgres.ts';
@@ -19,9 +19,14 @@ export async function obtenerClase(id: number, hoy: FechaDia): Promise<Clase> {
   return encontrada;
 }
 
-export async function actualizarClase(id: number, datos: ActualizarClaseInput, hoy: FechaDia): Promise<void> {
+export async function actualizarClase(id: number, datos: ActualizarClaseInput, hoy: FechaDia, rol: Rol): Promise<void> {
   await db.transaction(async (tx) => {
     const actual = await bloquearClase(tx, id);
+    const profesorId = datos.profesorId ?? actual.profesorId;
+    const cambiaElProfesor = profesorId !== actual.profesorId;
+    if (cambiaElProfesor && actual.horarioId === null && rol !== 'admin') {
+      throw new SinPermisoError('Una clase única no tiene suplencia: solo un administrador le cambia el profesor');
+    }
     const fecha = datos.fecha ?? actual.fecha;
     const seMueve = [datos.fecha, datos.horaInicio, datos.horaFin, datos.estilo, datos.nivel].some((v) => v !== undefined);
 
@@ -45,8 +50,6 @@ export async function actualizarClase(id: number, datos: ActualizarClaseInput, h
       throw new ReglaDeNegocioError('La clase tiene asistencias registradas. Borralas antes de cancelarla');
     }
 
-    const profesorId = datos.profesorId ?? actual.profesorId;
-    const cambiaElProfesor = profesorId !== actual.profesorId;
     if (cambiaElProfesor) {
       await verificarMesAbierto(tx, actual.profesorId, actual.fecha);
       await verificarMesAbierto(tx, profesorId, actual.fecha);
