@@ -10,6 +10,10 @@ describe('patronContiene', () => {
     expect(patronContiene('a\\_')).toBe('%a\\\\\\_%');
   });
 
+  it('escapa los comodines de ancho completo, que unaccent convierte en % y _', () => {
+    expect(patronContiene('50％＿')).toBe('%50\\%\\_%');
+  });
+
   it('deja igual un texto sin comodines', () => {
     expect(patronContiene('García')).toBe('%García%');
   });

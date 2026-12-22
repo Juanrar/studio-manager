@@ -32,6 +32,10 @@ Hoy `patronContiene` (`apps/api/src/lib/postgres.ts:14-16`) cambia cada `%` y ca
 
 El arreglo escapa también la barra invertida, que es el carácter de escape por defecto de `like` en Postgres. Sin eso, `a\_` armaba `%a\\_%`, y la primera barra escapaba a la segunda y dejaba el `_` como comodín. El test unitario lo cubre. El test de la API agrega a "Promo 500 Becada", que un `%` sin escapar encontraría. `patronContiene` es el único lugar de la API que arma un `like` con texto del usuario: lo usa solo la búsqueda de `alumnos.repository.ts`.
 
+La revisión de la tarea 1 encontró que `unaccent` convierte `％`, `＿` y `＼` (ancho completo) en `%`, `_` y `\` después del escape, y una búsqueda con `％` listaba a todos. `patronContiene` normaliza el texto con NFKC antes de escapar, así esos caracteres llegan al escape ya convertidos.
+
+- [x] Test (`lib/test/postgres.test.ts`): `50％＿` se escapa como `50%_`. Salió de la revisión.
+
 ### Tarea 2: editar un profesor con un DNI repetido responde 500 (C6)
 
 Hoy `actualizarProfesor` (`apps/api/src/modules/profesores/profesores.service.ts:53-61`) no traduce la violación del índice único del DNI. La web manda el DNI en cada edición (`ProfesorForm.tsx:79-94`), así que el formulario muestra "Error interno del servidor" sin marcar el campo. El alta sí responde 422 "Ya existe un profesor con ese DNI".
@@ -89,6 +93,7 @@ El test no usa esperas fijas. Una transacción del test deja la compra sin confi
 | Test | Qué cambio lo rompería |
 |---|---|
 | `apps/api/src/lib/test/postgres.test.ts`, escape de `%` y `_` | Volver a escribir `\${caracter}` |
+| `apps/api/src/lib/test/postgres.test.ts`, comodines de ancho completo | Sacar `normalize('NFKC')`: `unaccent` vuelve comodín al `％` escrito |
 | `apps/api/src/lib/test/postgres.test.ts`, escape de `\` | Sacar la barra invertida de los caracteres que se escapan |
 | `modules/alumnos/test/alumnos.test.ts`, búsqueda con `_` y `%` | Dejar de escapar, o escapar mal |
 | `modules/profesores/test/profesores.test.ts`, DNI repetido al editar | Dejar de traducir la violación única en el `PATCH` |

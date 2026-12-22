@@ -12,7 +12,7 @@ export function esViolacionUnica(error: unknown, restriccion: string): boolean {
 }
 
 export function patronContiene(texto: string): string {
-  return `%${texto.replace(/[\\%_]/g, (caracter) => `\\${caracter}`)}%`;
+  return `%${texto.normalize('NFKC').replace(/[\\%_]/g, (caracter) => `\\${caracter}`)}%`;
 }
 
 export function esViolacionCheck(error: unknown, restriccion: string): boolean {
