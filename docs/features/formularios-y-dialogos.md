@@ -30,8 +30,10 @@ Hoy el error de "Editar alumno", por ejemplo "Ya existe un alumno con ese DNI", 
 
 Después del arreglo, el diálogo usa su propia mutación, como `EditarUsuarioForm` en Usuarios, así su error vive y muere con el diálogo.
 
-- [ ] Test: después de "Cancelar", Datos no muestra el error de un cambio que no se guardó.
-- [ ] Test: con el diálogo abierto, el error aparece una sola vez.
+Revisión de los demás diálogos (2026-12-21): solo Packs y Horarios comparten la mutación del diálogo con un aviso afuera, y son la tarea 3. Usuarios y la ficha del profesor muestran afuera el error de `actualizar`, pero esa mutación es la de "Activar", "Desactivar", "Dar de baja" o "Reactivar": sus diálogos de edición ya tienen la suya. "Nuevo alumno", "Nuevo profesor", "Registrar pago", "Anular pago", "Cerrar liquidación" y los diálogos de `EditarClase` muestran el error solo adentro, con una mutación que se desmonta al cerrar.
+
+- [x] Test: después de "Cancelar", Datos no muestra el error de un cambio que no se guardó.
+- [x] Test: con el diálogo abierto, el error aparece una sola vez.
 
 ### Tarea 3: el error de una edición queda arriba de la tabla en Packs y Horarios (L10)
 

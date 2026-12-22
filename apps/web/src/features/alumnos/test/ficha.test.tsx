@@ -241,6 +241,35 @@ describe('/alumnos/:id', () => {
       const dialogo = screen.getByRole('dialog', { name: 'Editar alumno' });
       expect(within(dialogo).getByLabelText('DNI')).toHaveValue('38555666');
     });
+
+    async function guardarUnDniRepetido() {
+      servidor.use(
+        http.patch('/api/alumnos/10', () => HttpResponse.json({ error: 'Ya existe un alumno con ese DNI' }, { status: 422 })),
+      );
+      const { usuario, panel } = await abrirDatos(DATOS);
+      await usuario.click(within(panel).getByRole('button', { name: 'Editar' }));
+      const dialogo = screen.getByRole('dialog', { name: 'Editar alumno' });
+      await usuario.clear(within(dialogo).getByLabelText('DNI'));
+      await usuario.type(within(dialogo).getByLabelText('DNI'), '40111222');
+      await usuario.click(within(dialogo).getByRole('button', { name: 'Guardar' }));
+      await within(dialogo).findByRole('alert');
+      return { usuario, panel, dialogo };
+    }
+
+    it('después de "Cancelar", Datos no muestra el error de un cambio que no se guardó', async () => {
+      const { usuario, panel, dialogo } = await guardarUnDniRepetido();
+
+      await usuario.click(within(dialogo).getByRole('button', { name: 'Cancelar' }));
+
+      expect(screen.queryByRole('dialog', { name: 'Editar alumno' })).toBeNull();
+      expect(within(panel).queryByRole('alert')).toBeNull();
+    });
+
+    it('con el diálogo abierto, el error aparece una sola vez', async () => {
+      await guardarUnDniRepetido();
+
+      expect(screen.getAllByRole('alert').map((aviso) => aviso.textContent)).toEqual(['Ya existe un alumno con ese DNI']);
+    });
   });
 
   it('registrar un pago manda pack y medio, y actualiza la ficha y la lista', async () => {

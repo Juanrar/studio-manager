@@ -1,7 +1,6 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { edadEn, hoyEnEstudio, type FichaDeAlumno } from '@studio/shared';
-import { Aviso, Boton, Dialogo, Icono, claseDeBoton } from '../../components/ui/index.tsx';
-import { mensajeDeError } from '../../lib/api.ts';
+import { Boton, Dialogo, Icono, claseDeBoton } from '../../components/ui/index.tsx';
 import { formatearFecha } from '../../lib/formato.ts';
 import { enlaceDeWhatsapp } from '../../lib/whatsapp.ts';
 import { AlumnoForm } from './AlumnoForm.tsx';
@@ -77,7 +76,6 @@ function FilaDeContacto({ icono, etiqueta, valor, accion }: { icono: 'telefono' 
 }
 
 export function DatosDelAlumno({ datos }: { datos: FichaDeAlumno }) {
-  const actualizar = useActualizarAlumno(datos.id);
   const [editando, setEditando] = useState(false);
   const idContacto = useId();
   const idIdentidad = useId();
@@ -94,7 +92,6 @@ export function DatosDelAlumno({ datos }: { datos: FichaDeAlumno }) {
               Editar
             </Boton>
           </div>
-          {actualizar.isError && <Aviso>{mensajeDeError(actualizar.error)}</Aviso>}
           <ul className="flex flex-col divide-y divide-borde rounded-md border border-borde">
             <FilaDeContacto
               icono="telefono"
@@ -143,15 +140,22 @@ export function DatosDelAlumno({ datos }: { datos: FichaDeAlumno }) {
       </div>
 
       <Dialogo titulo="Editar alumno" abierto={editando} alCerrar={() => setEditando(false)}>
-        <AlumnoForm
-          inicial={datos}
-          alGuardar={async (cambios) => {
-            await actualizar.mutateAsync(cambios);
-            setEditando(false);
-          }}
-          alCancelar={() => setEditando(false)}
-        />
+        <EditarAlumnoForm datos={datos} alTerminar={() => setEditando(false)} />
       </Dialogo>
     </div>
+  );
+}
+
+function EditarAlumnoForm({ datos, alTerminar }: { datos: FichaDeAlumno; alTerminar: () => void }) {
+  const actualizar = useActualizarAlumno(datos.id);
+  return (
+    <AlumnoForm
+      inicial={datos}
+      alGuardar={async (cambios) => {
+        await actualizar.mutateAsync(cambios);
+        alTerminar();
+      }}
+      alCancelar={alTerminar}
+    />
   );
 }
