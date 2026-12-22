@@ -89,6 +89,18 @@ El test está en `pagos.test.ts` y no en `pagos.service.test.ts`, porque el paso
 
 - [x] Test: dos compras del mismo alumno que se cruzan terminan las dos bien (201 y 201).
 
+La revisión de la tarea 4 encontró otra carrera. El cobro en el acto de `registrarAsistencia` decidía cobrar con la foto de `bloquearValidos`, tomada antes de esperar al alumno. Si una compra del mismo alumno confirmaba mientras tanto, el cobro obtenía al alumno y cobraba igual una clase suelta, y el alumno pagaba dos veces.
+
+El arreglo no agrega bloqueos ni cambia el orden. Antes de `registrarPagoEn`, el cobro bloquea al alumno con `bloquearAlumno`, el mismo `for update` que `reactivarPorCompra` pedía un paso después. Con el alumno bloqueado, `tienePagoConClasesPara` de `pagos.service.ts` vuelve a mirar, sin bloquear, si hay un pago válido con clases libres para la fecha de la clase. Si lo hay, responde 422 "Martina García ahora tiene clases disponibles para el 2026-03-10. Volvé a anotar la asistencia sin cobrar" y la transacción se revierte. El mensaje no habla de una compra porque el mismo control salta si en el medio se borró una asistencia o se extendió un vencimiento.
+
+Por qué rechazar y no usar el pago nuevo: para anotar con ese pago habría que bloquearlo después del alumno, y `anularPago` bloquea el pago y después el alumno, así que las dos se esperarían en ciclo. Bloquear al alumno antes que los pagos tiene el mismo problema con `anularPago`. Usarlo sin bloquearlo deja que otra asistencia tome su última clase o que `anularPago` lo anule a la vez. Al reintentar, `bloquearValidos` encuentra el pago nuevo y lo bloquea en el orden de siempre.
+
+La web no cambia. Un 422 sin `codigo` del cobro se ve en el aviso del panel y el cobro queda abierto, como prueba "si la API rechaza el cobro porque el pack vencería antes de la clase…" en `features/agenda/test/clase.test.tsx`. Si recepción vuelve a tocar "Cobrar y anotar", la API usa el pago nuevo sin cobrar otro.
+
+Sin el bloqueo previo, el control mira antes de esperar al alumno, no ve la compra y el test falla igual con 201.
+
+- [x] Test (`modules/asistencias/test/asistencias.test.ts`): si Martina compra un pack mientras se le cobra la clase, el cobro responde 422, Martina queda con un solo pago nuevo y la clase sin asistencias. Salió de la revisión.
+
 ### Tarea 5: la baja automática da de baja a quien está comprando (C16)
 
 Hoy `apps/api/src/modules/alumnos/baja-automatica.service.ts:8-35` lee los candidatos y sus compras, y después hace el `UPDATE`. Si en el medio recepción le cobra un pack a uno de ellos, el `UPDATE` espera el bloqueo de la compra, vuelve a mirar solo `activo = true` y lo da de baja igual. El alumno desaparece del listado por defecto y cuenta como baja hasta su próxima compra.
@@ -117,6 +129,7 @@ El arreglo elige los candidatos sin bloquear, como antes, y abre la transacción
 | `packages/shared/src/test/ids.test.ts`, tope de id en horarios, asistencias, clases y liquidaciones | Volver a poner un `idSchema` local sin máximo en uno de esos esquemas |
 | `features/packs/test/packs.test.tsx`, topes en el formulario | Usar en la web un esquema distinto del de la API |
 | `modules/pagos/test/pagos.test.ts`, dos compras cruzadas | Volver a pedir `FOR UPDATE` sobre el alumno después del `INSERT` |
+| `modules/asistencias/test/asistencias.test.ts`, compra durante el cobro en el acto | Sacar `bloquearAlumno` antes de `registrarPagoEn`, o dejar de volver a mirar los pagos con clases libres |
 | `modules/alumnos/test/baja-automatica.service.test.ts`, compra durante la baja | Hacer el `UPDATE` sin bloquear y volver a mirar las compras |
 | `modules/alumnos/test/baja-automatica.service.test.ts`, sin compra | Que el bloqueo deje de dar de baja a quien corresponde |
 

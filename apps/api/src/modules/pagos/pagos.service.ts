@@ -157,6 +157,10 @@ export async function elegirPagoParaAsistencia(
   return null;
 }
 
+export async function tienePagoConClasesPara(ej: Ejecutor, alumnoId: number, fecha: FechaDia): Promise<boolean> {
+  return repo.hayValidoConClasesLibres(ej, alumnoId, fecha);
+}
+
 function primeroElQueVenceAntes(a: repo.PagoValido, b: repo.PagoValido): number {
   if (a.venceEl !== b.venceEl) return a.venceEl < b.venceEl ? -1 : 1;
   return a.fecha.getTime() - b.fecha.getTime() || a.id - b.id;

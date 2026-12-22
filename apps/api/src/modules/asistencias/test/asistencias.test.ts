@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import type { Alumno, Horario, Pack, Profesor, UsuarioPublico } from '@studio/shared';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ADMIN, AHORA, RECEPCION, crearAppDeTest, crearUsuarioDeTest, loguear } from '../../../../test/app.ts';
+import { esperarConsultasBloqueadas } from '../../../../test/bloqueos.ts';
 import { levantarBaseDeTest, type BaseDeTest } from '../../../../test/db.ts';
 import {
   crearAlumnoDeTest,
@@ -12,6 +13,7 @@ import {
   crearPackDeTest,
   crearProfesorDeTest,
 } from '../../../../test/fabricas.ts';
+import { db } from '../../../db/client.ts';
 import { alumno } from '../../../db/schema.ts';
 import { actualizarAlumno } from '../../alumnos/alumnos.service.ts';
 import { actualizarClase } from '../../clases/clases.service.ts';
@@ -205,6 +207,45 @@ describe('POST /api/clases/:id/asistencias', () => {
       cobro: null,
     });
     expect((await listarPagosDeAlumno(martina.id, MARTES)).map((p) => p.id)).toEqual([pago.id]);
+  });
+
+  it('si Martina compra un pack mientras se le cobra la clase, el cobro responde 422 y no cobra otra vez', async () => {
+    const usado = await pagar(claseSuelta);
+    await registrar((await otraClaseDelMartes()).id, { alumnoId: martina.id });
+    const comprar = () =>
+      app.inject({
+        method: 'POST',
+        url: '/api/pagos',
+        payload: { alumnoId: martina.id, packId: packX4.id, medio: 'efectivo' },
+        headers: { cookie },
+      });
+    const cobrarYAnotar = () =>
+      registrar(clase.id, { alumnoId: martina.id, cobrar: { packId: claseSuelta.id, medio: 'efectivo' } });
+    let compra: ReturnType<typeof comprar> | undefined;
+    let cobro: ReturnType<typeof cobrarYAnotar> | undefined;
+
+    await db.transaction(async (test) => {
+      await test.select({ id: alumno.id }).from(alumno).where(eq(alumno.id, martina.id)).for('update');
+      compra = comprar();
+      await esperarConsultasBloqueadas(1);
+      cobro = cobrarYAnotar();
+      await esperarConsultasBloqueadas(2);
+    });
+
+    const respuestaDeLaCompra = await compra!;
+    const respuestaDelCobro = await cobro!;
+    expect(respuestaDeLaCompra.statusCode).toBe(201);
+    expect(respuestaDelCobro.statusCode).toBe(422);
+    expect(respuestaDelCobro.json()).toEqual({
+      error: 'Martina García ahora tiene clases disponibles para el 2026-03-10. Volvé a anotar la asistencia sin cobrar',
+    });
+    expect(
+      (await listarPagosDeAlumno(martina.id, MARTES)).map((p) => ({ id: p.id, pack: p.pack.nombre, clasesUsadas: p.clasesUsadas })),
+    ).toEqual([
+      { id: respuestaDeLaCompra.json().id, pack: 'Pack x4', clasesUsadas: 0 },
+      { id: usado.id, pack: 'Clase suelta', clasesUsadas: 1 },
+    ]);
+    expect((await pedirAsistencias(clase.id, cookie)).json()).toEqual({ items: [] });
   });
 
   it('un alumno dado de baja que paga la clase queda activo de nuevo', async () => {

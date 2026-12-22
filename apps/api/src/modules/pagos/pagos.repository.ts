@@ -127,6 +127,22 @@ export async function bloquearValidos(ej: Ejecutor, alumnoId: number, fecha: Fec
     .for('update');
 }
 
+export async function hayValidoConClasesLibres(ej: Ejecutor, alumnoId: number, fecha: FechaDia): Promise<boolean> {
+  const [fila] = await ej
+    .select({ id: pago.id })
+    .from(pago)
+    .where(
+      and(
+        eq(pago.alumnoId, alumnoId),
+        isNull(pago.anuladoEn),
+        gte(pago.venceEl, fecha),
+        sql`${pago.cantidadClases} > ${clasesUsadasSql}`,
+      ),
+    )
+    .limit(1);
+  return fila !== undefined;
+}
+
 export async function listarParaEstadoDelPack(
   ej: Ejecutor,
   alumnoIds: number[],

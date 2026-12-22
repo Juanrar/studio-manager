@@ -51,12 +51,12 @@ El orden es horario, clases, profesor y después pagos o asistencias. Una operac
 
 Los pagos de los anotados en `actualizarClase` y `actualizarHorario`, el orden por `pago.id`, y las filas de `extenderVencimiento`, `registrarPago` y `anularPago`, se agregaron en [reglas de pagos y asistencias](reglas-de-pagos-y-asistencias.md) (2026-12-21).
 
-La fila de `darDeBajaPorNoComprar` se agregó en [validaciones y carreras de la API](validaciones-y-carreras-de-la-api.md) (2026-12-22). No agrega un ciclo: las demás operaciones bloquean un solo alumno, y la baja, con sus alumnos bloqueados, no espera pagos ni asistencias.
+La segunda frase de `registrarAsistencia` y la fila de `darDeBajaPorNoComprar` se agregaron en [validaciones y carreras de la API](validaciones-y-carreras-de-la-api.md) (2026-12-22). La baja no agrega un ciclo: las demás operaciones bloquean un solo alumno, y la baja, con sus alumnos bloqueados, no espera pagos ni asistencias. El cobro en el acto tampoco: bloquea al alumno en el mismo punto del orden que antes, y la consulta nueva no bloquea.
 
 | Operación | Qué bloquea, en orden | ¿Mira si el mes está abierto? |
 |---|---|---|
 | `cerrarLiquidacion` | profesor `for update` | Sí, y lo cierra |
-| `registrarAsistencia` | clase `for update`, profesor `for key share`, pagos del alumno `for update` ordenados por id, y el alumno si se cobra en el acto | Sí |
+| `registrarAsistencia` | clase `for update`, profesor `for key share`, pagos del alumno `for update` ordenados por id, y el alumno `for update` si se cobra en el acto. Con el alumno bloqueado, vuelve a mirar sin bloquear si hay un pago con clases libres antes de cobrar | Sí |
 | `borrarAsistencia` | clase `for update`, profesor `for key share`, la asistencia al borrarla | Sí |
 | `actualizarClase`, cambio de profesor | clase `for update`, profesor anterior y después el nuevo `for key share`, asistencias de la clase | Sí, el de los dos |
 | `actualizarClase`, cambio de fecha | clase `for update`, profesor `for key share`, pagos de los anotados `for share` si la clase va hacia adelante, asistencias de la clase | No hace falta: solo toca clases de hoy en adelante |
