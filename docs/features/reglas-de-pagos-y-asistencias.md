@@ -49,7 +49,13 @@ Mover una clase hacia adelante mientras se acorta el vencimiento (cerrado en la 
 
 Desvío del pedido de la revisión: pedía `for share` con `vence_el < fecha` en el `where`, para que Postgres reevaluara la condición al soltarse el bloqueo. No sirve, porque Postgres bloquea solo las filas que cumplen el `where` con la foto de la consulta. Un pago que todavía vence el 10 de abril no cumple `< 2026-03-21`, así que no se bloquea ni se espera. Se comprobó: con esa consulta fallan los cuatro tests de carrera nuevos (200 en lugar de 422). La consulta bloquea todos los pagos de los anotados y compara en el service.
 
-Para tener en cuenta: `seguirAlHorario` toma los pagos clase por clase, en el orden de las fechas, y `registrarAsistencia` toma los pagos del alumno por vencimiento. Si una alumna tiene dos pagos anotados en dos clases del horario, en el orden contrario al de sus vencimientos, y se la anota en una clase de otro horario mientras se cambia el día, Postgres aborta una de las dos por deadlock y el usuario ve un 500. Pide que un vencimiento se haya extendido a mano, porque un pago comprado después vence después.
+Deadlock entre el cambio de día de un horario y un alta de asistencia (cerrado en la revisión de 9114a80). `seguirAlHorario` tomaba los pagos clase por clase, en el orden de las fechas, y `registrarAsistencia` los toma por vencimiento, compra e id. Si una alumna tenía dos pagos anotados en dos clases del horario en el orden contrario, y se la anotaba en una clase de otro horario mientras se cambiaba el día, Postgres abortaba una de las dos con `40P01` y la API respondía 500. Antes se escribió acá que hacía falta un vencimiento extendido a mano. Es falso: dos packs comprados el mismo día vencen el mismo día, y la alumna puede gastar el primero en una clase posterior a la del segundo. La revisión lo reprodujo así: Martina compra un Pack x1 y un Pack x4 el mismo día, se la anota el 24 (usa el Pack x1) y después el 17 (usa el Pack x4).
+
+Ahora las dos operaciones bloquean los pagos en una sola consulta ordenada por `pago.id`. `bloquearValidos` de `pagos.repository.ts` bloquea por id, y `elegirPagoParaAsistencia` los ordena después por vencimiento, compra e id. `seguirAlHorario` bloquea primero los profesores de todas las clases y después, en una consulta, los pagos de los anotados de todas las clases que van hacia adelante (`bloquearVencimientosDeAnotados` recibe varias clases). Compara clase por clase en el orden de las fechas, así el 422 nombra la primera clase, igual que antes. `actualizarClase` usa la misma consulta con su única clase.
+
+En el test, la transacción del test toma la asistencia del 17, el cambio del horario la espera con los pagos ya tomados, y el alta en Salsa del 19 espera los pagos. Se comprobó que falla antes del arreglo: el alta responde 500 y `pg_stat_database.deadlocks` pasa a 1. En este caso alcanza con el cambio de `seguirAlHorario`, porque los dos packs vencen el mismo día y el orden de `bloquearValidos` ya coincidía con el id. El orden por id en `bloquearValidos` cubre el caso con un vencimiento extendido a mano, que no tiene test propio.
+
+- [x] Test (revisión de 9114a80): pasar el horario al sábado mientras se anota a Martina en Salsa el 19, con el Pack x4 anotado el 17 y el Pack x1 el 24, responde 200 al cambio y 201 al alta.
 
 ### Tarea 3: anotar otra vez a quien gastó su última clase en esa misma clase (C4)
 
@@ -79,6 +85,11 @@ La búsqueda del otro pago va después de bloquear al alumno. Así, si otra comp
 
 - [x] Test: anular el primero mientras compra otro pack la deja activa.
 
+La revisión de 59c10e9 pidió dos tests más, para dos líneas que ningún test fijaba. Se comprobó que cada uno falla con su línea quitada.
+
+- [x] Test (revisión de 59c10e9): si la baja automática ya dio de baja a Lucía, anular el pago que la reactivó no agrega otra baja. Falla sin `if (!alumno.activo) return;` en `deshacerLaReactivacion`.
+- [x] Test (revisión de 59c10e9): anular el segundo pack y después el que la reactivó la deja inactiva. Falla sin `isNull(pago.anuladoEn)` en `hayOtroSinAnularDesde`.
+
 ## Tests
 
 | Test | Qué cambio lo rompería |
@@ -94,11 +105,14 @@ La búsqueda del otro pago va después de bloquear al alumno. Así, si otra comp
 | `modules/clases/test/clases.test.ts`, el cambio de la clase ya tomó el pago y se acorta el vencimiento | Leer los pagos de los anotados sin `for share` en `actualizarClase` |
 | `modules/horarios/test/propagacion.test.ts`, el vencimiento ya tomó el pago y se cambia el día del horario | Leer los pagos de los anotados sin `for share` en `seguirAlHorario` |
 | `modules/horarios/test/propagacion.test.ts`, el cambio del horario ya tomó el pago y se acorta el vencimiento | Leer los pagos de los anotados sin `for share` en `seguirAlHorario` |
+| `modules/horarios/test/propagacion.test.ts`, pasar el horario al sábado mientras se anota en Salsa el 19 a Martina | Bloquear los pagos de los anotados clase por clase en `seguirAlHorario`, en lugar de en una consulta ordenada por id |
 | `modules/asistencias/test/asistencias.test.ts`, anotar otra vez a quien gastó su última clase en esa misma clase | Volver a buscar el pago antes de mirar si ya está anotada |
 | `modules/pagos/test/pagos.test.ts`, anular el pago que reactivó | No deshacer la reactivación |
 | `modules/pagos/test/pagos.test.ts`, otra compra después | Deshacerla aunque haya otra compra |
 | `modules/pagos/test/pagos.test.ts`, pago que no reactivó | Dar de baja al anular cualquier pago |
 | `modules/pagos/test/pagos.test.ts`, anular el primero mientras compra otro pack | Buscar el otro pago antes de bloquear al alumno |
+| `modules/pagos/test/pagos.test.ts`, la baja automática ya la dio de baja | Sacar `if (!alumno.activo) return;` de `deshacerLaReactivacion` |
+| `modules/pagos/test/pagos.test.ts`, anular el segundo pack y después el que la reactivó | Contar como otra compra un pago anulado en `hayOtroSinAnularDesde` |
 
 ## Verificación final
 

@@ -23,6 +23,7 @@ import {
   crearProfesorDeTest,
 } from '../../../../test/fabricas.ts';
 import { actualizarAlumno } from '../../alumnos/alumnos.service.ts';
+import { darDeBajaPorNoComprar } from '../../alumnos/baja-automatica.service.ts';
 import { actualizarPack } from '../../packs/packs.service.ts';
 
 let base: BaseDeTest;
@@ -442,6 +443,43 @@ describe('anular el pago que reactivó a Lucía', () => {
 
     expect(respuesta.statusCode).toBe(200);
     expect(await estadoDe(lucia.id)).toEqual({ activo: true, cambios: bajaYReactivacion() });
+  });
+
+  it('si la baja automática ya la dio de baja, anularlo no agrega otra baja', async () => {
+    const pagoId = await comprar(lucia.id);
+    const DIA_DE_LA_BAJA_AUTOMATICA = new Date('2026-05-10T15:00:00Z');
+    const dadas = await darDeBajaPorNoComprar(DIA_DE_LA_BAJA_AUTOMATICA, '2026-05-10');
+    expect(new Set(dadas)).toEqual(new Set([martina.id, lucia.id]));
+    const appDeMayo = await crearAppDeTest({ reloj: relojFijo(new Date('2026-05-11T15:00:00Z')) });
+    const cookieDeMayo = await loguear(appDeMayo, ADMIN.email, ADMIN.password);
+
+    const respuesta = await appDeMayo.inject({
+      method: 'POST',
+      url: `/api/pagos/${pagoId}/anular`,
+      payload: { motivo: 'Se cargó a la alumna equivocada' },
+      headers: { cookie: cookieDeMayo },
+    });
+    await appDeMayo.close();
+
+    expect(respuesta.statusCode).toBe(200);
+    expect(await estadoDe(lucia.id)).toEqual({
+      activo: false,
+      cambios: [...bajaYReactivacion(), { activo: false, registradoPor: null, registradoEn: DIA_DE_LA_BAJA_AUTOMATICA }],
+    });
+  });
+
+  it('anular el segundo pack y después el que la reactivó la deja inactiva', async () => {
+    const primero = await comprar(lucia.id);
+    const segundo = await comprar(lucia.id);
+    expect((await anular(segundo)).statusCode).toBe(200);
+
+    const respuesta = await anular(primero);
+
+    expect(respuesta.statusCode).toBe(200);
+    expect(await estadoDe(lucia.id)).toEqual({
+      activo: false,
+      cambios: [...bajaYReactivacion(), { activo: false, registradoPor: admin.id, registradoEn: DIA_DE_LA_ANULACION }],
+    });
   });
 
   it('anular un pago de Martina, que ya estaba activa, no cambia su estado', async () => {

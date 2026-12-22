@@ -146,11 +146,16 @@ export async function elegirPagoParaAsistencia(
   fecha: FechaDia,
 ): Promise<repo.PagoUsable | null> {
   const candidatos = await repo.bloquearValidos(tx, alumnoId, fecha);
-  for (const candidato of candidatos) {
-    const usadas = await repo.contarAsistencias(tx, candidato.id);
-    if (usadas < candidato.cantidadClases) return candidato;
+  for (const { id, monto, cantidadClases } of candidatos.sort(primeroElQueVenceAntes)) {
+    const usadas = await repo.contarAsistencias(tx, id);
+    if (usadas < cantidadClases) return { id, monto, cantidadClases };
   }
   return null;
+}
+
+function primeroElQueVenceAntes(a: repo.PagoValido, b: repo.PagoValido): number {
+  if (a.venceEl !== b.venceEl) return a.venceEl < b.venceEl ? -1 : 1;
+  return a.fecha.getTime() - b.fecha.getTime() || a.id - b.id;
 }
 
 export async function ingresosDelPeriodo(periodo: Periodo): Promise<IngresosDelPeriodo> {

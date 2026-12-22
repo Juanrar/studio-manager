@@ -52,7 +52,7 @@ export async function actualizarClase(id: number, datos: ActualizarClaseInput, h
     }
     if (cambiaElProfesor || fecha !== actual.fecha) {
       const porcentajeBp = await porcentajeVigente(tx, profesorId, fecha);
-      await verificarPacksDeLosAnotados(tx, actual, fecha);
+      await verificarPacksDeLosAnotados(tx, [{ clase: actual, fecha }]);
       await repo.actualizarPorcentajeDeAsistencias(tx, id, porcentajeBp);
     }
 
@@ -67,17 +67,21 @@ export async function actualizarClase(id: number, datos: ActualizarClaseInput, h
   });
 }
 
-async function verificarPacksDeLosAnotados(
-  ej: Ejecutor,
-  clase: { id: number; fecha: FechaDia },
-  fecha: FechaDia,
-): Promise<void> {
-  if (fecha <= clase.fecha) return;
-  const vencimientos = await repo.bloquearVencimientosDeAnotados(ej, clase.id);
-  if (vencimientos.some((venceEl) => venceEl < fecha)) {
-    throw new ReglaDeNegocioError(
-      `La clase del ${clase.fecha} tiene alumnos anotados con un pack que vence antes del ${fecha}`,
-    );
+type ClaseQueSeMueve = { clase: { id: number; fecha: FechaDia }; fecha: FechaDia };
+
+async function verificarPacksDeLosAnotados(ej: Ejecutor, movidas: ClaseQueSeMueve[]): Promise<void> {
+  const haciaAdelante = movidas.filter(({ clase, fecha }) => fecha > clase.fecha);
+  if (haciaAdelante.length === 0) return;
+  const vencimientos = await repo.bloquearVencimientosDeAnotados(
+    ej,
+    haciaAdelante.map(({ clase }) => clase.id),
+  );
+  for (const { clase, fecha } of haciaAdelante) {
+    if (vencimientos.some((anotado) => anotado.claseId === clase.id && anotado.venceEl < fecha)) {
+      throw new ReglaDeNegocioError(
+        `La clase del ${clase.fecha} tiene alumnos anotados con un pack que vence antes del ${fecha}`,
+      );
+    }
   }
 }
 
@@ -136,16 +140,19 @@ export async function seguirAlHorario(
   const nuevo = await cambiarElHorario();
   if (nuevo.profesorId !== horario.profesorId) await repo.cambiarTitular(ej, noEmpezaron, nuevo.profesorId);
 
+  const movidas: (ClaseQueSeMueve & { porcentajeBp: number })[] = [];
   for (const clase of clases) {
     const fecha = sumarDias(clase.semana, nuevo.diaSemana - 1);
     if (yaEmpezo({ fecha, horaInicio: nuevo.horaInicio }, ahora)) continue;
     await repo.copiarDelHorario(ej, clase.id, fecha);
     if (nuevo.profesorId !== clase.profesorId || fecha !== clase.fecha) {
       await bloquearProfesorCompartido(ej, clase.profesorId);
-      const porcentajeBp = await porcentajeVigente(ej, nuevo.profesorId, fecha);
-      await verificarPacksDeLosAnotados(ej, clase, fecha);
-      await repo.actualizarPorcentajeDeAsistencias(ej, clase.id, porcentajeBp);
+      movidas.push({ clase, fecha, porcentajeBp: await porcentajeVigente(ej, nuevo.profesorId, fecha) });
     }
+  }
+  await verificarPacksDeLosAnotados(ej, movidas);
+  for (const { clase, porcentajeBp } of movidas) {
+    await repo.actualizarPorcentajeDeAsistencias(ej, clase.id, porcentajeBp);
   }
 }
 

@@ -110,12 +110,20 @@ export async function actualizar(
 
 export type PagoUsable = { id: number; monto: number; cantidadClases: number };
 
-export async function bloquearValidos(ej: Ejecutor, alumnoId: number, fecha: FechaDia): Promise<PagoUsable[]> {
+export type PagoValido = PagoUsable & { venceEl: FechaDia; fecha: Date };
+
+export async function bloquearValidos(ej: Ejecutor, alumnoId: number, fecha: FechaDia): Promise<PagoValido[]> {
   return ej
-    .select({ id: pago.id, monto: pago.monto, cantidadClases: pago.cantidadClases })
+    .select({
+      id: pago.id,
+      monto: pago.monto,
+      cantidadClases: pago.cantidadClases,
+      venceEl: pago.venceEl,
+      fecha: pago.fecha,
+    })
     .from(pago)
     .where(and(eq(pago.alumnoId, alumnoId), isNull(pago.anuladoEn), gte(pago.venceEl, fecha)))
-    .orderBy(asc(pago.venceEl), asc(pago.fecha), asc(pago.id))
+    .orderBy(asc(pago.id))
     .for('update');
 }
 

@@ -200,14 +200,17 @@ export async function cambiarTitular(ej: Ejecutor, ids: number[], profesorTitula
   await ej.update(clase).set({ profesorTitularId }).where(inArray(clase.id, ids));
 }
 
-export async function bloquearVencimientosDeAnotados(ej: Ejecutor, claseId: number): Promise<FechaDia[]> {
-  const filas = await ej
-    .select({ venceEl: pago.venceEl })
+export async function bloquearVencimientosDeAnotados(
+  ej: Ejecutor,
+  claseIds: number[],
+): Promise<{ claseId: number; venceEl: FechaDia }[]> {
+  return ej
+    .select({ claseId: asistencia.claseId, venceEl: pago.venceEl })
     .from(asistencia)
     .innerJoin(pago, eq(pago.id, asistencia.pagoId))
-    .where(eq(asistencia.claseId, claseId))
+    .where(inArray(asistencia.claseId, claseIds))
+    .orderBy(asc(pago.id))
     .for('share', { of: pago });
-  return filas.map((fila) => fila.venceEl);
 }
 
 function seleccionarDelHorarioDesde(ej: Ejecutor, horarioId: number, desde: FechaDia) {

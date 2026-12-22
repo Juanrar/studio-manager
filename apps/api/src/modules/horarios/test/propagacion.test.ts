@@ -351,6 +351,59 @@ describe('PATCH /api/horarios/:id', () => {
     });
   });
 
+  it('pasar el horario al sábado mientras se anota en Salsa el 19 a Martina, con su segundo pack el 17 y el primero el 24, responde a los dos', async () => {
+    const recepcion = await crearUsuarioDeTest(RECEPCION);
+    const martina = await crearAlumnoDeTest({ nombre: 'Martina', apellido: 'García' });
+    const ahora = new Date(`${MARTES}T15:00:00Z`);
+    const comprar = async (nombre: string, cantidadClases: number, precio: number) => {
+      const pack = await crearPackDeTest({ nombre, cantidadClases, precio });
+      return (await registrarPago({ alumnoId: martina.id, packId: pack.id, medio: 'efectivo' }, recepcion.id, ahora, MARTES)).id;
+    };
+    const packX1 = await comprar('Pack x1', 1, 1500);
+    const packX4 = await comprar('Pack x4', 4, 5200);
+    await registrarAsistencia((await claseDel('2026-03-24')).id, { alumnoId: martina.id }, recepcion.id, ahora, MARTES);
+    const delDiecisiete = await registrarAsistencia(
+      (await claseDel('2026-03-17')).id,
+      { alumnoId: martina.id },
+      recepcion.id,
+      ahora,
+      MARTES,
+    );
+    const salsa = await crearHorarioDeTest(erik.id, { estilo: 'Salsa', diaSemana: 4, horaInicio: '20:00', horaFin: '21:00' });
+    const salsaDel19 = await crearClaseDeTest(salsa.id, '2026-03-19');
+    const anotarEnSalsa = () =>
+      app.inject({
+        method: 'POST',
+        url: `/api/clases/${salsaDel19.id}/asistencias`,
+        payload: { alumnoId: martina.id },
+        headers: { cookie },
+      });
+    let cambio: ReturnType<typeof cambiarHorario> | undefined;
+    let anotada: ReturnType<typeof anotarEnSalsa> | undefined;
+
+    await db.transaction(async (test) => {
+      await test.select({ id: asistencia.id }).from(asistencia).where(eq(asistencia.id, delDiecisiete.id)).for('update');
+      cambio = cambiarHorario({ diaSemana: 6 });
+      await esperarConsultasBloqueadas(1);
+      anotada = anotarEnSalsa();
+      await Promise.race([anotada, esperarConsultasBloqueadas(2)]);
+    });
+
+    expect((await cambio!).statusCode).toBe(200);
+    expect((await anotada!).statusCode).toBe(201);
+    expect(
+      await db
+        .select({ fecha: clase.fecha, estilo: clase.estilo, pagoId: asistencia.pagoId })
+        .from(asistencia)
+        .innerJoin(clase, eq(clase.id, asistencia.claseId))
+        .orderBy(asc(clase.fecha)),
+    ).toEqual([
+      { fecha: '2026-03-19', estilo: 'Salsa', pagoId: packX4 },
+      { fecha: '2026-03-21', estilo: 'Hip-Hop', pagoId: packX4 },
+      { fecha: '2026-03-28', estilo: 'Hip-Hop', pagoId: packX1 },
+    ]);
+  });
+
   it('dar de baja un horario borra sus clases desde hoy sin asistencias y conserva la de la semana pasada', async () => {
     const respuesta = await cambiarHorario({ activo: false });
 
