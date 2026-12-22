@@ -23,11 +23,13 @@ Un pago y sus asistencias siguen reglas que hoy se pueden saltear por algunos ca
 
 Hoy, con el reloj el 10 de marzo, cobrar en el acto para la clase del 14 de abril crea un Pack x4 que vence el 10 de abril (`apps/api/src/modules/pagos/pagos.service.ts:40`, `venceEl: sumarUnMes(hoy)`), y anota a Martina en él (`apps/api/src/modules/asistencias/asistencias.service.ts:35-58`). La ficha muestra el pack vencido mientras la actividad la muestra anotada. Esa asistencia además traba mover la clase hacia adelante y cambiar el día de todo el horario. Recepción llega desde la agenda, que avanza hasta el fin del mes siguiente.
 
-Después del arreglo, si la clase es posterior al vencimiento que tendría el pack, el cobro en el acto responde 422 "La clase es el 2026-04-14 y el pack vencería el 2026-04-10", y no crea ni el pago ni la asistencia. La web muestra el error en el formulario de cobro.
+Después del arreglo, si la clase es posterior al vencimiento que tendría el pack, el cobro en el acto responde 422 "La clase es el 2026-04-14 y el pack vencería el 2026-04-10", y no crea ni el pago ni la asistencia. El vencimiento que tendría el pack sale de `vencimientoDeUnaCompra` de `pagos.service.ts`, la misma función que usa `registrarPagoEn`. El control va después de elegir el pago y antes de crearlo, así que no cambia el orden de los bloqueos.
 
-- [ ] Test: el cobro para la clase del 14 de abril responde 422 y no deja pago ni asistencia.
-- [ ] Test: el cobro para la clase del 10 de abril, el día del vencimiento, responde 201.
-- [ ] Test: el 422 se ve en el formulario de cobro de la clase.
+La web ya mostraba este error sin cambios: `MostradorDeAsistencia` muestra todo error que no sea `SIN_CLASES_DISPONIBLES` en un aviso del panel "Anotar en {estilo}", arriba de la ficha, y el formulario de cobro queda abierto para elegir otro pack. El aviso no está dentro del `<form>` "Cobrar y anotar". El test de la web lo afirma así y no cambia la pantalla. Se comprobó que falla si se quita el aviso del mostrador.
+
+- [x] Test: el cobro para la clase del 14 de abril responde 422 y no deja pago ni asistencia.
+- [x] Test: el cobro para la clase del 10 de abril, el día del vencimiento, responde 201.
+- [x] Test: el 422 se ve en el formulario de cobro de la clase.
 
 ### Tarea 2: extender el vencimiento acepta una fecha anterior a una clase anotada (C3)
 
@@ -58,7 +60,7 @@ Después del arreglo, el pago guarda si reactivó al alumno (columna nueva, con 
 |---|---|
 | `modules/asistencias/test/asistencias.test.ts`, cobro para una clase después del vencimiento | Sacar el control del vencimiento en el cobro en el acto |
 | `modules/asistencias/test/asistencias.test.ts`, cobro para el día del vencimiento | Comparar con `<=` en lugar de `<` |
-| `features/agenda/test/clase.test.tsx`, error del cobro | No mostrar el 422 en el formulario |
+| `features/agenda/test/clase.test.tsx`, el pack vencería antes de la clase | No mostrar el 422 en el panel, o cerrar el formulario de cobro |
 | `modules/pagos/test/pagos.test.ts`, vencimiento antes de una clase anotada | Sacar el control de las clases anotadas |
 | `modules/pagos/test/pagos.test.ts`, vencimiento el día de la clase | Rechazar también el día de la clase |
 | `modules/asistencias/test/asistencias.test.ts`, anotar dos veces | Volver a buscar el pago antes de mirar si ya está anotada |

@@ -312,6 +312,33 @@ describe('/clases/:id', () => {
     expect(within(panel).getByRole('status')).toHaveAccessibleDescription('Ya tenía clases para esa fecha');
   });
 
+  it('si la API rechaza el cobro porque el pack vencería antes de la clase, el error se ve sobre el cobro, que queda abierto', async () => {
+    const cuerpos: unknown[] = [];
+    servidor.use(
+      http.post('/api/clases/50/asistencias', async ({ request }) => {
+        cuerpos.push(await request.json());
+        return HttpResponse.json(
+          { error: 'La clase es el 2026-04-14 y el pack vencería el 2026-04-10' },
+          { status: 422 },
+        );
+      }),
+    );
+    const { usuario } = claseDeHipHop([]);
+    const panel = await panelParaAnotar();
+
+    await buscarYElegirAMartina(usuario);
+    const cobro = await within(panel).findByRole('form', { name: 'Cobrar y anotar' });
+    await usuario.click(await within(cobro).findByRole('button', { name: 'Cobrar $1.500 y anotar' }));
+
+    expect(await within(panel).findByRole('alert')).toHaveTextContent(
+      /^La clase es el 2026-04-14 y el pack vencería el 2026-04-10$/,
+    );
+    expect(within(panel).getByRole('form', { name: 'Cobrar y anotar' })).toBe(cobro);
+    expect(within(cobro).getByRole('button', { name: 'Cobrar $1.500 y anotar' })).toBeEnabled();
+    expect(within(panel).queryByRole('status')).toBeNull();
+    expect(cuerpos).toEqual([{ alumnoId: 10, cobrar: { packId: 1, medio: 'efectivo' } }]);
+  });
+
   it('"Anotar" en la ficha sin clases para la fecha de la clase abre el cobro con esa fecha, sin aviso de error', async () => {
     servidor.use(http.post('/api/clases/50/asistencias', () => sinClasesDisponibles()));
     const { usuario } = claseDeHipHop([]);

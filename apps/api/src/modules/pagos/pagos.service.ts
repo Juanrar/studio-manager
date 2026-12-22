@@ -37,11 +37,15 @@ export async function registrarPagoEn(
     monto: pack.precio,
     medio: datos.medio,
     fecha: ahora,
-    venceEl: sumarUnMes(hoy),
+    venceEl: vencimientoDeUnaCompra(hoy),
     registradoPor: usuarioId,
   });
   await reactivarPorCompra(ej, alumno.id, usuarioId, ahora);
   return { id, monto: pack.precio, cantidadClases: pack.cantidadClases };
+}
+
+export function vencimientoDeUnaCompra(hoy: FechaDia): FechaDia {
+  return sumarUnMes(hoy);
 }
 
 export async function anularPago(id: number, motivo: string, ahora: Date, hoy: FechaDia): Promise<Pago> {

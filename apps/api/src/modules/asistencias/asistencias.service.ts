@@ -16,7 +16,7 @@ import { esViolacionUnica } from '../../lib/postgres.ts';
 import { obtenerAlumno } from '../alumnos/alumnos.service.ts';
 import { bloquearClase } from '../clases/clases.service.ts';
 import { verificarMesAbierto } from '../liquidaciones/liquidaciones.service.ts';
-import { elegirPagoParaAsistencia, registrarPagoEn } from '../pagos/pagos.service.ts';
+import { elegirPagoParaAsistencia, registrarPagoEn, vencimientoDeUnaCompra } from '../pagos/pagos.service.ts';
 import { porcentajeVigente } from '../profesores/profesores.service.ts';
 import * as repo from './asistencias.repository.ts';
 
@@ -58,6 +58,10 @@ export async function registrarAsistencia(
           `${nombreCompleto} no tiene clases disponibles para el ${clase.fecha}`,
           SIN_CLASES_DISPONIBLES,
         );
+      }
+      const venceEl = vencimientoDeUnaCompra(hoy);
+      if (clase.fecha > venceEl) {
+        throw new ReglaDeNegocioError(`La clase es el ${clase.fecha} y el pack vencería el ${venceEl}`);
       }
       pago = await registrarPagoEn(tx, { alumnoId: alumno.id, ...datos.cobrar }, usuarioId, ahora, hoy);
       cobro = { monto: pago.monto, medio: datos.cobrar.medio };

@@ -209,6 +209,42 @@ describe('POST /api/clases/:id/asistencias', () => {
     expect(fila?.activo).toBe(true);
   });
 
+  it('cobrar para una clase posterior al vencimiento que tendría el pack responde 422 y no deja pago ni asistencia', async () => {
+    const claseDel14DeAbril = await crearClaseDeTest(hipHop.id, '2026-04-14');
+
+    const respuesta = await registrar(claseDel14DeAbril.id, {
+      alumnoId: martina.id,
+      cobrar: { packId: packX4.id, medio: 'efectivo' },
+    });
+
+    expect(respuesta.statusCode).toBe(422);
+    expect(respuesta.json()).toEqual({ error: 'La clase es el 2026-04-14 y el pack vencería el 2026-04-10' });
+    expect(await listarPagosDeAlumno(martina.id, MARTES)).toEqual([]);
+    expect((await pedirAsistencias(claseDel14DeAbril.id, cookie)).json()).toEqual({ items: [] });
+  });
+
+  it('cobrar para una clase el día en que vencería el pack la registra', async () => {
+    const jazz = await crearHorarioDeTest(erik.id, { estilo: 'Jazz', diaSemana: 5, horaInicio: '18:00', horaFin: '19:00' });
+    const claseDel10DeAbril = await crearClaseDeTest(jazz.id, '2026-04-10');
+
+    const respuesta = await registrar(claseDel10DeAbril.id, {
+      alumnoId: martina.id,
+      cobrar: { packId: packX4.id, medio: 'efectivo' },
+    });
+
+    expect(respuesta.statusCode).toBe(201);
+    expect(respuesta.json()).toEqual({
+      id: expect.any(Number),
+      claseId: claseDel10DeAbril.id,
+      alumno: { id: martina.id, nombre: 'Martina', apellido: 'García' },
+      pagoId: expect.any(Number),
+      pack: 'Pack x4',
+      valorClase: 1300,
+      cobro: { monto: 5200, medio: 'efectivo' },
+    });
+    expect((await obtenerPago(respuesta.json().pagoId, MARTES)).venceEl).toBe('2026-04-10');
+  });
+
   it('responde 422 si el alumno ya tiene asistencia en esa clase', async () => {
     await pagar(packX4);
     await registrar(clase.id, { alumnoId: martina.id });
