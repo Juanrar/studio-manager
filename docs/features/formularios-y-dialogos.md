@@ -18,9 +18,11 @@ Errores chicos de los formularios que hacen perder lo escrito, dejan avisos viej
 
 Hoy `Dialogo` (`apps/web/src/components/ui/index.tsx:204-212`) cierra con cualquier clic en el fondo. Seleccionar el texto de un campo con el mouse y soltar afuera manda el clic al fondo y cierra el diálogo. `Dialogo` devuelve `null` al cerrarse, así que se pierde el formulario: alta o edición de alumno, pago, motivo de anulación o formularios de administración. Un arrastre que empieza en el fondo y termina adentro también cierra. `Ventana` ya lo resolvió en la feature 32: cierra solo si el puntero bajó y subió en el fondo.
 
-- [ ] Test: seleccionar el texto de un campo y soltar en el fondo no cierra el diálogo ni borra lo escrito.
-- [ ] Test: un arrastre del fondo hacia adentro tampoco cierra.
-- [ ] Test: un clic que empieza y termina en el fondo sigue cerrando.
+Corrección del plan (2026-12-21): `Ventana` miraba solo dónde bajaba el puntero. Un arrastre que empieza en el fondo y termina adentro dispara el clic en el ancestro común, que es el fondo, y la cerraba. `Dialogo` y `Ventana` ahora usan el mismo `useCierreConElFondo`, que pide que el puntero baje y suba en el fondo, y `ficha.test.tsx` suma el caso para `Ventana`.
+
+- [x] Test: seleccionar el texto de un campo y soltar en el fondo no cierra el diálogo ni borra lo escrito.
+- [x] Test: un arrastre del fondo hacia adentro tampoco cierra.
+- [x] Test: un clic que empieza y termina en el fondo sigue cerrando.
 
 ### Tarea 2: el error de "Editar alumno" queda después de cancelar (W6)
 
@@ -61,6 +63,8 @@ Después del arreglo, un número sin código de área no tiene enlace, y el bot�
 | `components/ui/test/dialogo.test.tsx`, soltar en el fondo | Volver a cerrar con cualquier clic en el fondo |
 | `components/ui/test/dialogo.test.tsx`, arrastre del fondo hacia adentro | Mirar solo dónde termina el puntero |
 | `components/ui/test/dialogo.test.tsx`, clic en el fondo | Dejar de cerrar con el fondo |
+| `components/ui/test/dialogo.test.tsx`, clic dentro | Cerrar con cualquier clic, también los de adentro |
+| `features/alumnos/test/ficha.test.tsx`, arrastre del fondo hacia adentro de la ventana | Que `Ventana` vuelva a mirar solo dónde baja el puntero |
 | `features/alumnos/test/ficha.test.tsx`, error después de cancelar | Volver a compartir la mutación entre el diálogo y la pestaña |
 | `features/alumnos/test/ficha.test.tsx`, error una sola vez | Mostrar el error también afuera del diálogo |
 | `features/packs/test/packs.test.tsx`, error después de cancelar | Lo mismo, en Packs |

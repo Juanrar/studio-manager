@@ -397,6 +397,19 @@ describe('/alumnos/:id', () => {
     expect(screen.getByRole('dialog', { name: 'Ficha de Martina García' })).toBeInTheDocument();
   });
 
+  it('un arrastre que empieza en el fondo y termina dentro de la ventana no la cierra', async () => {
+    const { usuario } = fichaDeMartina();
+    const ficha = await laFicha();
+
+    await usuario.pointer([
+      { keys: '[MouseLeft>]', target: ficha.parentElement! },
+      { target: within(ficha).getByRole('heading', { name: 'Martina García' }) },
+      { keys: '[/MouseLeft]' },
+    ]);
+
+    expect(screen.getByRole('dialog', { name: 'Ficha de Martina García' })).toBe(ficha);
+  });
+
   it('el encabezado muestra desde cuándo está en el estudio', async () => {
     fichaDeMartina();
     const ficha = await laFicha();

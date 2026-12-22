@@ -2,6 +2,7 @@ import type {
   ButtonHTMLAttributes,
   InputHTMLAttributes,
   KeyboardEvent,
+  MouseEvent,
   ReactNode,
   Ref,
   SelectHTMLAttributes,
@@ -189,6 +190,22 @@ export function CeldaDeAcciones({ children }: { children: ReactNode }) {
   );
 }
 
+function useCierreConElFondo(alCerrar: () => void) {
+  const bajoEnElFondo = useRef(false);
+  const subioEnElFondo = useRef(false);
+  return {
+    onMouseDown: (evento: MouseEvent) => {
+      bajoEnElFondo.current = evento.target === evento.currentTarget;
+    },
+    onMouseUp: (evento: MouseEvent) => {
+      subioEnElFondo.current = evento.target === evento.currentTarget;
+    },
+    onClick: (evento: MouseEvent) => {
+      if (evento.target === evento.currentTarget && bajoEnElFondo.current && subioEnElFondo.current) alCerrar();
+    },
+  };
+}
+
 export function Dialogo({
   titulo,
   abierto,
@@ -201,9 +218,10 @@ export function Dialogo({
   children: ReactNode;
 }) {
   const idTitulo = useId();
+  const cierreConElFondo = useCierreConElFondo(alCerrar);
   if (!abierto) return null;
   return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/60 p-4" onClick={alCerrar}>
+    <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/60 p-4" {...cierreConElFondo}>
       <div
         role="dialog"
         aria-modal="true"
@@ -276,18 +294,10 @@ export function Ventana({
     return () => document.removeEventListener('keydown', alTeclear);
   }, [alCerrar]);
 
-  const empezoEnElFondo = useRef(false);
+  const cierreConElFondo = useCierreConElFondo(alCerrar);
 
   return (
-    <div
-      className="fixed inset-0 z-20 flex items-center justify-center bg-black/60 p-6"
-      onMouseDown={(evento) => {
-        empezoEnElFondo.current = evento.target === evento.currentTarget;
-      }}
-      onClick={(evento) => {
-        if (evento.target === evento.currentTarget && empezoEnElFondo.current) alCerrar();
-      }}
-    >
+    <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/60 p-6" {...cierreConElFondo}>
       <div
         role="dialog"
         aria-modal="true"
