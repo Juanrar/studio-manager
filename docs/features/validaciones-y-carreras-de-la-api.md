@@ -27,8 +27,10 @@ Los topes son decisiones por defecto y se pueden cambiar:
 
 Hoy `patronContiene` (`apps/api/src/lib/postgres.ts:14-16`) cambia cada `%` y cada `_` por el texto literal `${caracter}`, porque la barra del template escapa el `$`. Cualquier búsqueda con `%` o `_` no encuentra nada.
 
-- [ ] Test: `patronContiene('50%_')` da `%50\%\_%`.
-- [ ] Test: `q=Ana_Paula` encuentra a "Ana_Paula Gómez" y no a "AnaXPaula Gómez", y `q=50%` encuentra a "Promo 50% Becada".
+- [x] Test: `patronContiene('50%_')` da `%50\%\_%`.
+- [x] Test: `q=Ana_Paula` encuentra a "Ana_Paula Gómez" y no a "AnaXPaula Gómez", y `q=50%` encuentra a "Promo 50% Becada".
+
+El arreglo escapa también la barra invertida, que es el carácter de escape por defecto de `like` en Postgres. Sin eso, `a\_` armaba `%a\\_%`, y la primera barra escapaba a la segunda y dejaba el `_` como comodín. El test unitario lo cubre. El test de la API agrega a "Promo 500 Becada", que un `%` sin escapar encontraría. `patronContiene` es el único lugar de la API que arma un `like` con texto del usuario: lo usa solo la búsqueda de `alumnos.repository.ts`.
 
 ### Tarea 2: editar un profesor con un DNI repetido responde 500 (C6)
 
@@ -76,6 +78,7 @@ El test no usa esperas fijas. Una transacción del test deja la compra sin confi
 | Test | Qué cambio lo rompería |
 |---|---|
 | `apps/api/src/lib/test/postgres.test.ts`, escape de `%` y `_` | Volver a escribir `\${caracter}` |
+| `apps/api/src/lib/test/postgres.test.ts`, escape de `\` | Sacar la barra invertida de los caracteres que se escapan |
 | `modules/alumnos/test/alumnos.test.ts`, búsqueda con `_` y `%` | Dejar de escapar, o escapar mal |
 | `modules/profesores/test/profesores.test.ts`, DNI repetido al editar | Dejar de traducir la violación única en el `PATCH` |
 | `modules/packs/test/packs.test.ts`, topes del pack | Sacar el máximo de `cantidadClases` o de `precioSchema` |

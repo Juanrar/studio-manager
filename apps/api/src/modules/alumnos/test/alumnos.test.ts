@@ -109,6 +109,19 @@ describe('GET /api/alumnos', () => {
     expect(porDni.items.map((a: { apellido: string }) => a.apellido)).toEqual(['Pérez']);
   });
 
+  it('busca el _ y el % como texto, sin usarlos de comodín', async () => {
+    await crear({ nombre: 'Ana_Paula', apellido: 'Gómez' });
+    await crear({ nombre: 'AnaXPaula', apellido: 'Gómez' });
+    await crear({ nombre: 'Promo', apellido: '50% Becada' });
+    await crear({ nombre: 'Promo', apellido: '500 Becada' });
+
+    const conGuionBajo = await listar('q=Ana_Paula');
+    const conPorcentaje = await listar(`q=${encodeURIComponent('50%')}`);
+
+    expect(conGuionBajo.items.map((a: { nombre: string }) => a.nombre)).toEqual(['Ana_Paula']);
+    expect(conPorcentaje.items.map((a: { apellido: string }) => a.apellido)).toEqual(['50% Becada']);
+  });
+
   it('no lista a los dados de baja salvo que se pida con incluirInactivos', async () => {
     await crear({ nombre: 'Activa', apellido: 'Alvarez' });
     const baja = (await crear({ nombre: 'Baja', apellido: 'Benitez' })).json();
