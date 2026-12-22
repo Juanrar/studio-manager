@@ -27,7 +27,6 @@ import { useActualizarHorario, useHorarios, useCrearHorario } from './api.ts';
 export function HorariosPage() {
   const [incluirInactivos, setIncluirInactivos] = useState(false);
   const horarios = useHorarios({ incluirInactivos });
-  const crear = useCrearHorario();
   const actualizar = useActualizarHorario();
   const [editando, setEditando] = useState<Horario | 'nueva' | null>(null);
 
@@ -84,18 +83,25 @@ export function HorariosPage() {
         </div>
       ))}
 
-      <Dialogo titulo="Nueva clase" abierto={editando === 'nueva'} alCerrar={() => setEditando(null)}>
-        <HorarioForm
-          inicial={undefined}
-          alGuardar={async (datos) => {
-            await crear.mutateAsync(datos);
-            setEditando(null);
-          }}
-          alCancelar={() => setEditando(null)}
-        />
-      </Dialogo>
+      {editando === 'nueva' && <NuevoHorario alTerminar={() => setEditando(null)} />}
       {editando !== null && editando !== 'nueva' && <EditarHorario horario={editando} alTerminar={() => setEditando(null)} />}
     </Pagina>
+  );
+}
+
+function NuevoHorario({ alTerminar }: { alTerminar: () => void }) {
+  const crear = useCrearHorario();
+  return (
+    <Dialogo titulo="Nueva clase" abierto alCerrar={salvoMientrasGuarda(crear.isPending, alTerminar)}>
+      <HorarioForm
+        inicial={undefined}
+        alGuardar={async (datos) => {
+          await crear.mutateAsync(datos);
+          alTerminar();
+        }}
+        alCancelar={alTerminar}
+      />
+    </Dialogo>
   );
 }
 
@@ -137,6 +143,9 @@ function HorarioForm({
     },
   });
   const { errors, isSubmitting } = formulario.formState;
+  const titular = inicial?.profesor;
+  const titularDadoDeBaja =
+    titular && profesores.data && !profesores.data.some((profesor) => profesor.id === titular.id) ? titular : undefined;
 
   const enviar = formulario.handleSubmit(async (datos) => {
     try {
@@ -175,7 +184,12 @@ function HorarioForm({
               </Selector>
             ) : (
               <Selector id={id} {...formulario.register('profesorId', { valueAsNumber: true })}>
-                <option value="">Elegí un profesor</option>
+                <option value="NaN">Elegí un profesor</option>
+                {titularDadoDeBaja && (
+                  <option value={titularDadoDeBaja.id}>
+                    {titularDadoDeBaja.nombre} {titularDadoDeBaja.apellido} (dado de baja)
+                  </option>
+                )}
                 {profesores.data?.map((profesor) => (
                   <option key={profesor.id} value={profesor.id}>
                     {profesor.nombre} {profesor.apellido}

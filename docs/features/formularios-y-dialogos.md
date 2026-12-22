@@ -55,6 +55,15 @@ Pasos salidos de la revisión de la tarea 3 (2026-12-21). Packs y Horarios tení
 - [x] Test: en Packs, si "Dejar de vender" falla, el aviso aparece arriba de la tabla.
 - [x] Test: en Horarios, si "Dar de baja" falla, el aviso aparece arriba de la tabla.
 
+Pasos salidos de la revisión de las tareas 2 y 3 (2026-12-21). "Nuevo pack", "Nueva clase" y "Nuevo alumno" deshabilitaban "Cancelar" mientras guardaban, pero el fondo seguía cerrando: "Nuevo pack", "Guardar" con el pedido pendiente, clic en el fondo, "Editar" de otro pack y escribir; la respuesta del alta cerraba la edición. Llevan el mismo arreglo que las ediciones: `NuevoPack`, `NuevoHorario` y `NuevoAlumno` tienen su mutación de alta y dibujan su `Dialogo` con `salvoMientrasGuarda`. Además, Horarios no tenía test de "mientras guarda": sacar `salvoMientrasGuarda` de `EditarHorario` o habilitar "Cancelar" de `HorarioForm` no rompía nada.
+
+- [x] Test: en Packs, mientras guarda un alta, el diálogo no se cierra con "Cancelar" ni con el fondo.
+- [x] Test: en Horarios, lo mismo con un alta.
+- [x] Test: en "Nuevo alumno", lo mismo.
+- [x] Test: en Horarios, mientras guarda una edición, el diálogo no se cierra con "Cancelar" ni con el fondo.
+
+Límite conocido: si el pedido de un alta o una edición nunca vuelve, el diálogo queda trabado. "Cancelar" está deshabilitado, el fondo no cierra y `Dialogo` no escucha Escape. `EditarClase` ya se comportaba así antes de esta feature. `fetch` no tiene timeout, pero un error de red rechaza el pedido, la mutación deja de estar pendiente y el diálogo se destraba con el aviso del error.
+
 ### Tarea 4: Horarios muestra "Elegí un profesor" al editar (G3)
 
 Hoy, si `/api/profesores` no está en caché, "Editar" en Horarios (`HorariosPage.tsx:116-168`) abre con "Profesor titular" en "Elegí un profesor". Pasa en la primera edición después de cargar la página, o después de 5 minutos sin usar esa consulta. React Hook Form asigna el valor al `<select>` antes de que existan las opciones, y cuando llegan se elige la primera. Guardar sin tocarlo conserva al titular, porque el formulario guarda el valor aparte del `<select>`.
@@ -62,6 +71,15 @@ Hoy, si `/api/profesores` no está en caché, "Editar" en Horarios (`HorariosPag
 Después del arreglo, mientras llegan los profesores el campo muestra "Cargando profesores…" deshabilitado. El `<select>` que registra React Hook Form se monta cuando ya existen las opciones, y en ese momento toma el valor del formulario.
 
 - [x] Test: al abrir "Editar" antes de que lleguen los profesores, cuando llegan "Profesor titular" muestra a Erik Zapata, y Guardar sin tocarlo manda `profesorId: 1`.
+
+Pasos salidos de la revisión de la tarea 4 (2026-12-21):
+
+- "Nueva clase" arranca con `profesorId: Number.NaN`. React Hook Form asigna ese valor al `<select>` como el texto `"NaN"`, y la opción vacía tenía `value=""`: el selector quedaba sin opción elegida y Chrome lo dibujaba vacío. Ahora la opción "Elegí un profesor" tiene `value="NaN"`. Con `valueAsNumber`, elegirla sigue dando `NaN`, así que el esquema de shared no cambia y el error de guardar sin profesor sigue siendo el mismo.
+- `useProfesores` pide solo los activos. Si el titular de un horario está dado de baja, al editar el `<select>` quedaba vacío. Ahora el formulario suma una opción con el profesor que trae el horario, "Erik Zapata (dado de baja)", y guardar sin tocarla manda el mismo `profesorId`. La API lo acepta porque `verificarProfesorActivo` solo corre si el profesor cambia.
+
+- [x] Test: al abrir "Nueva clase", el selector muestra "Elegí un profesor", en la primera apertura y en la segunda.
+- [x] Test: "Nueva clase" sin profesor no llama a la API y muestra el error del esquema.
+- [x] Test: al editar un horario con el titular dado de baja, el selector lo muestra como dado de baja y Guardar manda su `profesorId`.
 
 ### Tarea 5: WhatsApp con un celular sin código de área (L9)
 
@@ -94,6 +112,13 @@ La revisión de la tarea 5 encontró que ningún caso válido del test empezaba 
 | `features/horarios/test/horarios.test.tsx`, "Dar de baja" falla | Borrar el aviso de arriba de la tabla |
 | `features/horarios/test/horarios.test.tsx`, error después de cancelar | Lo mismo, en Horarios |
 | `features/horarios/test/horarios.test.tsx`, titular al editar | Asignar el profesor antes de que existan las opciones |
+| `features/packs/test/packs.test.tsx`, mientras guarda un alta no se cierra | Volver a cerrar "Nuevo pack" con el fondo mientras el alta está pendiente |
+| `features/horarios/test/horarios.test.tsx`, mientras guarda un alta no se cierra | Lo mismo, en "Nueva clase" |
+| `features/alumnos/test/alumnos.test.tsx`, mientras guarda un alta no se cierra | Lo mismo, en "Nuevo alumno" |
+| `features/horarios/test/horarios.test.tsx`, mientras guarda una edición no se cierra | Sacar `salvoMientrasGuarda` de `EditarHorario` o habilitar "Cancelar" de `HorarioForm` mientras guarda |
+| `features/horarios/test/horarios.test.tsx`, "Elegí un profesor" al abrir "Nueva clase" | Volver a darle a la opción vacía un valor distinto del inicial |
+| `features/horarios/test/horarios.test.tsx`, "Nueva clase" sin profesor | Cambiar el valor de la opción vacía por uno que el esquema acepte o que dé otro error |
+| `features/horarios/test/horarios.test.tsx`, titular dado de baja | Quitar la opción del titular que no está en `useProfesores` |
 | `lib/test/whatsapp.test.ts`, celular sin código de área | Volver a armar el enlace sin mirar el código de área |
 
 ## Verificación final

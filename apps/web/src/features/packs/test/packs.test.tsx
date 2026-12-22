@@ -96,6 +96,34 @@ describe('/packs', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Editar pack' })).toBeNull());
   });
 
+  it('mientras guarda un alta, el diálogo no se cierra con "Cancelar" ni con el fondo', async () => {
+    let responder = () => {};
+    const respuesta = new Promise<void>((resolver) => {
+      responder = resolver;
+    });
+    const packs = [unPack({ id: 3, nombre: 'Pack x8' })];
+    const { usuario } = packsDelEstudio(packs);
+    servidor.use(
+      http.post('/api/packs', async ({ request }) => {
+        const cuerpo = (await request.json()) as Omit<Pack, 'id' | 'activo'>;
+        await respuesta;
+        packs.push({ id: 9, activo: true, ...cuerpo });
+        return HttpResponse.json(packs.at(-1), { status: 201 });
+      }),
+    );
+
+    const dialogo = await completarNuevoPack(usuario, '13000');
+
+    await waitFor(() => expect(within(dialogo).getByRole('button', { name: 'Cancelar' })).toBeDisabled());
+    await usuario.click(dialogo.parentElement!);
+    expect(screen.getByRole('dialog', { name: 'Nuevo pack' })).toBe(dialogo);
+
+    responder();
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Nuevo pack' })).toBeNull());
+    expect(await screen.findByRole('row', { name: /Pack x12/ })).toBeInTheDocument();
+  });
+
   it('si "Dejar de vender" falla, el aviso aparece arriba de la tabla', async () => {
     servidor.use(http.patch('/api/packs/3', () => HttpResponse.json({ error: 'No existe el pack 3' }, { status: 404 })));
     const { usuario } = packsDelEstudio([unPack({ id: 3, nombre: 'Pack x8' })]);

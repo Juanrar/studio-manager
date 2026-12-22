@@ -13,6 +13,7 @@ import {
   Insignia,
   Pagina,
   Tabla,
+  salvoMientrasGuarda,
 } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
 import { formatearFechaCorta } from '../../lib/formato.ts';
@@ -41,7 +42,6 @@ export function AlumnosPage() {
 
   const alumnos = useAlumnos({ q, pagina, incluirInactivos });
   const idAbierto = useMatch('/alumnos/:id')?.params.id;
-  const crear = useCrearAlumno();
 
   const totalPaginas = alumnos.data ? Math.max(1, Math.ceil(alumnos.data.total / alumnos.data.porPagina)) : 1;
 
@@ -110,18 +110,25 @@ export function AlumnosPage() {
           </>
         )}
 
-        <Dialogo titulo="Nuevo alumno" abierto={creando} alCerrar={() => setCreando(false)}>
-          <AlumnoForm
-            alGuardar={async (datos) => {
-              await crear.mutateAsync(datos);
-              setCreando(false);
-            }}
-            alCancelar={() => setCreando(false)}
-          />
-        </Dialogo>
+        {creando && <NuevoAlumno alTerminar={() => setCreando(false)} />}
       </Pagina>
       <Outlet />
     </>
+  );
+}
+
+function NuevoAlumno({ alTerminar }: { alTerminar: () => void }) {
+  const crear = useCrearAlumno();
+  return (
+    <Dialogo titulo="Nuevo alumno" abierto alCerrar={salvoMientrasGuarda(crear.isPending, alTerminar)}>
+      <AlumnoForm
+        alGuardar={async (datos) => {
+          await crear.mutateAsync(datos);
+          alTerminar();
+        }}
+        alCancelar={alTerminar}
+      />
+    </Dialogo>
   );
 }
 

@@ -25,7 +25,6 @@ import { useActualizarPack, useCrearPack, usePacks } from './api.ts';
 export function PacksPage() {
   const [incluirInactivos, setIncluirInactivos] = useState(false);
   const packs = usePacks({ incluirInactivos });
-  const crear = useCrearPack();
   const actualizar = useActualizarPack();
   const [editando, setEditando] = useState<Pack | 'nuevo' | null>(null);
 
@@ -68,18 +67,25 @@ export function PacksPage() {
         </Tabla>
       )}
 
-      <Dialogo titulo="Nuevo pack" abierto={editando === 'nuevo'} alCerrar={() => setEditando(null)}>
-        <PackForm
-          inicial={undefined}
-          alGuardar={async (datos) => {
-            await crear.mutateAsync(datos);
-            setEditando(null);
-          }}
-          alCancelar={() => setEditando(null)}
-        />
-      </Dialogo>
+      {editando === 'nuevo' && <NuevoPack alTerminar={() => setEditando(null)} />}
       {editando !== null && editando !== 'nuevo' && <EditarPack pack={editando} alTerminar={() => setEditando(null)} />}
     </Pagina>
+  );
+}
+
+function NuevoPack({ alTerminar }: { alTerminar: () => void }) {
+  const crear = useCrearPack();
+  return (
+    <Dialogo titulo="Nuevo pack" abierto alCerrar={salvoMientrasGuarda(crear.isPending, alTerminar)}>
+      <PackForm
+        inicial={undefined}
+        alGuardar={async (datos) => {
+          await crear.mutateAsync(datos);
+          alTerminar();
+        }}
+        alCancelar={alTerminar}
+      />
+    </Dialogo>
   );
 }
 
