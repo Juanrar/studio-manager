@@ -1,6 +1,6 @@
 # Reglas de pagos y asistencias
 
-**Estado:** en curso  
+**Estado:** lista  
 **Depende de:** verificacion-de-agentes  
 **Listo cuando:** `pnpm test` y `pnpm typecheck` pasan; ninguna asistencia queda en un pago que vence antes de su clase; anotar dos veces responde "ya tiene la asistencia registrada"; anular el pago que reactivó a un alumno lo deja inactivo.
 
