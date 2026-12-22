@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import type { Horario } from '@studio/shared';
-import { unProfesor } from '../../../../test/datos.ts';
+import { unHorario, unProfesor } from '../../../../test/datos.ts';
 import { ADMIN, conSesion, renderizarEn } from '../../../../test/render.tsx';
 import { servidor } from '../../../../test/servidor.ts';
 
@@ -86,5 +86,33 @@ describe('/horarios', () => {
     expect(tablas.map((tabla) => tabla.classList.contains('table-fixed'))).toEqual([true, true]);
     expect(anchosDe(tablas[0]!)).toEqual(['14%', '16%', '14%', '22%', '14%', '20%']);
     expect(anchosDe(tablas[1]!)).toEqual(['14%', '16%', '14%', '22%', '14%', '20%']);
+  });
+
+  it('el error de una edición aparece una sola vez y no queda arriba de la tabla después de cancelar', async () => {
+    conSesion(ADMIN);
+    servidor.use(
+      http.get('/api/horarios', () => HttpResponse.json({ items: [unHorario({ id: 1, estilo: 'Salsa' })] })),
+      http.get('/api/profesores', () => HttpResponse.json({ items: [unProfesor({ id: 1, nombre: 'Erik', apellido: 'Zapata' })] })),
+      http.patch('/api/horarios/1', () =>
+        HttpResponse.json({ error: 'La hora de fin tiene que ser posterior a la de inicio' }, { status: 422 }),
+      ),
+    );
+    const { usuario } = renderizarEn('/horarios');
+
+    const fila = await screen.findByRole('row', { name: /Salsa/ });
+    await usuario.click(within(fila).getByRole('button', { name: 'Editar' }));
+    const dialogo = screen.getByRole('dialog', { name: 'Editar clase' });
+    await within(dialogo).findByRole('option', { name: 'Erik Zapata' });
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Guardar' }));
+    await within(dialogo).findByRole('alert');
+
+    expect(screen.getAllByRole('alert').map((aviso) => aviso.textContent)).toEqual([
+      'La hora de fin tiene que ser posterior a la de inicio',
+    ]);
+
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Cancelar' }));
+
+    expect(screen.queryByRole('dialog', { name: 'Editar clase' })).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });

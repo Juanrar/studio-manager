@@ -88,19 +88,35 @@ export function HorariosPage() {
         abierto={editando !== null}
         alCerrar={() => setEditando(null)}
       >
-        {editando !== null && (
+        {editando === 'nueva' && (
           <HorarioForm
-            inicial={editando === 'nueva' ? undefined : editando}
+            inicial={undefined}
             alGuardar={async (datos) => {
-              if (editando === 'nueva') await crear.mutateAsync(datos);
-              else await actualizar.mutateAsync({ id: editando.id, datos });
+              await crear.mutateAsync(datos);
               setEditando(null);
             }}
             alCancelar={() => setEditando(null)}
           />
         )}
+        {editando !== null && editando !== 'nueva' && (
+          <EditarHorarioForm horario={editando} alTerminar={() => setEditando(null)} />
+        )}
       </Dialogo>
     </Pagina>
+  );
+}
+
+function EditarHorarioForm({ horario, alTerminar }: { horario: Horario; alTerminar: () => void }) {
+  const actualizar = useActualizarHorario();
+  return (
+    <HorarioForm
+      inicial={horario}
+      alGuardar={async (datos) => {
+        await actualizar.mutateAsync({ id: horario.id, datos });
+        alTerminar();
+      }}
+      alCancelar={alTerminar}
+    />
   );
 }
 

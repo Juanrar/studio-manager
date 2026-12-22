@@ -50,4 +50,22 @@ describe('/packs', () => {
     expect(await within(dialogo).findByText('El precio es en pesos enteros, sin centavos')).toBeInTheDocument();
     expect(cuerpos).toEqual([]);
   });
+
+  it('el error de una edición aparece una sola vez y no queda arriba de la tabla después de cancelar', async () => {
+    servidor.use(http.patch('/api/packs/3', () => HttpResponse.json({ error: 'No existe el pack 3' }, { status: 404 })));
+    const { usuario } = packsDelEstudio([unPack({ id: 3, nombre: 'Pack x8' })]);
+
+    const fila = await screen.findByRole('row', { name: /Pack x8/ });
+    await usuario.click(within(fila).getByRole('button', { name: 'Editar' }));
+    const dialogo = screen.getByRole('dialog', { name: 'Editar pack' });
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Guardar' }));
+    await within(dialogo).findByRole('alert');
+
+    expect(screen.getAllByRole('alert').map((aviso) => aviso.textContent)).toEqual(['No existe el pack 3']);
+
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Cancelar' }));
+
+    expect(screen.queryByRole('dialog', { name: 'Editar pack' })).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
 });

@@ -41,8 +41,8 @@ Hoy, en Packs, el error de una edición queda arriba de la tabla después de can
 
 Después del arreglo, cada diálogo usa su propia mutación, como en la tarea 2.
 
-- [ ] Test: en Packs, después de cancelar el diálogo, el error no queda arriba de la tabla, y con el diálogo abierto aparece una sola vez.
-- [ ] Test: en Horarios, lo mismo.
+- [x] Test: en Packs, después de cancelar el diálogo, el error no queda arriba de la tabla, y con el diálogo abierto aparece una sola vez.
+- [x] Test: en Horarios, lo mismo.
 
 ### Tarea 4: Horarios muestra "Elegí un profesor" al editar (G3)
 

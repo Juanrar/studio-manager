@@ -72,19 +72,33 @@ export function PacksPage() {
         abierto={editando !== null}
         alCerrar={() => setEditando(null)}
       >
-        {editando !== null && (
+        {editando === 'nuevo' && (
           <PackForm
-            inicial={editando === 'nuevo' ? undefined : editando}
+            inicial={undefined}
             alGuardar={async (datos) => {
-              if (editando === 'nuevo') await crear.mutateAsync(datos);
-              else await actualizar.mutateAsync({ id: editando.id, datos });
+              await crear.mutateAsync(datos);
               setEditando(null);
             }}
             alCancelar={() => setEditando(null)}
           />
         )}
+        {editando !== null && editando !== 'nuevo' && <EditarPackForm pack={editando} alTerminar={() => setEditando(null)} />}
       </Dialogo>
     </Pagina>
+  );
+}
+
+function EditarPackForm({ pack, alTerminar }: { pack: Pack; alTerminar: () => void }) {
+  const actualizar = useActualizarPack();
+  return (
+    <PackForm
+      inicial={pack}
+      alGuardar={async (datos) => {
+        await actualizar.mutateAsync({ id: pack.id, datos });
+        alTerminar();
+      }}
+      alCancelar={alTerminar}
+    />
   );
 }
 
