@@ -25,7 +25,7 @@ Hoy, con el reloj el 10 de marzo, cobrar en el acto para la clase del 14 de abri
 
 Después del arreglo, si la clase es posterior al vencimiento que tendría el pack, el cobro en el acto responde 422 "La clase es el 2026-04-14 y el pack vencería el 2026-04-10", y no crea ni el pago ni la asistencia. El vencimiento que tendría el pack sale de `vencimientoDeUnaCompra` de `pagos.service.ts`, la misma función que usa `registrarPagoEn`. El control va después de elegir el pago y antes de crearlo, así que no cambia el orden de los bloqueos.
 
-La web ya mostraba este error sin cambios: `MostradorDeAsistencia` muestra todo error que no sea `SIN_CLASES_DISPONIBLES` en un aviso del panel "Anotar en {estilo}", arriba de la ficha, y el formulario de cobro queda abierto para elegir otro pack. El aviso no está dentro del `<form>` "Cobrar y anotar". El test de la web lo afirma así y no cambia la pantalla. Se comprobó que falla si se quita el aviso del mostrador.
+La web ya mostraba este error sin cambios: `MostradorDeAsistencia` muestra todo error que no sea `SIN_CLASES_DISPONIBLES` en un aviso del panel "Anotar en {estilo}", arriba de la ficha, y el formulario de cobro queda abierto. Elegir otro pack no sirve: el vencimiento de una compra depende solo de hoy, así que cualquier pack recibe el mismo 422 para esa clase (revisión de la tarea 1). El aviso no está dentro del `<form>` "Cobrar y anotar". El test de la web lo afirma así y no cambia la pantalla. Se comprobó que falla si se quita el aviso del mostrador.
 
 - [x] Test: el cobro para la clase del 14 de abril responde 422 y no deja pago ni asistencia.
 - [x] Test: el cobro para la clase del 10 de abril, el día del vencimiento, responde 201.
@@ -35,8 +35,15 @@ La web ya mostraba este error sin cambios: `MostradorDeAsistencia` muestra todo 
 
 Hoy `PATCH /api/pagos/:id/vencimiento` (`pagos.service.ts:60-69`) acepta cualquier fecha posterior a la compra, también una anterior a una clase ya anotada con ese pago. La web no usa esta ruta. Solo llega un admin que llama a la API.
 
-- [ ] Test: con Martina anotada el 31 de marzo con ese pago, pasar el vencimiento al 20 de marzo responde 422 y no lo cambia.
-- [ ] Test: pasarlo al 31 de marzo responde 200.
+- [x] Test: con Martina anotada el 31 de marzo con ese pago, pasar el vencimiento al 20 de marzo responde 422 y no lo cambia.
+- [x] Test: pasarlo al 31 de marzo responde 200.
+- [x] Test: acortarlo al 20 de marzo mientras se anota a Martina el 31 deja el vencimiento y rechaza la asistencia.
+
+Después del arreglo, `extenderVencimiento` abre una transacción, bloquea el pago con `for update` y recién ahí busca la última clase anotada con ese pago (`ultimaClaseAnotada` de `pagos.repository.ts`). Si el vencimiento nuevo es anterior, responde 422 "El pago tiene una clase anotada el 2026-03-31: el vencimiento no puede ser anterior". El día de la clase se acepta, igual que en el cobro en el acto. Solo bloquea el pago, así que no toca el orden de los bloqueos.
+
+El tercer test no estaba en el plan. Sin el bloqueo, un alta de asistencia que llega entre la lectura y el `update` toma el pago, se anota el 31 y el vencimiento queda en el 20. Con el bloqueo, el alta espera, vuelve a evaluar `vence_el >= fecha` y responde `SIN_CLASES_DISPONIBLES`. Se comprobó que falla (201 en lugar de 422) si se lee el pago sin bloquearlo.
+
+Queda abierto: mover una clase hacia adelante mientras se acorta el vencimiento. `actualizarClase` bloquea la clase y lee el vencimiento sin bloquear el pago, y `extenderVencimiento` bloquea el pago y lee la fecha de la clase sin bloquearla. Las dos pueden pasar su control y dejar la clase después del vencimiento. Cerrarlo pide que una de las dos bloquee lo que lee, y en `actualizarClase` eso pondría los pagos antes del profesor. Las dos son acciones de admin y la web no usa esta ruta.
 
 ### Tarea 3: anotar otra vez a quien gastó su última clase en esa misma clase (C4)
 
@@ -63,6 +70,7 @@ Después del arreglo, el pago guarda si reactivó al alumno (columna nueva, con 
 | `features/agenda/test/clase.test.tsx`, el pack vencería antes de la clase | No mostrar el 422 en el panel, o cerrar el formulario de cobro |
 | `modules/pagos/test/pagos.test.ts`, vencimiento antes de una clase anotada | Sacar el control de las clases anotadas |
 | `modules/pagos/test/pagos.test.ts`, vencimiento el día de la clase | Rechazar también el día de la clase |
+| `modules/pagos/test/pagos.test.ts`, acortar mientras se anota | Leer el pago sin `for update` en `extenderVencimiento` |
 | `modules/asistencias/test/asistencias.test.ts`, anotar dos veces | Volver a buscar el pago antes de mirar si ya está anotada |
 | `modules/pagos/test/pagos.test.ts`, anular el pago que reactivó | No deshacer la reactivación |
 | `modules/pagos/test/pagos.test.ts`, otra compra después | Deshacerla aunque haya otra compra |

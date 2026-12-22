@@ -1,7 +1,7 @@
 import { and, asc, count, desc, eq, gte, inArray, isNull, lt, max, sql, type SQL } from 'drizzle-orm';
 import type { Ejecutor } from '../../db/client.ts';
 import type { FechaDia } from '../../lib/fechas.ts';
-import { asistencia, pack, pago, usuario, type NuevoPago } from '../../db/schema.ts';
+import { asistencia, clase, pack, pago, usuario, type NuevoPago } from '../../db/schema.ts';
 import type { PagoDeAlumno } from './estado-del-pack.ts';
 
 export const clasesUsadasSql = sql<number>`(
@@ -144,6 +144,15 @@ export async function listarComprasDeAlumnos(
 export async function contarAsistencias(ej: Ejecutor, pagoId: number): Promise<number> {
   const [fila] = await ej.select({ total: count() }).from(asistencia).where(eq(asistencia.pagoId, pagoId));
   return fila?.total ?? 0;
+}
+
+export async function ultimaClaseAnotada(ej: Ejecutor, pagoId: number): Promise<FechaDia | null> {
+  const [fila] = await ej
+    .select({ fecha: max(clase.fecha) })
+    .from(asistencia)
+    .innerJoin(clase, eq(clase.id, asistencia.claseId))
+    .where(eq(asistencia.pagoId, pagoId));
+  return fila?.fecha ?? null;
 }
 
 export async function ingresosPorMedio(

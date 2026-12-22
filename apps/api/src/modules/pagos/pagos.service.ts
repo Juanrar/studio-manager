@@ -62,13 +62,21 @@ export async function anularPago(id: number, motivo: string, ahora: Date, hoy: F
 }
 
 export async function extenderVencimiento(id: number, venceEl: FechaDia, hoy: FechaDia): Promise<Pago> {
-  const pago = await repo.buscarPorId(db, id);
-  if (pago === null) throw new NoEncontradoError(`No existe el pago ${id}`);
-  const diaDeCompra = hoyEnEstudio(pago.fecha, config.tzEstudio);
-  if (venceEl <= diaDeCompra) {
-    throw new ReglaDeNegocioError(`El vencimiento tiene que ser posterior a la compra (${diaDeCompra})`);
-  }
-  await repo.actualizar(db, id, { venceEl });
+  await db.transaction(async (tx) => {
+    const pago = await repo.bloquear(tx, id);
+    if (pago === null) throw new NoEncontradoError(`No existe el pago ${id}`);
+    const diaDeCompra = hoyEnEstudio(pago.fecha, config.tzEstudio);
+    if (venceEl <= diaDeCompra) {
+      throw new ReglaDeNegocioError(`El vencimiento tiene que ser posterior a la compra (${diaDeCompra})`);
+    }
+    const ultimaClase = await repo.ultimaClaseAnotada(tx, id);
+    if (ultimaClase !== null && venceEl < ultimaClase) {
+      throw new ReglaDeNegocioError(
+        `El pago tiene una clase anotada el ${ultimaClase}: el vencimiento no puede ser anterior`,
+      );
+    }
+    await repo.actualizar(tx, id, { venceEl });
+  });
   return obtenerPago(id, hoy);
 }
 

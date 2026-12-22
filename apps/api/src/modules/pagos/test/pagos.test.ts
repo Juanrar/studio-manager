@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { Alumno, Pack, UsuarioPublico } from '@studio/shared';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -11,9 +11,17 @@ import {
   loguear,
   relojFijo,
 } from '../../../../test/app.ts';
-import { alumno, cambioEstadoAlumno } from '../../../db/schema.ts';
+import { esperarConsultasBloqueadas } from '../../../../test/bloqueos.ts';
+import { db } from '../../../db/client.ts';
+import { alumno, cambioEstadoAlumno, pago } from '../../../db/schema.ts';
 import { levantarBaseDeTest, type BaseDeTest } from '../../../../test/db.ts';
-import { crearAlumnoDeTest, crearPackDeTest } from '../../../../test/fabricas.ts';
+import {
+  crearAlumnoDeTest,
+  crearClaseDeTest,
+  crearHorarioDeTest,
+  crearPackDeTest,
+  crearProfesorDeTest,
+} from '../../../../test/fabricas.ts';
 import { actualizarAlumno } from '../../alumnos/alumnos.service.ts';
 import { actualizarPack } from '../../packs/packs.service.ts';
 
@@ -168,6 +176,125 @@ describe('vencimiento', () => {
       error: 'El vencimiento tiene que ser posterior a la compra (2026-03-10)',
     });
     expect(valido.json().venceEl).toBe('2026-04-30');
+  });
+
+  describe('con Martina anotada el 31 de marzo con ese pago', () => {
+    let pagoId: number;
+
+    beforeEach(async () => {
+      const erik = await crearProfesorDeTest({ nombre: 'Erik', apellido: 'Zapata' });
+      const hipHop = await crearHorarioDeTest(erik.id, { estilo: 'Hip-Hop', diaSemana: 2 });
+      const clase = await crearClaseDeTest(hipHop.id, '2026-03-31');
+      pagoId = (await registrarPago({ alumnoId: martina.id, packId: packX8.id, medio: 'efectivo' })).json().id;
+      const anotada = await app.inject({
+        method: 'POST',
+        url: `/api/clases/${clase.id}/asistencias`,
+        payload: { alumnoId: martina.id },
+        headers: { cookie: cookieRecepcion },
+      });
+      expect(anotada.statusCode).toBe(201);
+    });
+
+    function pagoAnotado(venceEl: string) {
+      return {
+        id: pagoId,
+        alumnoId: martina.id,
+        pack: { id: packX8.id, nombre: 'Pack x8' },
+        cantidadClases: 8,
+        clasesUsadas: 1,
+        clasesRestantes: 7,
+        monto: 9600,
+        medio: 'efectivo',
+        fecha: '2026-03-10T15:00:00.000Z',
+        venceEl,
+        vencido: false,
+        anulado: false,
+        motivoAnulacion: null,
+        registradoPor: { id: recepcion.id, nombre: 'Rita Recepción' },
+      };
+    }
+
+    function extender(venceEl: string) {
+      return app.inject({
+        method: 'PATCH',
+        url: `/api/pagos/${pagoId}/vencimiento`,
+        payload: { venceEl },
+        headers: { cookie: cookieAdmin },
+      });
+    }
+
+    it('pasar el vencimiento al 20 de marzo responde 422 y no lo cambia', async () => {
+      const respuesta = await extender('2026-03-20');
+
+      expect(respuesta.statusCode).toBe(422);
+      expect(respuesta.json()).toEqual({
+        error: 'El pago tiene una clase anotada el 2026-03-31: el vencimiento no puede ser anterior',
+      });
+      expect(await pagosDeMartina()).toEqual([pagoAnotado('2026-04-10')]);
+    });
+
+    it('pasarlo al 31 de marzo, el día de la clase, responde 200', async () => {
+      const respuesta = await extender('2026-03-31');
+
+      expect(respuesta.statusCode).toBe(200);
+      expect(respuesta.json()).toEqual(pagoAnotado('2026-03-31'));
+    });
+  });
+
+  it('acortarlo al 20 de marzo mientras se anota a Martina el 31 deja el vencimiento y rechaza la asistencia', async () => {
+    const erik = await crearProfesorDeTest({ nombre: 'Erik', apellido: 'Zapata' });
+    const hipHop = await crearHorarioDeTest(erik.id, { estilo: 'Hip-Hop', diaSemana: 2 });
+    const clase = await crearClaseDeTest(hipHop.id, '2026-03-31');
+    const pagoId = (await registrarPago({ alumnoId: martina.id, packId: packX8.id, medio: 'efectivo' })).json().id;
+    const acortar = () =>
+      app.inject({
+        method: 'PATCH',
+        url: `/api/pagos/${pagoId}/vencimiento`,
+        payload: { venceEl: '2026-03-20' },
+        headers: { cookie: cookieAdmin },
+      });
+    const anotar = () =>
+      app.inject({
+        method: 'POST',
+        url: `/api/clases/${clase.id}/asistencias`,
+        payload: { alumnoId: martina.id },
+        headers: { cookie: cookieRecepcion },
+      });
+    let acortado: ReturnType<typeof acortar> | undefined;
+    let anotada: ReturnType<typeof anotar> | undefined;
+
+    await db.transaction(async (test) => {
+      await test.execute(sql`lock table ${pago} in share mode`);
+      acortado = acortar();
+      await esperarConsultasBloqueadas(1);
+      anotada = anotar();
+      await Promise.race([anotada, esperarConsultasBloqueadas(2)]);
+    });
+
+    expect((await acortado!).statusCode).toBe(200);
+    const respuesta = await anotada!;
+    expect(respuesta.statusCode).toBe(422);
+    expect(respuesta.json()).toEqual({
+      error: 'Martina García no tiene clases disponibles para el 2026-03-31',
+      codigo: 'SIN_CLASES_DISPONIBLES',
+    });
+    const [guardado] = await pagosDeMartina();
+    expect(guardado).toEqual({
+      id: pagoId,
+      alumnoId: martina.id,
+      pack: { id: packX8.id, nombre: 'Pack x8' },
+      cantidadClases: 8,
+      clasesUsadas: 0,
+      clasesRestantes: 8,
+      monto: 9600,
+      medio: 'efectivo',
+      fecha: '2026-03-10T15:00:00.000Z',
+      venceEl: '2026-03-20',
+      vencido: false,
+      anulado: false,
+      motivoAnulacion: null,
+      registradoPor: { id: recepcion.id, nombre: 'Rita Recepción' },
+    });
   });
 });
 
