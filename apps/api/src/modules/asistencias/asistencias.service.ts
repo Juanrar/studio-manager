@@ -49,6 +49,7 @@ export async function registrarAsistencia(
     const clase = await bloquearClase(tx, claseId);
     if (clase.estado === 'cancelada') throw new ReglaDeNegocioError('La clase está cancelada');
     await verificarMesAbierto(tx, clase.profesorId, clase.fecha);
+    if (await repo.estaAnotado(tx, clase.id, alumno.id)) throw yaAnotado(nombreCompleto);
 
     let pago = await elegirPagoParaAsistencia(tx, alumno.id, clase.fecha);
     let cobro: CobroEnElActo | null = null;
@@ -81,13 +82,17 @@ export async function registrarAsistencia(
       return { id, cobro };
     } catch (error) {
       if (esViolacionUnica(error, 'asistencia_clase_alumno_uq')) {
-        throw new ReglaDeNegocioError(`${nombreCompleto} ya tiene la asistencia registrada en esta clase`);
+        throw yaAnotado(nombreCompleto);
       }
       throw error;
     }
   });
 
   return { ...(await obtenerAsistencia(id)), cobro };
+}
+
+function yaAnotado(nombreCompleto: string): ReglaDeNegocioError {
+  return new ReglaDeNegocioError(`${nombreCompleto} ya tiene la asistencia registrada en esta clase`);
 }
 
 export async function obtenerAsistencia(id: number): Promise<Asistencia> {

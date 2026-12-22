@@ -49,7 +49,9 @@ Queda abierto: mover una clase hacia adelante mientras se acorta el vencimiento.
 
 Hoy `registrarAsistencia` (`asistencias.service.ts:35-43`) busca un pago con clases antes de mirar si el alumno ya está en la clase. Si Martina gastó su última clase justo en esa clase, anotarla de nuevo responde 422 con `codigo: 'SIN_CLASES_DISPONIBLES'`, y la web abre el cobro. Al cobrar, la API responde que ya está anotada y revierte todo. Pasa con la lista desactualizada, por ejemplo con dos recepcionistas.
 
-- [ ] Test: anotarla de nuevo responde 422 "Martina García ya tiene la asistencia registrada en esta clase", sin `codigo`.
+- [x] Test: anotarla de nuevo responde 422 "Martina García ya tiene la asistencia registrada en esta clase", sin `codigo`.
+
+Después del arreglo, `registrarAsistencia` mira si el alumno ya está anotado (`estaAnotado` de `asistencias.repository.ts`) después de bloquear la clase y antes de buscar el pago. Como la clase ya está bloqueada, dos altas del mismo alumno en la misma clase se esperan, y la segunda ve la primera. No agrega bloqueos, así que no cambia el orden. El `catch` de `asistencia_clase_alumno_uq` queda para cualquier otro camino que inserte sin bloquear la clase, con el mismo mensaje. El test usa una clase suelta: con un Pack x4 la segunda alta encontraba clases y el `catch` ya respondía bien.
 
 ### Tarea 4: anular el pago que reactivó al alumno (C7)
 
@@ -71,7 +73,7 @@ Después del arreglo, el pago guarda si reactivó al alumno (columna nueva, con 
 | `modules/pagos/test/pagos.test.ts`, vencimiento antes de una clase anotada | Sacar el control de las clases anotadas |
 | `modules/pagos/test/pagos.test.ts`, vencimiento el día de la clase | Rechazar también el día de la clase |
 | `modules/pagos/test/pagos.test.ts`, acortar mientras se anota | Leer el pago sin `for update` en `extenderVencimiento` |
-| `modules/asistencias/test/asistencias.test.ts`, anotar dos veces | Volver a buscar el pago antes de mirar si ya está anotada |
+| `modules/asistencias/test/asistencias.test.ts`, anotar otra vez a quien gastó su última clase en esa misma clase | Volver a buscar el pago antes de mirar si ya está anotada |
 | `modules/pagos/test/pagos.test.ts`, anular el pago que reactivó | No deshacer la reactivación |
 | `modules/pagos/test/pagos.test.ts`, otra compra después | Deshacerla aunque haya otra compra |
 | `modules/pagos/test/pagos.test.ts`, pago que no reactivó | Dar de baja al anular cualquier pago |

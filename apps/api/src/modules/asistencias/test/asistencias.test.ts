@@ -255,6 +255,16 @@ describe('POST /api/clases/:id/asistencias', () => {
     expect(repetida.json()).toEqual({ error: 'Martina García ya tiene la asistencia registrada en esta clase' });
   });
 
+  it('anotar otra vez a quien gastó su última clase en esa misma clase responde que ya está anotada', async () => {
+    await pagar(claseSuelta);
+    await registrar(clase.id, { alumnoId: martina.id });
+
+    const repetida = await registrar(clase.id, { alumnoId: martina.id });
+
+    expect(repetida.statusCode).toBe(422);
+    expect(repetida.json()).toEqual({ error: 'Martina García ya tiene la asistencia registrada en esta clase' });
+  });
+
   it('responde 422 si la clase está cancelada', async () => {
     await pagar(packX4);
     await actualizarClase(clase.id, { estado: 'cancelada' }, MARTES, 'admin');
