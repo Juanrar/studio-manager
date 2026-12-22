@@ -79,7 +79,11 @@ Después del arreglo, las dos compras van una después de la otra. Por ejemplo, 
 
 El test no usa esperas fijas. El de la revisión frenaba las dos compras después de su `INSERT` con una tercera transacción que tomaba `FOR KEY SHARE` sobre el alumno.
 
-- [ ] Test: dos compras del mismo alumno que se cruzan terminan las dos bien (201 y 201).
+Corrección del plan (2026-12-22): el arreglo ya estaba hecho. La feature [reglas de pagos y asistencias](reglas-de-pagos-y-asistencias.md) (commit `59c10e9`, "anular el pago que reactivó a un alumno lo deja inactivo") movió `reactivarPorCompra` antes del `INSERT` para guardar `reactivo_al_alumno`. Desde ahí la compra pide `FOR UPDATE` sobre el alumno antes de que la clave foránea tome `FOR KEY SHARE`, y dos compras van una después de la otra. Esta tarea agrega solo el test que lo protege. Con el orden viejo (`reactivarPorCompra` después del `INSERT`) el test falla con `[500, 201]`. No hacía falta un bloqueo nuevo, así que la tabla "Orden de bloqueos" no cambia. El cobro en el acto y una compra tampoco se cruzan: el cobro tiene los pagos y espera al alumno, y la compra tiene al alumno y no espera pagos.
+
+El test está en `pagos.test.ts` y no en `pagos.service.test.ts`, porque el paso pide ver las dos respuestas 201.
+
+- [x] Test: dos compras del mismo alumno que se cruzan terminan las dos bien (201 y 201).
 
 ### Tarea 5: la baja automática da de baja a quien está comprando (C16)
 
@@ -105,7 +109,7 @@ El test no usa esperas fijas. Una transacción del test deja la compra sin confi
 | `modules/alumnos/test/alumnos.test.ts`, id y página fuera de tope | Sacar el máximo de `idEnTextoSchema` o de `pagina` |
 | `modules/pagos/test/pagos.test.ts`, id fuera de tope en el cuerpo y en la consulta | Sacar el máximo de `idSchema` o de `idEnTextoSchema` |
 | `features/packs/test/packs.test.tsx`, topes en el formulario | Usar en la web un esquema distinto del de la API |
-| `modules/pagos/test/pagos.service.test.ts`, dos compras cruzadas | Volver a pedir `FOR UPDATE` sobre el alumno después del `INSERT` |
+| `modules/pagos/test/pagos.test.ts`, dos compras cruzadas | Volver a pedir `FOR UPDATE` sobre el alumno después del `INSERT` |
 | `modules/alumnos/test/baja-automatica.service.test.ts`, compra durante la baja | Hacer el `UPDATE` sin bloquear y volver a mirar las compras |
 | `modules/alumnos/test/baja-automatica.service.test.ts`, sin compra | Que el bloqueo deje de dar de baja a quien corresponde |
 

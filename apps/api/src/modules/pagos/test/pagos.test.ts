@@ -161,6 +161,42 @@ describe('POST /api/pagos', () => {
 
     expect(await base.db.select().from(cambioEstadoAlumno)).toEqual([]);
   });
+
+  it('dos compras de Martina que se cruzan terminan las dos bien', async () => {
+    const comprar = () => registrarPago({ alumnoId: martina.id, packId: packX8.id, medio: 'efectivo' });
+    let primera: ReturnType<typeof comprar> | undefined;
+    let segunda: ReturnType<typeof comprar> | undefined;
+
+    await db.transaction(async (test) => {
+      await test.select({ id: alumno.id }).from(alumno).where(eq(alumno.id, martina.id)).for('key share');
+      primera = comprar();
+      await esperarConsultasBloqueadas(1);
+      segunda = comprar();
+      await esperarConsultasBloqueadas(2);
+    });
+
+    const respuestas = [await primera!, await segunda!];
+    expect(respuestas.map((respuesta) => respuesta.statusCode)).toEqual([201, 201]);
+    const pagoDeMartina = (id: number) => ({
+      id,
+      alumnoId: martina.id,
+      pack: { id: packX8.id, nombre: 'Pack x8' },
+      cantidadClases: 8,
+      clasesUsadas: 0,
+      clasesRestantes: 8,
+      monto: 9600,
+      medio: 'efectivo',
+      fecha: '2026-03-10T15:00:00.000Z',
+      venceEl: '2026-04-10',
+      vencido: false,
+      anulado: false,
+      motivoAnulacion: null,
+      registradoPor: { id: recepcion.id, nombre: 'Rita Recepción' },
+    });
+    const [idMayor, idMenor] = respuestas.map((respuesta) => respuesta.json().id as number).sort((a, b) => b - a);
+    expect(await pagosDeMartina()).toEqual([pagoDeMartina(idMayor!), pagoDeMartina(idMenor!)]);
+    expect(await base.db.select().from(cambioEstadoAlumno)).toEqual([]);
+  });
 });
 
 describe('vencimiento', () => {
