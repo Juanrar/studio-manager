@@ -1,6 +1,6 @@
 # Formularios y diálogos
 
-**Estado:** en curso  
+**Estado:** lista  
 **Depende de:** verificacion-de-agentes  
 **Listo cuando:** `pnpm test` y `pnpm typecheck` pasan; un arrastre que termina en el fondo no cierra un `Dialogo`; el error de un diálogo no queda después de cancelar; Horarios muestra al titular al editar; WhatsApp no arma números sin código de área.
 
