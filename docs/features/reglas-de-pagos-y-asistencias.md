@@ -90,10 +90,17 @@ La revisión de 59c10e9 pidió dos tests más, para dos líneas que ningún test
 - [x] Test (revisión de 59c10e9): si la baja automática ya dio de baja a Lucía, anular el pago que la reactivó no agrega otra baja. Falla sin `if (!alumno.activo) return;` en `deshacerLaReactivacion`.
 - [x] Test (revisión de 59c10e9): anular el segundo pack y después el que la reactivó la deja inactiva. Falla sin `isNull(pago.anuladoEn)` en `hayOtroSinAnularDesde`.
 
+### Revisión del arreglo del deadlock
+
+- [x] Test: con dos pagos cuyo orden de compra es el contrario al de su vencimiento, el alta usa el que vence primero. Desde que `bloquearValidos` bloquea por id, el orden por vencimiento lo hace solo `elegirPagoParaAsistencia` en memoria, y el test viejo compraba los packs en el mismo orden de id que de vencimiento. Se comprobó que falla sin `.sort(primeroElQueVenceAntes)`.
+
+Quedan sin test, porque no hay forma determinista de verlos: que `bloquearVencimientosDeAnotados` ordene por `pago.id` dentro de su consulta (el test del deadlock cuida que sea una sola consulta, no su orden) y que `bloquearValidos` ordene por id. Queda también un orden previo a esta feature: un `PATCH /api/horarios/:id` con cambio de día y `activo: false` juntos bloquea los pagos en `seguirAlHorario` y después todas las clases del horario en `quitarClasesDesde`. Con un alta en una de esas clases al mismo tiempo, una de las dos operaciones recibe un 500. La web nunca manda los dos campos juntos.
+
 ## Tests
 
 | Test | Qué cambio lo rompería |
 |---|---|
+| `modules/asistencias/test/asistencias.test.ts`, usa el que vence primero aunque se haya comprado después | Sacar el orden por vencimiento de `elegirPagoParaAsistencia`: con el bloqueo por id, el alta usaría el pack comprado antes |
 | `modules/asistencias/test/asistencias.test.ts`, cobro para una clase después del vencimiento | Sacar el control del vencimiento en el cobro en el acto |
 | `modules/asistencias/test/asistencias.test.ts`, cobro para el día del vencimiento | Comparar con `<=` en lugar de `<` |
 | `features/agenda/test/clase.test.tsx`, el pack vencería antes de la clase | No mostrar el 422 en el panel, o cerrar el formulario de cobro |

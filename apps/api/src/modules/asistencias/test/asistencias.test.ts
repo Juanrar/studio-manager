@@ -15,7 +15,7 @@ import {
 import { alumno } from '../../../db/schema.ts';
 import { actualizarAlumno } from '../../alumnos/alumnos.service.ts';
 import { actualizarClase } from '../../clases/clases.service.ts';
-import { anularPago, listarPagosDeAlumno, obtenerPago, registrarPago } from '../../pagos/pagos.service.ts';
+import { anularPago, extenderVencimiento, listarPagosDeAlumno, obtenerPago, registrarPago } from '../../pagos/pagos.service.ts';
 
 let base: BaseDeTest;
 let app: FastifyInstance;
@@ -120,6 +120,17 @@ describe('POST /api/clases/:id/asistencias', () => {
     const respuesta = await registrar(clase.id, { alumnoId: martina.id });
 
     expect(respuesta.json().pagoId).toBe(venceEl20DeMarzo.id);
+  });
+
+  it('usa el que vence primero aunque se haya comprado después', async () => {
+    const vencePrimeroElDeAntes = await pagar(packX4, '2026-02-20');
+    const comprado = await pagar(packX4, '2026-03-01');
+    await extenderVencimiento(vencePrimeroElDeAntes.id, '2026-04-30', MARTES);
+    await extenderVencimiento(comprado.id, '2026-03-20', MARTES);
+
+    const respuesta = await registrar(clase.id, { alumnoId: martina.id });
+
+    expect(respuesta.json().pagoId).toBe(comprado.id);
   });
 
   it('no usa pagos vencidos, anulados ni sin clases restantes', async () => {
