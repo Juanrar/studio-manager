@@ -60,8 +60,8 @@
   - a la derecha, "Descargar CSV" y un solo botón principal: "Cerrar liquidación" si está abierta, "Marcar como pagada" si está cerrada, ninguno si está pagada;
   - los datos Sueldo, Clases dictadas, Porcentaje y Alias o CBU; si la liquidación está cerrada y el monto guardado difiere del calculado, debajo del sueldo va "Calculado hoy: {monto}" en ámbar, la regla de hoy;
   - "Clases del mes": una fila por clase con fecha `DD/MM`, clase, "{n} alumno(s)" y la parte del profesor; si no hay clases, "No dio clases con asistentes este mes.".
-- "Cerrar liquidación" abre un `Dialogo` titulado "Cerrar liquidación" con "¿Cerrar la liquidación de {Nombre Apellido} por {sueldo}? Después el monto no cambia aunque se carguen asistencias." y los botones "Cancelar" y "Cerrar liquidación". Confirmar llama a la API.
-- Si la API falla (por ejemplo, el mes no terminó), el panel muestra el mensaje en un `Aviso`.
+- "Cerrar liquidación" abre un `Dialogo` titulado "Cerrar liquidación" con "¿Cerrar la liquidación de {Nombre Apellido} por {sueldo}? Después el monto no cambia aunque se carguen asistencias." y los botones "Cancelar" y "Cerrar liquidación". Confirmar llama a la API con el sueldo que muestra el diálogo. Si la API responde con un error, el diálogo queda abierto, muestra el error y el sueldo se actualiza.
+- Si la API falla al marcar como pagada, el panel muestra el mensaje en un `Aviso`.
 - Si el profesor de la dirección no está en la lista del mes: "Ese profesor no tiene liquidación en este mes."
 
 **Estadísticas:**
@@ -131,9 +131,9 @@ La fila de la clase lleva "{n} alumno(s)" en la columna Alumno y la parte del pr
 | Enter elige el primero de la lista filtrada y escribe `profesor` en la dirección | Web | Elegir el primero sin filtrar |
 | La cabecera cuenta pagados y suma lo que falta pagar, con el monto guardado de una cerrada | Web | Sumar el calculado de una cerrada, o contar las cerradas como pagadas |
 | La lista muestra la insignia de cada estado | Web | Mostrar "Pagada" en una cerrada |
-| Una abierta muestra "Cerrar liquidación"; el diálogo trae nombre y monto; Cancelar no llama a la API; Confirmar manda `{ profesorId, periodo }` | Web | Cerrar sin confirmar, o mandar el mes actual en lugar del elegido |
+| Una abierta muestra "Cerrar liquidación"; el diálogo trae nombre y monto; Cancelar no llama a la API; Confirmar manda `{ profesorId, periodo, monto }` | Web | Cerrar sin confirmar, o mandar el mes actual en lugar del elegido |
 | Una cerrada muestra "Marcar como pagada" y llama a `/liquidaciones/:id/pagar`; una pagada no muestra botón y sus tres pasos llevan tilde | Web | Mostrar un botón de más, o dejar Pagada como paso pendiente |
-| El error de la API al cerrar se muestra en el panel | Web | Tragar el error de un mes que no terminó |
+| El error de la API al cerrar se muestra en el diálogo | Web | Tragar el error de un mes que no terminó |
 | Las clases muestran fecha, clase, "{n} alumnos" y la parte, sin nombres de alumnos | Web | Mostrar los alumnos en Liquidar |
 | Con la liquidación cerrada y montos distintos muestra "Calculado hoy" | Web | Perder la regla de los dos montos |
 | Un profesor de la dirección que no está en la lista muestra "Ese profesor no tiene liquidación en este mes." | Web | Romper el panel o mostrar otro profesor |

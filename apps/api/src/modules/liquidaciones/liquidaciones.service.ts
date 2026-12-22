@@ -1,10 +1,14 @@
-import type { DetalleDeClase, Liquidacion, ResumenDelPeriodo } from '@studio/shared';
+import type { CerrarLiquidacionInput, DetalleDeClase, Liquidacion, ResumenDelPeriodo } from '@studio/shared';
 import { db, type Ejecutor } from '../../db/client.ts';
-import { aplicarPorcentaje } from '../../lib/dinero.ts';
+import { aplicarPorcentaje, formatearPesos } from '../../lib/dinero.ts';
 import { NoEncontradoError, ReglaDeNegocioError } from '../../lib/errores.ts';
 import { periodoDe, rangoDelPeriodo, type FechaDia, type Periodo } from '../../lib/fechas.ts';
-import { esViolacionUnica } from '../../lib/postgres.ts';
-import { listarProfesores, obtenerProfesor } from '../profesores/profesores.service.ts';
+import {
+  bloquearProfesor,
+  bloquearProfesorCompartido,
+  idsDadosDeAltaAntesDe,
+  listarProfesores,
+} from '../profesores/profesores.service.ts';
 import * as repo from './liquidaciones.repository.ts';
 
 function montoDe(asistencias: repo.AsistenciaLiquidable[]): number {
@@ -13,8 +17,9 @@ function montoDe(asistencias: repo.AsistenciaLiquidable[]): number {
 
 export async function resumenDelPeriodo(periodo: Periodo, hoy: FechaDia): Promise<ResumenDelPeriodo> {
   const { desde, hasta } = rangoDelPeriodo(periodo);
-  const [profesores, asistencias, liquidaciones] = await Promise.all([
+  const [profesores, dadosDeAlta, asistencias, liquidaciones] = await Promise.all([
     listarProfesores(true, hoy),
+    idsDadosDeAltaAntesDe(db, hasta),
     repo.listarAsistenciasDelPeriodo(db, desde, hasta),
     repo.listarDelPeriodo(db, desde),
   ]);
@@ -25,7 +30,7 @@ export async function resumenDelPeriodo(periodo: Periodo, hoy: FechaDia): Promis
   return {
     periodo,
     items: profesores
-      .filter((p) => p.activo || porProfesor.has(p.id))
+      .filter((p) => (p.activo && dadosDeAlta.has(p.id)) || porProfesor.has(p.id))
       .map((p) => {
         const suyas = porProfesor.get(p.id) ?? [];
         return {
@@ -55,31 +60,25 @@ export async function detalleDelPeriodo(profesorId: number, periodo: Periodo): P
 }
 
 export async function cerrarLiquidacion(
-  profesorId: number,
-  periodo: Periodo,
+  { profesorId, periodo, monto: montoConfirmado }: CerrarLiquidacionInput,
   usuarioId: number,
   hoy: FechaDia,
 ): Promise<Liquidacion> {
   const { desde, hasta } = rangoDelPeriodo(periodo);
   if (hoy < hasta) throw new ReglaDeNegocioError(`El período ${periodo} todavía no terminó`);
 
-  const profesor = await obtenerProfesor(profesorId, hoy);
-  const asistencias = await repo.listarAsistenciasDelPeriodo(db, desde, hasta, profesorId);
-  try {
-    return await repo.insertar(db, {
-      profesorId,
-      periodo: desde,
-      monto: montoDe(asistencias),
-      registradoPor: usuarioId,
-    });
-  } catch (error) {
-    if (esViolacionUnica(error, 'liquidacion_profesor_periodo_uq')) {
-      throw new ReglaDeNegocioError(
-        `La liquidación de ${periodo} de ${profesor.nombre} ${profesor.apellido} ya está cerrada`,
-      );
+  return db.transaction(async (tx) => {
+    await bloquearProfesor(tx, profesorId);
+    await verificarMesAbierto(tx, profesorId, desde);
+    if (!(await idsDadosDeAltaAntesDe(tx, hasta)).has(profesorId)) {
+      throw new ReglaDeNegocioError(`El profesor todavía no estaba dado de alta en ${periodo}`);
     }
-    throw error;
-  }
+    const monto = montoDe(await repo.listarAsistenciasDelPeriodo(tx, desde, hasta, profesorId));
+    if (monto !== montoConfirmado) {
+      throw new ReglaDeNegocioError(`El sueldo cambió: ahora es ${formatearPesos(monto)}. Revisalo antes de cerrar`);
+    }
+    return repo.insertar(tx, { profesorId, periodo: desde, monto, registradoPor: usuarioId });
+  });
 }
 
 export async function marcarPagada(id: number, ahora: Date): Promise<Liquidacion> {
@@ -89,6 +88,7 @@ export async function marcarPagada(id: number, ahora: Date): Promise<Liquidacion
 }
 
 export async function verificarMesAbierto(ej: Ejecutor, profesorId: number, fecha: FechaDia): Promise<void> {
+  await bloquearProfesorCompartido(ej, profesorId);
   const periodo = periodoDe(fecha);
   const cerrada = await repo.buscarCerrada(ej, profesorId, `${periodo}-01`);
   if (cerrada !== null) {

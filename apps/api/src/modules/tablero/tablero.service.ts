@@ -11,7 +11,15 @@ import type {
 } from '@studio/shared';
 import { db } from '../../db/client.ts';
 import { aplicarPorcentaje } from '../../lib/dinero.ts';
-import { periodoDe, rangoDelPeriodo, sumarDias, sumarMeses, type FechaDia, type Periodo } from '../../lib/fechas.ts';
+import {
+  diaSemanaIso,
+  periodoDe,
+  rangoDelPeriodo,
+  sumarDias,
+  sumarMeses,
+  type FechaDia,
+  type Periodo,
+} from '../../lib/fechas.ts';
 import { idsDeAlumnosActivos } from '../alumnos/alumnos.service.ts';
 import { detalleDelPeriodo, resumenDelPeriodo } from '../liquidaciones/liquidaciones.service.ts';
 import {
@@ -125,18 +133,25 @@ export async function tableroDelMes(periodo: Periodo, hoy: FechaDia): Promise<Ta
 const MESES_DE_SUELDO = 6;
 const ESTILO_DE_CLASES_UNICAS = 'Clases únicas';
 
+type RotuloDeFila = Pick<FilaPorHorario, 'horarioId' | 'estilo' | 'diaSemana' | 'horaInicio'>;
+
+function rotuloDe({ horarioId, estilo, fecha, horaInicio }: repo.ClaseDelProfesor): RotuloDeFila {
+  if (horarioId === null) return { horarioId, estilo: ESTILO_DE_CLASES_UNICAS, diaSemana: null, horaInicio: null };
+  return { horarioId, estilo, diaSemana: diaSemanaIso(fecha), horaInicio };
+}
+
+function agruparPorRotulo(clases: repo.ClaseDelProfesor[]): repo.ClaseDelProfesor[][] {
+  return [...Map.groupBy(clases, (c) => JSON.stringify(rotuloDe(c))).values()];
+}
+
 function filaPorHorario(
   clases: repo.ClaseDelProfesor[],
   asistencias: repo.AsistenciaDeClase[],
 ): FilaPorHorario {
-  const primera = clases[0]!;
   const ids = new Set(clases.map((c) => c.id));
   const suyas = asistencias.filter((a) => ids.has(a.claseId));
   return {
-    horarioId: primera.horarioId,
-    estilo: primera.estilo ?? ESTILO_DE_CLASES_UNICAS,
-    diaSemana: primera.diaSemana,
-    horaInicio: primera.horaInicio,
+    ...rotuloDe(clases[0]!),
     clases: clases.length,
     asistencias: suyas.length,
     monto: suyas.reduce((total, a) => total + aplicarPorcentaje(a.valorClase, a.porcentajeBp), 0),
@@ -225,9 +240,7 @@ export async function tableroDelProfesor(
       monto: sueldos[i] ?? sueldoDelMes,
     })),
     porHorario: ordenarFilasPorHorario(
-      [...Map.groupBy(dictadas, (c) => c.horarioId).values()].map((deHorario) =>
-        filaPorHorario(deHorario, asistencias),
-      ),
+      agruparPorRotulo(dictadas).map((delRotulo) => filaPorHorario(delRotulo, asistencias)),
     ),
     clases: clasesConAlumnos(detalle, alumnosDeLasClases),
   };

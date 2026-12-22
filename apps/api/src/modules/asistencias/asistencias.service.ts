@@ -114,8 +114,9 @@ export async function asistenciasDeAlumno(alumnoId: number): Promise<repo.ClaseD
 
 export async function borrarAsistencia(id: number): Promise<void> {
   await db.transaction(async (tx) => {
-    const clase = await repo.buscarClaseDe(tx, id);
-    if (clase === null) throw new NoEncontradoError(`No existe la asistencia ${id}`);
+    const claseId = await repo.buscarClaseIdDe(tx, id);
+    if (claseId === null) throw new NoEncontradoError(`No existe la asistencia ${id}`);
+    const clase = await bloquearClase(tx, claseId);
     await verificarMesAbierto(tx, clase.profesorId, clase.fecha);
     await repo.borrar(tx, id);
   });

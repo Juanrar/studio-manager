@@ -24,9 +24,8 @@ export type ClaseDelProfesor = {
   fecha: FechaDia;
   horarioId: number | null;
   titularId: number | null;
-  estilo: string | null;
-  diaSemana: number | null;
-  horaInicio: string | null;
+  estilo: string;
+  horaInicio: string;
 };
 
 export async function listarClasesDelProfesor(
@@ -42,13 +41,13 @@ export async function listarClasesDelProfesor(
       fecha: clase.fecha,
       horarioId: clase.horarioId,
       titularId: horario.profesorId,
-      estilo: horario.estilo,
-      diaSemana: horario.diaSemana,
-      horaInicio: horaHHMM(horario.horaInicio),
+      estilo: clase.estilo,
+      horaInicio: horaHHMM(clase.horaInicio),
     })
     .from(clase)
     .leftJoin(horario, eq(horario.id, clase.horarioId))
-    .where(and(eq(clase.profesorId, profesorId), gte(clase.fecha, desde), lt(clase.fecha, hasta)));
+    .where(and(eq(clase.profesorId, profesorId), gte(clase.fecha, desde), lt(clase.fecha, hasta)))
+    .orderBy(asc(clase.fecha), asc(clase.id));
 }
 
 export type AsistenciaDeClase = { claseId: number; alumnoId: number; valorClase: number; porcentajeBp: number };

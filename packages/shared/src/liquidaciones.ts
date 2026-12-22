@@ -19,7 +19,10 @@ export const detalleLiquidacionQuerySchema = z.object({
 export const cerrarLiquidacionSchema = z.object({
   profesorId: z.number().int().positive(),
   periodo: periodoSchema,
+  monto: z.number().int().nonnegative(),
 });
+
+export type CerrarLiquidacionInput = z.infer<typeof cerrarLiquidacionSchema>;
 
 export type Liquidacion = {
   id: number;

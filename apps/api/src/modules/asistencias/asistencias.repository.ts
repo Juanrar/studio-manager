@@ -83,14 +83,10 @@ export async function borrar(ej: Ejecutor, id: number): Promise<boolean> {
   return filas.length > 0;
 }
 
-export async function buscarClaseDe(
-  ej: Ejecutor,
-  asistenciaId: number,
-): Promise<{ profesorId: number; fecha: string } | null> {
+export async function buscarClaseIdDe(ej: Ejecutor, asistenciaId: number): Promise<number | null> {
   const [fila] = await ej
-    .select({ profesorId: clase.profesorId, fecha: clase.fecha })
+    .select({ claseId: asistencia.claseId })
     .from(asistencia)
-    .innerJoin(clase, eq(clase.id, asistencia.claseId))
     .where(eq(asistencia.id, asistenciaId));
-  return fila ?? null;
+  return fila?.claseId ?? null;
 }

@@ -24,6 +24,7 @@ import { db } from '../../../db/client.ts';
 import { clase, liquidacion } from '../../../db/schema.ts';
 import { actualizarAlumno } from '../../alumnos/alumnos.service.ts';
 import { registrarAsistencia } from '../../asistencias/asistencias.service.ts';
+import { actualizarHorario } from '../../horarios/horarios.service.ts';
 import { registrarPago } from '../../pagos/pagos.service.ts';
 import { agregarPorcentaje } from '../../profesores/profesores.service.ts';
 import { tableroDelMes } from '../tablero.service.ts';
@@ -42,6 +43,7 @@ let joaquin: Alumno;
 let lucia: Alumno;
 let packX4: Pack;
 let claseSuelta: Pack;
+let hipHopDeErik: number;
 let jazzDeIaru: number;
 let asistenciaDeMartinaConIaru: Asistencia;
 
@@ -77,6 +79,7 @@ beforeEach(async () => {
   iaru = await crearProfesorDeTest({ nombre: 'Iaru', apellido: 'Speroni', porcentajeBp: 6000 });
   const hipHop = await crearHorarioDeTest(erik.id, { estilo: 'Hip-Hop', diaSemana: 2 });
   const jazz = await crearHorarioDeTest(iaru.id, { estilo: 'Jazz', diaSemana: 4 });
+  hipHopDeErik = hipHop.id;
   jazzDeIaru = jazz.id;
   const clase24DeFebrero = await crearClaseDeTest(hipHop.id, '2026-02-24');
   const clase3DeMarzo = await crearClaseDeTest(hipHop.id, '2026-03-03');
@@ -198,11 +201,41 @@ describe('GET /api/tablero', () => {
     ]);
   });
 
+  it('no lista en el mes a un profesor dado de alta después, y en el mes del alta lo compara contra cero', async () => {
+    const pedro = await crearProfesorDeTest({ nombre: 'Pedro', apellido: 'Luna' }, '2026-04-03');
+
+    const marzo = await get('/api/tablero?periodo=2026-03');
+    const abril = await get('/api/tablero?periodo=2026-04');
+
+    const sinAsistencias = { asistencias: 0, montoCalculado: 0, liquidacion: null };
+    expect(marzo.json().profesores).toEqual([
+      {
+        profesor: { id: erik.id, nombre: 'Erik', apellido: 'Zapata' },
+        asistencias: 2,
+        montoCalculado: 1400,
+        liquidacion: null,
+        asistenciasMesAnterior: 1,
+      },
+      {
+        profesor: { id: iaru.id, nombre: 'Iaru', apellido: 'Speroni' },
+        asistencias: 1,
+        montoCalculado: 780,
+        liquidacion: null,
+        asistenciasMesAnterior: 0,
+      },
+    ]);
+    expect(abril.json().profesores).toEqual([
+      { profesor: { id: pedro.id, nombre: 'Pedro', apellido: 'Luna' }, ...sinAsistencias, asistenciasMesAnterior: 0 },
+      { profesor: { id: iaru.id, nombre: 'Iaru', apellido: 'Speroni' }, ...sinAsistencias, asistenciasMesAnterior: 1 },
+      { profesor: { id: erik.id, nombre: 'Erik', apellido: 'Zapata' }, ...sinAsistencias, asistenciasMesAnterior: 2 },
+    ]);
+  });
+
   it('suma el monto guardado de una liquidación cerrada aunque cambie la asistencia de otro profesor abierto', async () => {
     await app.inject({
       method: 'POST',
       url: '/api/liquidaciones',
-      payload: { profesorId: erik.id, periodo: '2026-03' },
+      payload: { profesorId: erik.id, periodo: '2026-03', monto: 1400 },
       headers: { cookie: cookieAdmin },
     });
     await db.update(liquidacion).set({ monto: 1500 }).where(eq(liquidacion.profesorId, erik.id));
@@ -314,22 +347,7 @@ describe('GET /api/tablero', () => {
         cobrado: 0,
       })),
       ingresosPorMedio: [],
-      profesores: [
-        {
-          profesor: { id: iaru.id, nombre: 'Iaru', apellido: 'Speroni' },
-          asistencias: 0,
-          montoCalculado: 0,
-          liquidacion: null,
-          asistenciasMesAnterior: 0,
-        },
-        {
-          profesor: { id: erik.id, nombre: 'Erik', apellido: 'Zapata' },
-          asistencias: 0,
-          montoCalculado: 0,
-          liquidacion: null,
-          asistenciasMesAnterior: 0,
-        },
-      ],
+      profesores: [],
       alumnosPorEstado: { vigente: 1, por_vencer: 1, sin_clases: 1, vencido: 1, sin_pack: 1 },
     });
   });
@@ -342,6 +360,11 @@ describe('tableroDelMes', () => {
     );
   });
 });
+
+async function porHorarioDeErikEnMarzo() {
+  const respuesta = await get(`/api/tablero/profesores/${erik.id}?periodo=2026-03`);
+  return respuesta.json().porHorario;
+}
 
 async function armarAbrilDeErik() {
   const hipHop = await crearHorarioDeTest(erik.id, { estilo: 'Hip-Hop', diaSemana: 2 });
@@ -514,6 +537,134 @@ describe('GET /api/tablero/profesores/:id', () => {
     ]);
   });
 
+  it('después de cambiar el estilo y el día en abril, marzo muestra los que tuvieron sus clases', async () => {
+    await actualizarHorario(hipHopDeErik, { estilo: 'Hip-Hop Avanzado', diaSemana: 4 }, CINCO_DE_ABRIL);
+
+    expect(await porHorarioDeErikEnMarzo()).toEqual([
+      {
+        horarioId: hipHopDeErik,
+        estilo: 'Hip-Hop',
+        diaSemana: 2,
+        horaInicio: '19:00',
+        clases: 2,
+        asistencias: 2,
+        monto: 1400,
+      },
+    ]);
+  });
+
+  it('con el cambio el 15 de marzo, marzo muestra una fila por cada estilo y día que tuvo el horario', async () => {
+    await crearClaseDeTest(hipHopDeErik, '2026-03-17');
+    const claseDeLaUltimaSemana = await crearClaseDeTest(hipHopDeErik, '2026-03-24');
+    await asistir(claseDeLaUltimaSemana, martina);
+    await actualizarHorario(
+      hipHopDeErik,
+      { estilo: 'Hip-Hop Avanzado', diaSemana: 4 },
+      new Date('2026-03-15T15:00:00Z'),
+    );
+
+    expect(await porHorarioDeErikEnMarzo()).toEqual([
+      {
+        horarioId: hipHopDeErik,
+        estilo: 'Hip-Hop',
+        diaSemana: 2,
+        horaInicio: '19:00',
+        clases: 2,
+        asistencias: 2,
+        monto: 1400,
+      },
+      {
+        horarioId: hipHopDeErik,
+        estilo: 'Hip-Hop Avanzado',
+        diaSemana: 4,
+        horaInicio: '19:00',
+        clases: 2,
+        asistencias: 1,
+        monto: 650,
+      },
+    ]);
+  });
+
+  it('después de cambiar la hora de inicio en abril, marzo muestra la hora que tuvieron sus clases', async () => {
+    await actualizarHorario(hipHopDeErik, { horaInicio: '18:00', horaFin: '19:30' }, CINCO_DE_ABRIL);
+
+    expect(await porHorarioDeErikEnMarzo()).toEqual([
+      {
+        horarioId: hipHopDeErik,
+        estilo: 'Hip-Hop',
+        diaSemana: 2,
+        horaInicio: '19:00',
+        clases: 2,
+        asistencias: 2,
+        monto: 1400,
+      },
+    ]);
+  });
+
+  it('una clase movida de día una sola semana sale en su propia fila, ordenada por día', async () => {
+    await db.update(clase).set({ fecha: '2026-03-09' }).where(eq(clase.fecha, '2026-03-10'));
+
+    expect(await porHorarioDeErikEnMarzo()).toEqual([
+      {
+        horarioId: hipHopDeErik,
+        estilo: 'Hip-Hop',
+        diaSemana: 1,
+        horaInicio: '19:00',
+        clases: 1,
+        asistencias: 1,
+        monto: 750,
+      },
+      {
+        horarioId: hipHopDeErik,
+        estilo: 'Hip-Hop',
+        diaSemana: 2,
+        horaInicio: '19:00',
+        clases: 1,
+        asistencias: 1,
+        monto: 650,
+      },
+    ]);
+  });
+
+  it('dos estilos del mismo día y hora salen por fecha, y dos clases únicas distintas van juntas en una fila', async () => {
+    await db.update(clase).set({ estilo: 'Urbano' }).where(eq(clase.fecha, '2026-03-03'));
+    const unica = { horarioId: null, horaFin: '21:00', profesorId: erik.id };
+    await db.insert(clase).values([
+      { ...unica, semana: '2026-03-16', fecha: '2026-03-20', horaInicio: '18:00', estilo: 'Taller' },
+      { ...unica, semana: '2026-03-23', fecha: '2026-03-28', horaInicio: '11:00', estilo: 'Seminario' },
+    ]);
+
+    expect(await porHorarioDeErikEnMarzo()).toEqual([
+      {
+        horarioId: hipHopDeErik,
+        estilo: 'Urbano',
+        diaSemana: 2,
+        horaInicio: '19:00',
+        clases: 1,
+        asistencias: 1,
+        monto: 650,
+      },
+      {
+        horarioId: hipHopDeErik,
+        estilo: 'Hip-Hop',
+        diaSemana: 2,
+        horaInicio: '19:00',
+        clases: 1,
+        asistencias: 1,
+        monto: 750,
+      },
+      {
+        horarioId: null,
+        estilo: 'Clases únicas',
+        diaSemana: null,
+        horaInicio: null,
+        clases: 2,
+        asistencias: 0,
+        monto: 0,
+      },
+    ]);
+  });
+
   it('trae en cada clase a sus alumnos por apellido, con pack o clase suelta y la parte con el porcentaje copiado', async () => {
     const aguirre = await crearAlumnoDeTest({ nombre: 'Abel', apellido: 'Aguirre' });
     await pagar(aguirre, claseSuelta, '2026-03-10');
@@ -571,7 +722,7 @@ describe('GET /api/tablero/profesores/:id', () => {
     await app.inject({
       method: 'POST',
       url: '/api/liquidaciones',
-      payload: { profesorId: erik.id, periodo: '2026-03' },
+      payload: { profesorId: erik.id, periodo: '2026-03', monto: 1400 },
       headers: { cookie: cookieAdmin },
     });
     await db.update(liquidacion).set({ monto: 1500 }).where(eq(liquidacion.profesorId, erik.id));
@@ -588,11 +739,41 @@ describe('GET /api/tablero/profesores/:id', () => {
     ]);
   });
 
+  it('la ficha de un mes anterior al alta responde en cero', async () => {
+    const pedro = await crearProfesorDeTest({ nombre: 'Pedro', apellido: 'Luna' }, '2026-04-03');
+
+    const respuesta = await get(`/api/tablero/profesores/${pedro.id}?periodo=2026-03`);
+
+    expect(respuesta.statusCode).toBe(200);
+    expect(respuesta.json()).toEqual({
+      periodo: '2026-03',
+      profesor: { id: pedro.id, nombre: 'Pedro', apellido: 'Luna', aliasCbu: null, porcentajeBp: 5000 },
+      liquidacion: null,
+      montoCalculado: 0,
+      clasesDictadas: 0,
+      clasesCanceladas: 0,
+      asistencias: 0,
+      alumnosDistintos: 0,
+      suplenciasDadas: 0,
+      suplenciasRecibidas: 0,
+      sueldoPorMes: [
+        { periodo: '2025-10', monto: 0 },
+        { periodo: '2025-11', monto: 0 },
+        { periodo: '2025-12', monto: 0 },
+        { periodo: '2026-01', monto: 0 },
+        { periodo: '2026-02', monto: 0 },
+        { periodo: '2026-03', monto: 0 },
+      ],
+      porHorario: [],
+      clases: [],
+    });
+  });
+
   it('muestra la liquidación cerrada y el monto calculado por separado', async () => {
     await app.inject({
       method: 'POST',
       url: '/api/liquidaciones',
-      payload: { profesorId: erik.id, periodo: '2026-03' },
+      payload: { profesorId: erik.id, periodo: '2026-03', monto: 1400 },
       headers: { cookie: cookieAdmin },
     });
     await db.update(liquidacion).set({ monto: 1500 }).where(eq(liquidacion.profesorId, erik.id));

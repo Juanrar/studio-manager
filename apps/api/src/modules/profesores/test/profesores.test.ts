@@ -498,7 +498,7 @@ describe('POST /api/profesores/:id/porcentajes con alumnas ya anotadas', () => {
       const cierre = await appDel1.inject({
         method: 'POST',
         url: '/api/liquidaciones',
-        payload: { profesorId: erik.id, periodo: '2026-03' },
+        payload: { profesorId: erik.id, periodo: '2026-03', monto: 1300 },
         headers: { cookie: cookieDel1 },
       });
 

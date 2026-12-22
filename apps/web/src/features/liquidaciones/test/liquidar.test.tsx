@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
-import type { TableroDelMes, TableroDelProfesor } from '@studio/shared';
+import type { FilaDelRanking, TableroDelMes, TableroDelProfesor } from '@studio/shared';
 import { ADMIN, conSesion, renderizarEn } from '../../../../test/render.tsx';
 import { servidor } from '../../../../test/servidor.ts';
 import { descargarCsv } from '../csv.ts';
@@ -51,6 +51,11 @@ const TABLERO_DE_MARZO: TableroDelMes = {
   ],
   alumnosPorEstado: { vigente: 0, por_vencer: 0, vencido: 0, sin_clases: 0, sin_pack: 0 },
 };
+
+function tableroConErik(datos: Partial<FilaDelRanking>): TableroDelMes {
+  const profesores = TABLERO_DE_MARZO.profesores.map((fila) => (fila.profesor === ERIK ? { ...fila, ...datos } : fila));
+  return { ...TABLERO_DE_MARZO, profesores };
+}
 
 function unaFicha(datos: Partial<TableroDelProfesor>): TableroDelProfesor {
   return {
@@ -244,11 +249,123 @@ describe('solapa Liquidar', () => {
       within(screen.getByRole('dialog', { name: 'Cerrar liquidación' })).getByRole('button', { name: 'Cerrar liquidación' }),
     );
 
-    await waitFor(() => expect(cuerpo).toEqual({ profesorId: 1, periodo: '2026-03' }));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(cuerpo).toEqual({ profesorId: 1, periodo: '2026-03', monto: 2050 });
   });
 
-  it('muestra en el panel el error de la API al cerrar', async () => {
+  it('si el sueldo cambió, el diálogo muestra el error y el sueldo nuevo, y confirmar otra vez manda el nuevo', async () => {
+    const cuerpos: unknown[] = [];
+    const { usuario } = abrirLiquidar(1);
+    servidor.use(
+      http.post('/api/liquidaciones', async ({ request }) => {
+        cuerpos.push(await request.json());
+        if (cuerpos.length === 1) {
+          servidor.use(http.get('/api/tablero', () => HttpResponse.json(tableroConErik({ montoCalculado: 2600 }))));
+          return HttpResponse.json(
+            { error: 'El sueldo cambió: ahora es $2.600. Revisalo antes de cerrar' },
+            { status: 422 },
+          );
+        }
+        return HttpResponse.json({ id: 72, profesorId: 1, periodo: '2026-03', monto: 2600, pagadoEn: null }, { status: 201 });
+      }),
+    );
+
+    await usuario.click(await (await panelCargado()).findByRole('button', { name: 'Cerrar liquidación' }));
+    const dialogo = within(screen.getByRole('dialog', { name: 'Cerrar liquidación' }));
+    await usuario.click(dialogo.getByRole('button', { name: 'Cerrar liquidación' }));
+
+    expect(await dialogo.findByRole('alert')).toHaveTextContent(
+      'El sueldo cambió: ahora es $2.600. Revisalo antes de cerrar',
+    );
+    expect(
+      dialogo.getByText(
+        '¿Cerrar la liquidación de Erik Zapata por $2.600? Después el monto no cambia aunque se carguen asistencias.',
+      ),
+    ).toBeInTheDocument();
+    expect(dato('Sueldo')).toBe('Sueldo$2.600');
+
+    await usuario.click(dialogo.getByRole('button', { name: 'Cerrar liquidación' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(cuerpos).toEqual([
+      { profesorId: 1, periodo: '2026-03', monto: 2050 },
+      { profesorId: 1, periodo: '2026-03', monto: 2600 },
+    ]);
+  });
+
+  it('mientras se cierra no se puede confirmar ni salir, y después de un 422 se espera el sueldo nuevo para confirmar', async () => {
+    let soltarElCierre!: () => void;
+    let soltarElTablero!: () => void;
+    const cierreRetenido = new Promise<void>((soltar) => (soltarElCierre = soltar));
+    const tableroRetenido = new Promise<void>((soltar) => (soltarElTablero = soltar));
+    let cierresPedidos = 0;
+    let tablerosPedidos = 0;
+    const { usuario } = abrirLiquidar(1);
+    servidor.use(
+      http.post('/api/liquidaciones', async () => {
+        cierresPedidos += 1;
+        await cierreRetenido;
+        servidor.use(
+          http.get('/api/tablero', async () => {
+            tablerosPedidos += 1;
+            await tableroRetenido;
+            return HttpResponse.json(tableroConErik({ montoCalculado: 2600 }));
+          }),
+        );
+        return HttpResponse.json({ error: 'El sueldo cambió: ahora es $2.600. Revisalo antes de cerrar' }, { status: 422 });
+      }),
+    );
+
+    await usuario.click(await (await panelCargado()).findByRole('button', { name: 'Cerrar liquidación' }));
+    const ventana = screen.getByRole('dialog', { name: 'Cerrar liquidación' });
+    const dialogo = within(ventana);
+    await usuario.click(dialogo.getByRole('button', { name: 'Cerrar liquidación' }));
+    await waitFor(() => expect(cierresPedidos).toBe(1));
+
+    expect(dialogo.getByRole('button', { name: 'Cerrar liquidación' })).toBeDisabled();
+    expect(dialogo.getByRole('button', { name: 'Cancelar' })).toBeDisabled();
+    await usuario.click(ventana.parentElement!);
+    expect(screen.getByRole('dialog', { name: 'Cerrar liquidación' })).toBeInTheDocument();
+
+    soltarElCierre();
+    await waitFor(() => expect(tablerosPedidos).toBe(1));
+
+    expect(dialogo.getByRole('button', { name: 'Cerrar liquidación' })).toBeDisabled();
+    expect(dialogo.queryByRole('alert')).not.toBeInTheDocument();
+
+    soltarElTablero();
+
+    expect(await dialogo.findByRole('alert')).toHaveTextContent('El sueldo cambió: ahora es $2.600. Revisalo antes de cerrar');
+    expect(
+      dialogo.getByText(
+        '¿Cerrar la liquidación de Erik Zapata por $2.600? Después el monto no cambia aunque se carguen asistencias.',
+      ),
+    ).toBeInTheDocument();
+    expect(dialogo.getByRole('button', { name: 'Cerrar liquidación' })).toBeEnabled();
+    expect(cierresPedidos).toBe(1);
+  });
+
+  it('si otra persona ya cerró el mes, el diálogo muestra el error y no deja confirmar otra vez', async () => {
+    const { usuario } = abrirLiquidar(1);
+    servidor.use(
+      http.post('/api/liquidaciones', () => {
+        const liquidacion = { id: 72, profesorId: 1, periodo: '2026-03', monto: 2050, pagadoEn: null };
+        servidor.use(http.get('/api/tablero', () => HttpResponse.json(tableroConErik({ liquidacion }))));
+        return HttpResponse.json({ error: 'La liquidación de 2026-03 de Erik Zapata ya está cerrada' }, { status: 422 });
+      }),
+    );
+
+    await usuario.click(await (await panelCargado()).findByRole('button', { name: 'Cerrar liquidación' }));
+    const dialogo = within(screen.getByRole('dialog', { name: 'Cerrar liquidación' }));
+    await usuario.click(dialogo.getByRole('button', { name: 'Cerrar liquidación' }));
+
+    expect(await dialogo.findByRole('alert')).toHaveTextContent('La liquidación de 2026-03 de Erik Zapata ya está cerrada');
+    expect(dialogo.getByRole('button', { name: 'Cerrar liquidación' })).toBeDisabled();
+    await usuario.click(dialogo.getByRole('button', { name: 'Cancelar' }));
+    expect(pasos()).toEqual(['Abierta: hecho', 'Cerrada: actual', 'Pagada: pendiente']);
+  });
+
+  it('el error de la API al cerrar se ve en el diálogo y no vuelve al abrirlo de nuevo', async () => {
     const { usuario } = abrirLiquidar(1);
     servidor.use(
       http.post('/api/liquidaciones', () =>
@@ -261,7 +378,14 @@ describe('solapa Liquidar', () => {
       within(screen.getByRole('dialog', { name: 'Cerrar liquidación' })).getByRole('button', { name: 'Cerrar liquidación' }),
     );
 
-    expect(await (await panelCargado()).findByRole('alert')).toHaveTextContent('No se puede cerrar un mes que no terminó');
+    const dialogo = within(screen.getByRole('dialog', { name: 'Cerrar liquidación' }));
+    expect(await dialogo.findByRole('alert')).toHaveTextContent('No se puede cerrar un mes que no terminó');
+
+    await usuario.click(dialogo.getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await usuario.click(panel().getByRole('button', { name: 'Cerrar liquidación' }));
+    expect(screen.getByRole('dialog', { name: 'Cerrar liquidación' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('el error de cerrar de un mes no pasa al panel del mismo profesor en otro mes ya cargado', async () => {

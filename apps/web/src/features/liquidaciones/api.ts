@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { Liquidacion, TableroDelMes, TableroDelProfesor } from '@studio/shared';
+import type { CerrarLiquidacionInput, Liquidacion, TableroDelMes, TableroDelProfesor } from '@studio/shared';
 import { api, conQuery } from '../../lib/api.ts';
 
 export function useTablero(periodo: string) {
@@ -19,8 +19,9 @@ export function useTableroDelProfesor(profesorId: number, periodo: string) {
 export function useCerrarLiquidacion(periodo: string) {
   const clienteQuery = useQueryClient();
   return useMutation({
-    mutationFn: (profesorId: number) => api.post<Liquidacion>('/liquidaciones', { profesorId, periodo }),
-    onSuccess: () => clienteQuery.invalidateQueries({ queryKey: ['tablero', periodo] }),
+    mutationFn: (datos: Omit<CerrarLiquidacionInput, 'periodo'>) =>
+      api.post<Liquidacion>('/liquidaciones', { ...datos, periodo }),
+    onSettled: () => clienteQuery.invalidateQueries({ queryKey: ['tablero', periodo] }),
   });
 }
 

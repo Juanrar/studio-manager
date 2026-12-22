@@ -63,7 +63,7 @@ Selector de mes arriba, como hoy. Por defecto, el mes anterior.
 
 **Sueldo de los últimos 6 meses:** barras, terminando en el mes elegido. Cada mes usa el guardado si está cerrado y el calculado si no.
 
-**Por horario:** tabla con horario (estilo, día y hora), clases dictadas, asistentes por clase y monto. Las clases únicas (`horario_id` nulo) van juntas en una fila "Clases únicas".
+**Por horario:** tabla con horario (estilo, día y hora), clases dictadas, asistentes por clase y monto. El estilo, el día y la hora son los que tuvo cada clase, no los que tiene hoy el horario: un horario que cambió a mitad de mes sale en dos filas, y una clase movida de día una sola semana sale en la suya (ver la tarea 4 de `cierre-y-tablero-de-liquidaciones.md`). Las clases únicas (`horario_id` nulo) van juntas en una fila "Clases únicas".
 
 **Clases del mes:** la tabla del diálogo de detalle de hoy (fecha, estilo, asistentes, monto).
 

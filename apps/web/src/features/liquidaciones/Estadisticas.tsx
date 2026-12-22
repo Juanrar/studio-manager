@@ -21,6 +21,10 @@ function nombreDelHorario(fila: FilaPorHorario): string {
   return `${fila.estilo} · ${nombreDelDia(fila.diaSemana)} · ${fila.horaInicio.slice(0, 5)}`;
 }
 
+function claveDeFila({ horarioId, diaSemana, horaInicio, estilo }: FilaPorHorario): string {
+  return JSON.stringify([horarioId, diaSemana, horaInicio, estilo]);
+}
+
 function cantidadDeAsistencias(cantidad: number): string {
   return `${cantidad} ${cantidad === 1 ? 'asistencia' : 'asistencias'}`;
 }
@@ -101,7 +105,7 @@ function Contenido({ ficha }: { ficha: TableroDelProfesor }) {
       <Panel id="titulo-por-horario" titulo="Por horario">
         <Tabla columnas={['Horario', 'Clases dictadas', 'Asistentes por clase', 'Monto']}>
           {ficha.porHorario.map((fila) => (
-            <tr key={fila.horarioId ?? 'unicas'}>
+            <tr key={claveDeFila(fila)}>
               <Celda>{nombreDelHorario(fila)}</Celda>
               <Celda>{fila.clases}</Celda>
               <Celda>{asistentesPorClase(fila.asistencias, fila.clases)}</Celda>
