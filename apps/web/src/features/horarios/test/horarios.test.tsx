@@ -131,4 +131,40 @@ describe('/horarios', () => {
     expect(screen.getAllByRole('alert').map((cada) => cada.textContent)).toEqual(['No existe el horario 1']);
     expect(aviso.compareDocumentPosition(screen.getByRole('table'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
+
+  it('al abrir "Editar" antes de que lleguen los profesores, muestra al titular cuando llegan y Guardar lo conserva', async () => {
+    conSesion(ADMIN);
+    let soltarProfesores = () => {};
+    const profesoresListos = new Promise<void>((resolver) => {
+      soltarProfesores = resolver;
+    });
+    const cuerpos: unknown[] = [];
+    servidor.use(
+      http.get('/api/horarios', () => HttpResponse.json({ items: [unHorario({ id: 1, estilo: 'Salsa' })] })),
+      http.get('/api/profesores', async () => {
+        await profesoresListos;
+        return HttpResponse.json({
+          items: [unProfesor({ id: 2, nombre: 'Ana', apellido: 'Ruiz' }), unProfesor({ id: 1, nombre: 'Erik', apellido: 'Zapata' })],
+        });
+      }),
+      http.patch('/api/horarios/1', async ({ request }) => {
+        cuerpos.push(await request.json());
+        return HttpResponse.json(unHorario({ id: 1, estilo: 'Salsa' }));
+      }),
+    );
+    const { usuario } = renderizarEn('/horarios');
+    const fila = await screen.findByRole('row', { name: /Salsa/ });
+    await usuario.click(within(fila).getByRole('button', { name: 'Editar' }));
+    const dialogo = screen.getByRole('dialog', { name: 'Editar clase' });
+
+    soltarProfesores();
+    await within(dialogo).findByRole('option', { name: 'Erik Zapata' });
+
+    expect(within(dialogo).getByLabelText('Profesor titular')).toHaveDisplayValue('Erik Zapata');
+
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Guardar' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Editar clase' })).toBeNull());
+    expect(cuerpos).toEqual([{ estilo: 'Salsa', nivel: null, diaSemana: 1, horaInicio: '18:00', horaFin: '19:30', profesorId: 1 }]);
+  });
 });

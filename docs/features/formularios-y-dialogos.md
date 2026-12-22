@@ -59,7 +59,9 @@ Pasos salidos de la revisión de la tarea 3 (2026-12-21). Packs y Horarios tení
 
 Hoy, si `/api/profesores` no está en caché, "Editar" en Horarios (`HorariosPage.tsx:116-168`) abre con "Profesor titular" en "Elegí un profesor". Pasa en la primera edición después de cargar la página, o después de 5 minutos sin usar esa consulta. React Hook Form asigna el valor al `<select>` antes de que existan las opciones, y cuando llegan se elige la primera. Guardar sin tocarlo conserva al titular, porque el formulario guarda el valor aparte del `<select>`.
 
-- [ ] Test: al abrir "Editar" antes de que lleguen los profesores, cuando llegan "Profesor titular" muestra a Erik Zapata, y Guardar sin tocarlo manda `profesorId: 1`.
+Después del arreglo, mientras llegan los profesores el campo muestra "Cargando profesores…" deshabilitado. El `<select>` que registra React Hook Form se monta cuando ya existen las opciones, y en ese momento toma el valor del formulario.
+
+- [x] Test: al abrir "Editar" antes de que lleguen los profesores, cuando llegan "Profesor titular" muestra a Erik Zapata, y Guardar sin tocarlo manda `profesorId: 1`.
 
 ### Tarea 5: WhatsApp con un celular sin código de área (L9)
 

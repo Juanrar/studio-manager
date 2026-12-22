@@ -168,16 +168,22 @@ function HorarioForm({
           )}
         </Campo>
         <Campo etiqueta="Profesor titular" error={errors.profesorId?.message}>
-          {(id) => (
-            <Selector id={id} {...formulario.register('profesorId', { valueAsNumber: true })}>
-              <option value="">Elegí un profesor</option>
-              {profesores.data?.map((profesor) => (
-                <option key={profesor.id} value={profesor.id}>
-                  {profesor.nombre} {profesor.apellido}
-                </option>
-              ))}
-            </Selector>
-          )}
+          {(id) =>
+            profesores.isPending ? (
+              <Selector id={id} disabled>
+                <option>Cargando profesores…</option>
+              </Selector>
+            ) : (
+              <Selector id={id} {...formulario.register('profesorId', { valueAsNumber: true })}>
+                <option value="">Elegí un profesor</option>
+                {profesores.data?.map((profesor) => (
+                  <option key={profesor.id} value={profesor.id}>
+                    {profesor.nombre} {profesor.apellido}
+                  </option>
+                ))}
+              </Selector>
+            )
+          }
         </Campo>
         <Campo etiqueta="Empieza" error={errors.horaInicio?.message}>
           {(id) => <Entrada id={id} type="time" {...formulario.register('horaInicio')} />}
