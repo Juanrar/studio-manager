@@ -209,6 +209,53 @@ describe('POST /api/clases/:id/asistencias', () => {
     expect((await listarPagosDeAlumno(martina.id, MARTES)).map((p) => p.id)).toEqual([pago.id]);
   });
 
+  it.each([
+    {
+      caso: 'una clase suelta ya usada',
+      pagoViejo: async () => {
+        const usado = await pagar(claseSuelta);
+        await registrar((await otraClaseDelMartes()).id, { alumnoId: martina.id });
+        return { id: usado.id, pack: 'Clase suelta', clasesUsadas: 1 };
+      },
+    },
+    {
+      caso: 'un pack vencido',
+      pagoViejo: async () => {
+        const vencido = await pagar(packX4, '2026-02-01');
+        return { id: vencido.id, pack: 'Pack x4', clasesUsadas: 0 };
+      },
+    },
+    {
+      caso: 'un pack anulado',
+      pagoViejo: async () => {
+        const anulado = await pagar(packX4);
+        await anularPago(anulado.id, 'Error de carga', recepcion.id, AHORA, MARTES);
+        return { id: anulado.id, pack: 'Pack x4', clasesUsadas: 0 };
+      },
+    },
+  ])('con $caso y con cobrar, cobra una clase suelta nueva y la usa', async ({ pagoViejo }) => {
+    const viejo = await pagoViejo();
+
+    const respuesta = await registrar(clase.id, {
+      alumnoId: martina.id,
+      cobrar: { packId: claseSuelta.id, medio: 'efectivo' },
+    });
+
+    expect(respuesta.statusCode).toBe(201);
+    expect(respuesta.json()).toEqual({
+      id: expect.any(Number),
+      claseId: clase.id,
+      alumno: { id: martina.id, nombre: 'Martina', apellido: 'García' },
+      pagoId: expect.any(Number),
+      pack: 'Clase suelta',
+      valorClase: 1500,
+      cobro: { monto: 1500, medio: 'efectivo' },
+    });
+    expect(
+      (await listarPagosDeAlumno(martina.id, MARTES)).map((p) => ({ id: p.id, pack: p.pack.nombre, clasesUsadas: p.clasesUsadas })),
+    ).toEqual([{ id: respuesta.json().pagoId, pack: 'Clase suelta', clasesUsadas: 1 }, viejo]);
+  });
+
   it('si Martina compra un pack mientras se le cobra la clase, el cobro responde 422 y no cobra otra vez', async () => {
     const usado = await pagar(claseSuelta);
     await registrar((await otraClaseDelMartes()).id, { alumnoId: martina.id });
@@ -237,7 +284,8 @@ describe('POST /api/clases/:id/asistencias', () => {
     expect(respuestaDeLaCompra.statusCode).toBe(201);
     expect(respuestaDelCobro.statusCode).toBe(422);
     expect(respuestaDelCobro.json()).toEqual({
-      error: 'Martina García ahora tiene clases disponibles para el 2026-03-10. Volvé a anotar la asistencia sin cobrar',
+      error: 'Martina García ya tiene clases disponibles para el 2026-03-10. Anotá la asistencia sin cobrar',
+      codigo: 'YA_TIENE_CLASES_DISPONIBLES',
     });
     expect(
       (await listarPagosDeAlumno(martina.id, MARTES)).map((p) => ({ id: p.id, pack: p.pack.nombre, clasesUsadas: p.clasesUsadas })),

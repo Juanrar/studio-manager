@@ -14,6 +14,8 @@ export const registrarAsistenciaSchema = z.object({
 
 export const SIN_CLASES_DISPONIBLES = 'SIN_CLASES_DISPONIBLES';
 
+export const YA_TIENE_CLASES_DISPONIBLES = 'YA_TIENE_CLASES_DISPONIBLES';
+
 export type RegistrarAsistenciaInput = z.infer<typeof registrarAsistenciaSchema>;
 
 export type Asistencia = {

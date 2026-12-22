@@ -1,13 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type {
-  ActualizarClaseInput,
-  AsistenciaParaRecepcion,
-  AsistenciaRegistradaParaRecepcion,
-  Clase,
-  ClasesDelRango,
-  RegistrarAsistenciaInput,
+import {
+  YA_TIENE_CLASES_DISPONIBLES,
+  type ActualizarClaseInput,
+  type AsistenciaParaRecepcion,
+  type AsistenciaRegistradaParaRecepcion,
+  type Clase,
+  type ClasesDelRango,
+  type RegistrarAsistenciaInput,
 } from '@studio/shared';
-import { api, conQuery } from '../../lib/api.ts';
+import { ErrorDeApi, api, conQuery } from '../../lib/api.ts';
 
 export function useAgenda(dia: string) {
   return useQuery({
@@ -39,12 +40,20 @@ function useRecargarClase(claseId: number) {
     ]);
 }
 
+export function yaTieneClasesDisponibles(error: unknown): boolean {
+  return error instanceof ErrorDeApi && error.codigo === YA_TIENE_CLASES_DISPONIBLES;
+}
+
 export function useRegistrarAsistencia(claseId: number) {
+  const clienteQuery = useQueryClient();
   const recargar = useRecargarClase(claseId);
   return useMutation({
     mutationFn: (datos: RegistrarAsistenciaInput) =>
       api.post<AsistenciaRegistradaParaRecepcion>(`/clases/${claseId}/asistencias`, datos),
     onSuccess: recargar,
+    onError: async (error) => {
+      if (yaTieneClasesDisponibles(error)) await clienteQuery.invalidateQueries({ queryKey: ['alumnos'] });
+    },
   });
 }
 

@@ -1,5 +1,6 @@
 import {
   SIN_CLASES_DISPONIBLES,
+  YA_TIENE_CLASES_DISPONIBLES,
   type Asistencia,
   type AsistenciaParaRecepcion,
   type AsistenciaRegistrada,
@@ -72,7 +73,8 @@ export async function registrarAsistencia(
       await bloquearAlumno(tx, alumno.id);
       if (await tienePagoConClasesPara(tx, alumno.id, clase.fecha)) {
         throw new ReglaDeNegocioError(
-          `${nombreCompleto} ahora tiene clases disponibles para el ${clase.fecha}. Volvé a anotar la asistencia sin cobrar`,
+          `${nombreCompleto} ya tiene clases disponibles para el ${clase.fecha}. Anotá la asistencia sin cobrar`,
+          YA_TIENE_CLASES_DISPONIBLES,
         );
       }
       pago = await registrarPagoEn(tx, { alumnoId: alumno.id, ...datos.cobrar }, usuarioId, ahora, hoy);
