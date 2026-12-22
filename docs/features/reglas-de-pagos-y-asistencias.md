@@ -43,7 +43,13 @@ Después del arreglo, `extenderVencimiento` abre una transacción, bloquea el pa
 
 El tercer test no estaba en el plan. Sin el bloqueo, un alta de asistencia que llega entre la lectura y el `update` toma el pago, se anota el 31 y el vencimiento queda en el 20. Con el bloqueo, el alta espera, vuelve a evaluar `vence_el >= fecha` y responde `SIN_CLASES_DISPONIBLES`. Se comprobó que falla (201 en lugar de 422) si se lee el pago sin bloquearlo.
 
-Queda abierto: mover una clase hacia adelante mientras se acorta el vencimiento. `actualizarClase` bloquea la clase y lee el vencimiento sin bloquear el pago, y `extenderVencimiento` bloquea el pago y lee la fecha de la clase sin bloquearla. Las dos pueden pasar su control y dejar la clase después del vencimiento. Cerrarlo pide que una de las dos bloquee lo que lee, y en `actualizarClase` eso pondría los pagos antes del profesor. Las dos son acciones de admin y la web no usa esta ruta.
+La revisión de la tarea 2 pidió un test más: si `extenderVencimiento` lee `ultimaClaseAnotada` antes de bloquear el pago, los tests anteriores pasaban igual. En el test nuevo, la transacción del test toma el pago `for update`, el `PATCH` lo espera, el test inserta una asistencia del 31 con ese pago y confirma. Con la lectura después del bloqueo responde 422. Se comprobó que con la lectura antes del bloqueo responde 200.
+
+Mover una clase hacia adelante mientras se acorta el vencimiento (cerrado en la revisión de la tarea 2). Antes, `actualizarClase` y `seguirAlHorario` leían el vencimiento sin bloquear el pago, y `extenderVencimiento` bloquea el pago y lee la fecha de la clase sin bloquearla. Las dos podían pasar su control y dejar la clase después del vencimiento. Ahora el control de los packs de los anotados (`verificarPacksDeLosAnotados` de `clases.service.ts`) toma `for share` sobre los pagos de los anotados de la clase, después del bloqueo del profesor (`porcentajeVigente`) y antes de actualizar las asistencias. El orden sigue siendo horario, clases, profesor y después pagos o asistencias. Mover la fecha siempre pasa por `porcentajeVigente`, porque la condición de ese bloque es "cambia el profesor o cambia la fecha". Si el vencimiento tomó el pago primero, el cambio de la clase lo espera y lee el vencimiento nuevo. Si el cambio de la clase lo tomó primero, `extenderVencimiento` espera y, con la fila ya suya, lee la fecha nueva de la clase. Los dos casos responden 422 al que llegó segundo.
+
+Desvío del pedido de la revisión: pedía `for share` con `vence_el < fecha` en el `where`, para que Postgres reevaluara la condición al soltarse el bloqueo. No sirve, porque Postgres bloquea solo las filas que cumplen el `where` con la foto de la consulta. Un pago que todavía vence el 10 de abril no cumple `< 2026-03-21`, así que no se bloquea ni se espera. Se comprobó: con esa consulta fallan los cuatro tests de carrera nuevos (200 en lugar de 422). La consulta bloquea todos los pagos de los anotados y compara en el service.
+
+Para tener en cuenta: `seguirAlHorario` toma los pagos clase por clase, en el orden de las fechas, y `registrarAsistencia` toma los pagos del alumno por vencimiento. Si una alumna tiene dos pagos anotados en dos clases del horario, en el orden contrario al de sus vencimientos, y se la anota en una clase de otro horario mientras se cambia el día, Postgres aborta una de las dos por deadlock y el usuario ve un 500. Pide que un vencimiento se haya extendido a mano, porque un pago comprado después vence después.
 
 ### Tarea 3: anotar otra vez a quien gastó su última clase en esa misma clase (C4)
 
@@ -73,6 +79,11 @@ Después del arreglo, el pago guarda si reactivó al alumno (columna nueva, con 
 | `modules/pagos/test/pagos.test.ts`, vencimiento antes de una clase anotada | Sacar el control de las clases anotadas |
 | `modules/pagos/test/pagos.test.ts`, vencimiento el día de la clase | Rechazar también el día de la clase |
 | `modules/pagos/test/pagos.test.ts`, acortar mientras se anota | Leer el pago sin `for update` en `extenderVencimiento` |
+| `modules/pagos/test/pagos.test.ts`, acortar mientras se confirma una asistencia del 31 | Leer `ultimaClaseAnotada` antes de bloquear el pago |
+| `modules/clases/test/clases.test.ts`, el vencimiento ya tomó el pago y se mueve la clase | Leer los pagos de los anotados sin `for share`, o con `vence_el < fecha` en el `where` |
+| `modules/clases/test/clases.test.ts`, el cambio de la clase ya tomó el pago y se acorta el vencimiento | Leer los pagos de los anotados sin `for share` en `actualizarClase` |
+| `modules/horarios/test/propagacion.test.ts`, el vencimiento ya tomó el pago y se cambia el día del horario | Leer los pagos de los anotados sin `for share` en `seguirAlHorario` |
+| `modules/horarios/test/propagacion.test.ts`, el cambio del horario ya tomó el pago y se acorta el vencimiento | Leer los pagos de los anotados sin `for share` en `seguirAlHorario` |
 | `modules/asistencias/test/asistencias.test.ts`, anotar otra vez a quien gastó su última clase en esa misma clase | Volver a buscar el pago antes de mirar si ya está anotada |
 | `modules/pagos/test/pagos.test.ts`, anular el pago que reactivó | No deshacer la reactivación |
 | `modules/pagos/test/pagos.test.ts`, otra compra después | Deshacerla aunque haya otra compra |

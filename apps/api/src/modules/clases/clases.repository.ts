@@ -200,14 +200,14 @@ export async function cambiarTitular(ej: Ejecutor, ids: number[], profesorTitula
   await ej.update(clase).set({ profesorTitularId }).where(inArray(clase.id, ids));
 }
 
-export async function hayAnotadosConPackQueVenceAntes(ej: Ejecutor, claseId: number, fecha: FechaDia): Promise<boolean> {
-  const [fila] = await ej
-    .select({ id: asistencia.id })
+export async function bloquearVencimientosDeAnotados(ej: Ejecutor, claseId: number): Promise<FechaDia[]> {
+  const filas = await ej
+    .select({ venceEl: pago.venceEl })
     .from(asistencia)
     .innerJoin(pago, eq(pago.id, asistencia.pagoId))
-    .where(and(eq(asistencia.claseId, claseId), sql`${pago.venceEl} < ${fecha}::date`))
-    .limit(1);
-  return fila !== undefined;
+    .where(eq(asistencia.claseId, claseId))
+    .for('share', { of: pago });
+  return filas.map((fila) => fila.venceEl);
 }
 
 function seleccionarDelHorarioDesde(ej: Ejecutor, horarioId: number, desde: FechaDia) {

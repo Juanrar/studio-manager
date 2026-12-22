@@ -39,11 +39,6 @@ export async function actualizarClase(id: number, datos: ActualizarClaseInput, h
         throw new ReglaDeNegocioError(`Una clase se mueve dentro de su semana: del ${actual.semana} al ${domingo}`);
       }
       if (fecha < hoy) throw new ReglaDeNegocioError('No se puede mover una clase a un día que ya pasó');
-      if (fecha > actual.fecha && (await repo.hayAnotadosConPackQueVenceAntes(tx, id, fecha))) {
-        throw new ReglaDeNegocioError(
-          `La clase del ${actual.fecha} tiene alumnos anotados con un pack que vence antes del ${fecha}`,
-        );
-      }
     }
 
     if (datos.estado === 'cancelada' && (await repo.contarAsistencias(tx, id)) > 0) {
@@ -57,6 +52,7 @@ export async function actualizarClase(id: number, datos: ActualizarClaseInput, h
     }
     if (cambiaElProfesor || fecha !== actual.fecha) {
       const porcentajeBp = await porcentajeVigente(tx, profesorId, fecha);
+      await verificarPacksDeLosAnotados(tx, actual, fecha);
       await repo.actualizarPorcentajeDeAsistencias(tx, id, porcentajeBp);
     }
 
@@ -69,6 +65,20 @@ export async function actualizarClase(id: number, datos: ActualizarClaseInput, h
       throw error;
     }
   });
+}
+
+async function verificarPacksDeLosAnotados(
+  ej: Ejecutor,
+  clase: { id: number; fecha: FechaDia },
+  fecha: FechaDia,
+): Promise<void> {
+  if (fecha <= clase.fecha) return;
+  const vencimientos = await repo.bloquearVencimientosDeAnotados(ej, clase.id);
+  if (vencimientos.some((venceEl) => venceEl < fecha)) {
+    throw new ReglaDeNegocioError(
+      `La clase del ${clase.fecha} tiene alumnos anotados con un pack que vence antes del ${fecha}`,
+    );
+  }
 }
 
 export async function crearClaseUnica(datos: CrearClaseUnicaInput, hoy: FechaDia): Promise<Clase> {
@@ -129,15 +139,12 @@ export async function seguirAlHorario(
   for (const clase of clases) {
     const fecha = sumarDias(clase.semana, nuevo.diaSemana - 1);
     if (yaEmpezo({ fecha, horaInicio: nuevo.horaInicio }, ahora)) continue;
-    if (fecha > clase.fecha && (await repo.hayAnotadosConPackQueVenceAntes(ej, clase.id, fecha))) {
-      throw new ReglaDeNegocioError(
-        `La clase del ${clase.fecha} tiene alumnos anotados con un pack que vence antes del ${fecha}`,
-      );
-    }
     await repo.copiarDelHorario(ej, clase.id, fecha);
     if (nuevo.profesorId !== clase.profesorId || fecha !== clase.fecha) {
       await bloquearProfesorCompartido(ej, clase.profesorId);
-      await repo.actualizarPorcentajeDeAsistencias(ej, clase.id, await porcentajeVigente(ej, nuevo.profesorId, fecha));
+      const porcentajeBp = await porcentajeVigente(ej, nuevo.profesorId, fecha);
+      await verificarPacksDeLosAnotados(ej, clase, fecha);
+      await repo.actualizarPorcentajeDeAsistencias(ej, clase.id, porcentajeBp);
     }
   }
 }

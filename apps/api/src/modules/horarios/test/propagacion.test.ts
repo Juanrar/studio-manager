@@ -7,7 +7,7 @@ import { esperarConsultasBloqueadas } from '../../../../test/bloqueos.ts';
 import { levantarBaseDeTest, type BaseDeTest } from '../../../../test/db.ts';
 import { crearAlumnoDeTest, crearClaseDeTest, crearHorarioDeTest, crearPackDeTest, crearProfesorDeTest } from '../../../../test/fabricas.ts';
 import { db } from '../../../db/client.ts';
-import { asistencia, clase, porcentajeProfesor } from '../../../db/schema.ts';
+import { asistencia, clase, pago, porcentajeProfesor } from '../../../db/schema.ts';
 import { registrarAsistencia } from '../../asistencias/asistencias.service.ts';
 import { actualizarClase } from '../../clases/clases.service.ts';
 import { registrarPago } from '../../pagos/pagos.service.ts';
@@ -209,13 +209,14 @@ describe('PATCH /api/horarios/:id', () => {
     return encontrada!;
   }
 
-  async function anotarAMartinaEl(fecha: string) {
+  async function anotarAMartinaEl(fecha: string): Promise<number> {
     const recepcion = await crearUsuarioDeTest(RECEPCION);
     const martina = await crearAlumnoDeTest({ nombre: 'Martina', apellido: 'García' });
     const pack = await crearPackDeTest({ nombre: 'Pack x4', cantidadClases: 4, precio: 5200 });
     const ahora = new Date(`${MARTES}T15:00:00Z`);
-    await registrarPago({ alumnoId: martina.id, packId: pack.id, medio: 'efectivo' }, recepcion.id, ahora, MARTES);
+    const pago = await registrarPago({ alumnoId: martina.id, packId: pack.id, medio: 'efectivo' }, recepcion.id, ahora, MARTES);
     await registrarAsistencia((await claseDel(fecha)).id, { alumnoId: martina.id }, recepcion.id, ahora, MARTES);
+    return pago.id;
   }
 
   function asistenciasGuardadas() {
@@ -278,6 +279,76 @@ describe('PATCH /api/horarios/:id', () => {
     expect((await clasesGuardadas()).map((c) => c.fecha)).toEqual(['2026-03-03', ...MARTES_DEL_HORIZONTE]);
     const horarios = await app.inject({ method: 'GET', url: '/api/horarios', headers: { cookie } });
     expect(horarios.json().items[0].diaSemana).toBe(2);
+  });
+
+  describe('pasar el horario al sábado mientras se acorta al 12 el pack de Martina, anotada el martes 10', () => {
+    let pagoId: number;
+
+    beforeEach(async () => {
+      pagoId = await anotarAMartinaEl(MARTES);
+    });
+
+    function acortar() {
+      return app.inject({
+        method: 'PATCH',
+        url: `/api/pagos/${pagoId}/vencimiento`,
+        payload: { venceEl: '2026-03-12' },
+        headers: { cookie },
+      });
+    }
+
+    async function anotadaYVencimiento() {
+      const [guardado] = await db.select({ venceEl: pago.venceEl }).from(pago).where(eq(pago.id, pagoId));
+      return { asistencias: await asistenciasGuardadas(), venceEl: guardado!.venceEl };
+    }
+
+    it('si el vencimiento ya tomó el pago, el cambio del horario lo espera y responde 422', async () => {
+      let acortado: ReturnType<typeof acortar> | undefined;
+      let cambio: ReturnType<typeof cambiarHorario> | undefined;
+
+      await db.transaction(async (test) => {
+        await test.execute(sql`lock table ${pago} in share mode`);
+        acortado = acortar();
+        await esperarConsultasBloqueadas(1);
+        cambio = cambiarHorario({ diaSemana: 6 });
+        await Promise.race([cambio, esperarConsultasBloqueadas(2)]);
+      });
+
+      expect((await acortado!).statusCode).toBe(200);
+      const respuesta = await cambio!;
+      expect(respuesta.statusCode).toBe(422);
+      expect(respuesta.json()).toEqual({
+        error: 'La clase del 2026-03-10 tiene alumnos anotados con un pack que vence antes del 2026-03-14',
+      });
+      expect(await anotadaYVencimiento()).toEqual({
+        asistencias: [{ fecha: MARTES, profesorId: erik.id, porcentajeBp: 5000 }],
+        venceEl: '2026-03-12',
+      });
+    });
+
+    it('si el cambio del horario ya tomó el pago, el vencimiento lo espera y responde 422', async () => {
+      let cambio: ReturnType<typeof cambiarHorario> | undefined;
+      let acortado: ReturnType<typeof acortar> | undefined;
+
+      await db.transaction(async (test) => {
+        await test.execute(sql`lock table ${asistencia} in share mode`);
+        cambio = cambiarHorario({ diaSemana: 6 });
+        await esperarConsultasBloqueadas(1);
+        acortado = acortar();
+        await Promise.race([acortado, esperarConsultasBloqueadas(2)]);
+      });
+
+      expect((await cambio!).statusCode).toBe(200);
+      const respuesta = await acortado!;
+      expect(respuesta.statusCode).toBe(422);
+      expect(respuesta.json()).toEqual({
+        error: 'El pago tiene una clase anotada el 2026-03-14: el vencimiento no puede ser anterior',
+      });
+      expect(await anotadaYVencimiento()).toEqual({
+        asistencias: [{ fecha: '2026-03-14', profesorId: erik.id, porcentajeBp: 5000 }],
+        venceEl: '2026-04-10',
+      });
+    });
   });
 
   it('dar de baja un horario borra sus clases desde hoy sin asistencias y conserva la de la semana pasada', async () => {

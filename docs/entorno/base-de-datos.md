@@ -22,3 +22,8 @@ Ejemplo: la migración `0003_renombrar_horario_y_clase`.
 Drizzle escribe las columnas sin la tabla cuando la consulta es de una sola tabla. En una subconsulta con `sql`, `${profesor.id}` sale como `"id"` y puede apuntar a la tabla de adentro. Para ver el SQL sin ejecutarlo: `.toSQL()`.
 
 Le pasa a `clasesUsadasSql` de `pagos.repository.ts`: en un `select` que sale solo de `pago`, su `pago.id` se lee como `asistencia.id` y cuenta mal sin dar error. Funciona en consultas con `join`. En una de una sola tabla, se cuentan las asistencias con `leftJoin(asistencia, ...)`, `count(asistencia.id)` y `groupBy(pago.id)`, como `listarVencidosEnElPeriodo`.
+
+## Bloqueos
+
+- `for update` y `for share` bloquean solo las filas que cumplen el `where` con la foto de la consulta. Una fila que otra transacción está cambiando para que cumpla la condición no se bloquea ni se espera. Para leer el dato nuevo de otra transacción, se bloquea sin esa condición y se compara después. Ejemplo: `bloquearVencimientosDeAnotados` de `clases.repository.ts`.
+- El orden de bloqueos de todo el sistema es horario, clases, profesor y después pagos o asistencias. La tabla de cada operación está en [cierre y tablero de liquidaciones](../features/cierre-y-tablero-de-liquidaciones.md), sección "Orden de bloqueos".
