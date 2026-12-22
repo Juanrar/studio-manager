@@ -51,6 +51,8 @@ El orden es horario, clases, profesor y después pagos o asistencias. Una operac
 
 Los pagos de los anotados en `actualizarClase` y `actualizarHorario`, el orden por `pago.id`, y las filas de `extenderVencimiento`, `registrarPago` y `anularPago`, se agregaron en [reglas de pagos y asistencias](reglas-de-pagos-y-asistencias.md) (2026-12-21).
 
+La fila de `darDeBajaPorNoComprar` se agregó en [validaciones y carreras de la API](validaciones-y-carreras-de-la-api.md) (2026-12-22). No agrega un ciclo: las demás operaciones bloquean un solo alumno, y la baja, con sus alumnos bloqueados, no espera pagos ni asistencias.
+
 | Operación | Qué bloquea, en orden | ¿Mira si el mes está abierto? |
 |---|---|---|
 | `cerrarLiquidacion` | profesor `for update` | Sí, y lo cierra |
@@ -63,6 +65,7 @@ Los pagos de los anotados en `actualizarClase` y `actualizarHorario`, el orden p
 | `extenderVencimiento` | pago `for update` | No hace falta: no toca asistencias |
 | `registrarPago` | alumno `for update`, y después inserta el pago | No hace falta: no toca asistencias |
 | `anularPago` | pago `for update`, y el alumno `for update` si el pago lo reactivó | No hace falta: rechaza un pago con asistencias |
+| `darDeBajaPorNoComprar` | los alumnos candidatos `for update` en una sola consulta ordenada por id, y después vuelve a leer sus compras sin bloquear | No hace falta: no toca asistencias |
 | `agregarPorcentaje` | profesor `for update`, asistencias desde `vigenteDesde` | No hace falta: rige desde hoy o después |
 | `crearHorario` con `claseId` | profesor `for key share` (lo toma la clave foránea al insertar el horario), clase `for update` | No hace falta: no cambia quién da la clase ni su fecha, y no toca asistencias |
 

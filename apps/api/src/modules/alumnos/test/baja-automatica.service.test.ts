@@ -2,10 +2,12 @@ import { isNull } from 'drizzle-orm';
 import type { Alumno, Pack, UsuarioPublico } from '@studio/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AHORA, RECEPCION, crearUsuarioDeTest } from '../../../../test/app.ts';
+import { esperarConsultasBloqueadas } from '../../../../test/bloqueos.ts';
 import { levantarBaseDeTest, type BaseDeTest } from '../../../../test/db.ts';
 import { crearAlumnoDeTest, crearPackDeTest } from '../../../../test/fabricas.ts';
+import { db } from '../../../db/client.ts';
 import { alumno, cambioEstadoAlumno } from '../../../db/schema.ts';
-import { anularPago, extenderVencimiento, registrarPago } from '../../pagos/pagos.service.ts';
+import { anularPago, extenderVencimiento, registrarPago, registrarPagoEn } from '../../pagos/pagos.service.ts';
 import { actualizarAlumno } from '../alumnos.service.ts';
 import { darDeBajaPorNoComprar } from '../baja-automatica.service.ts';
 
@@ -90,5 +92,34 @@ describe('darDeBajaPorNoComprar', () => {
 
     expect(await darDeBajaPorNoComprar(AHORA, HOY)).toEqual([]);
     expect(await bajasAutomaticas()).toHaveLength(3);
+  });
+
+  it('si recepción le cobra un pack a Juan después de que la tarea lo eligió, Juan queda activo y Lucía sale de baja', async () => {
+    const lucia = await crearAlumnoDeTest({ nombre: 'Lucía' }, aLas12('2025-12-01'));
+    const juan = await crearAlumnoDeTest({ nombre: 'Juan' }, aLas12('2025-12-01'));
+    let baja: ReturnType<typeof darDeBajaPorNoComprar> | undefined;
+
+    await db.transaction(async (recepcionCobrando) => {
+      await registrarPagoEn(recepcionCobrando, { alumnoId: juan.id, packId: pack.id, medio: 'efectivo' }, recepcion.id, AHORA, HOY);
+      baja = darDeBajaPorNoComprar(AHORA, HOY);
+      await Promise.race([baja, esperarConsultasBloqueadas(1)]);
+    });
+
+    expect(await baja!).toEqual([lucia.id]);
+    expect(await base.db.select({ id: alumno.id, activo: alumno.activo }).from(alumno).orderBy(alumno.id)).toEqual([
+      { id: lucia.id, activo: false },
+      { id: juan.id, activo: true },
+    ]);
+    expect(await bajasAutomaticas()).toEqual([{ alumnoId: lucia.id, activo: false, registradoEn: AHORA }]);
+  });
+
+  it('sin una compra en el medio, Juan sale de baja', async () => {
+    const juan = await crearAlumnoDeTest({ nombre: 'Juan' }, aLas12('2025-12-01'));
+
+    expect(await darDeBajaPorNoComprar(AHORA, HOY)).toEqual([juan.id]);
+    expect(await base.db.select({ id: alumno.id, activo: alumno.activo }).from(alumno)).toEqual([
+      { id: juan.id, activo: false },
+    ]);
+    expect(await bajasAutomaticas()).toEqual([{ alumnoId: juan.id, activo: false, registradoEn: AHORA }]);
   });
 });

@@ -97,8 +97,10 @@ Después del arreglo, la baja bloquea a cada candidato (`for update`) y vuelve a
 
 El test no usa esperas fijas. Una transacción del test deja la compra sin confirmar, y confirma recién cuando `pg_stat_activity` muestra a la baja esperando un `Lock`.
 
-- [ ] Test: la tarea elige a Juan, recepción le cobra un pack antes de que la tarea lo dé de baja, y Juan queda activo.
-- [ ] Test: sin una compra en el medio, Juan sigue saliendo de baja.
+El arreglo elige los candidatos sin bloquear, como antes, y abre la transacción. Ahí `bloquearVarios` de `alumnos.repository.ts` toma a los candidatos `for update` en una sola consulta ordenada por id, y la baja vuelve a leer su última reactivación y sus compras. Para leer las compras dentro de la transacción, `comprasDeAlumnos` recibe ahora el ejecutor. La fila nueva de la tabla "Orden de bloqueos" está en [cierre y tablero de liquidaciones](cierre-y-tablero-de-liquidaciones.md). El test de la compra en el medio agrega a Lucía, que no compra, para ver que la baja sigue con los demás candidatos. Falla con `[Lucía, Juan]` si la baja no bloquea, y también si bloquea pero no vuelve a leer las compras.
+
+- [x] Test: la tarea elige a Juan, recepción le cobra un pack antes de que la tarea lo dé de baja, y Juan queda activo.
+- [x] Test: sin una compra en el medio, Juan sigue saliendo de baja.
 
 ## Tests
 
