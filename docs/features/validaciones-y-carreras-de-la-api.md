@@ -71,6 +71,10 @@ Los topes viven en `packages/shared`. `idSchema` e `idEnTextoSchema` (en `comun.
 
 - [x] Test (`modules/pagos/test/pagos.test.ts`): un `alumnoId` fuera de tope en el cuerpo de `POST /api/pagos` y en la consulta de `GET /api/pagos` responde 400. Se agregó fuera del plan.
 
+La revisión de la tarea 3 encontró que solo `pagos.test.ts` y `alumnos.test.ts` cuidan el tope de id. Si alguien vuelve a poner un `idSchema` local en `horarios.ts`, `asistencias.ts`, `clases.ts` o `liquidaciones.ts`, ningún test lo marca. El test nuevo recorre cada esquema con id de esos cuatro archivos y pasa el id en número y, en los dos esquemas de consulta con `coerce`, también en texto. Con `horarios.ts` vuelto a `z.number().int().positive()` fallan los 5 casos de horarios.
+
+- [x] Test (`packages/shared/src/test/ids.test.ts`): cada esquema con id de horarios, asistencias, clases y liquidaciones acepta `Number.MAX_SAFE_INTEGER` y rechaza el siguiente con "El id va de 1 a 9007199254740991". Salió de la revisión.
+
 ### Tarea 4: dos compras simultáneas del mismo alumno terminan en deadlock (C14)
 
 Hoy `registrarPagoEn` (`apps/api/src/modules/pagos/pagos.service.ts:33` y `:43`) inserta el pago, y la clave foránea toma `FOR KEY SHARE` sobre el alumno. Después `reactivarPorCompra` pide `FOR UPDATE` sobre el alumno (`alumnos.repository.ts:39`). Dos compras del mismo alumno a la vez, o un cobro en el acto y una compra, se esperan en ciclo. Postgres mata a una con `40P01` y la API responde 500 un segundo después.
@@ -108,6 +112,7 @@ El test no usa esperas fijas. Una transacción del test deja la compra sin confi
 | `modules/packs/test/packs.test.ts`, topes del pack | Sacar el máximo de `cantidadClases` o de `precioSchema` |
 | `modules/alumnos/test/alumnos.test.ts`, id y página fuera de tope | Sacar el máximo de `idEnTextoSchema` o de `pagina` |
 | `modules/pagos/test/pagos.test.ts`, id fuera de tope en el cuerpo y en la consulta | Sacar el máximo de `idSchema` o de `idEnTextoSchema` |
+| `packages/shared/src/test/ids.test.ts`, tope de id en horarios, asistencias, clases y liquidaciones | Volver a poner un `idSchema` local sin máximo en uno de esos esquemas |
 | `features/packs/test/packs.test.tsx`, topes en el formulario | Usar en la web un esquema distinto del de la API |
 | `modules/pagos/test/pagos.test.ts`, dos compras cruzadas | Volver a pedir `FOR UPDATE` sobre el alumno después del `INSERT` |
 | `modules/alumnos/test/baja-automatica.service.test.ts`, compra durante la baja | Hacer el `UPDATE` sin bloquear y volver a mirar las compras |
