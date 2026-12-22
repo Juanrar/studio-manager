@@ -94,7 +94,7 @@ Salen de la revisión de errores con subagentes del 2026-12-14: 42 errores confi
 | 49 | [Agenda y mostrador](agenda-y-mostrador.md) | lista | 39 |
 | 50 | [Reglas de pagos y asistencias](reglas-de-pagos-y-asistencias.md) | lista | 39 |
 | 51 | [Formularios y diálogos](formularios-y-dialogos.md) | lista | 39 |
-| 52 | [Validaciones y carreras de la API](validaciones-y-carreras-de-la-api.md) | pendiente | 39 |
+| 52 | [Validaciones y carreras de la API](validaciones-y-carreras-de-la-api.md) | en curso | 39 |
 
 ## Bitácora
 
