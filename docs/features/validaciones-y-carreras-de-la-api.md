@@ -1,6 +1,6 @@
 # Validaciones y carreras de la API
 
-**Estado:** en curso  
+**Estado:** lista  
 **Depende de:** verificacion-de-agentes  
 **Listo cuando:** `pnpm test` y `pnpm typecheck` pasan; ningún valor fuera de tope ni un DNI repetido da 500; la búsqueda encuentra `%` y `_`; dos compras del mismo alumno no terminan en deadlock; la baja automática no da de baja a quien está comprando.
 
