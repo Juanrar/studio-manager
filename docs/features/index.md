@@ -93,7 +93,7 @@ Salen de la revisión de errores con subagentes del 2026-12-14: 42 errores confi
 | 48 | [Cierre y tablero de liquidaciones](cierre-y-tablero-de-liquidaciones.md) | lista | 39 |
 | 49 | [Agenda y mostrador](agenda-y-mostrador.md) | lista | 39 |
 | 50 | [Reglas de pagos y asistencias](reglas-de-pagos-y-asistencias.md) | lista | 39 |
-| 51 | [Formularios y diálogos](formularios-y-dialogos.md) | pendiente | 39 |
+| 51 | [Formularios y diálogos](formularios-y-dialogos.md) | en curso | 39 |
 | 52 | [Validaciones y carreras de la API](validaciones-y-carreras-de-la-api.md) | pendiente | 39 |
 
 ## Bitácora
