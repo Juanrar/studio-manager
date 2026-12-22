@@ -7,7 +7,7 @@ import { esperarConsultasBloqueadas } from '../../../../test/bloqueos.ts';
 import { levantarBaseDeTest, type BaseDeTest } from '../../../../test/db.ts';
 import { crearAlumnoDeTest, crearClaseDeTest, crearHorarioDeTest, crearPackDeTest, crearProfesorDeTest } from '../../../../test/fabricas.ts';
 import { db } from '../../../db/client.ts';
-import { asistencia, clase, porcentajeProfesor } from '../../../db/schema.ts';
+import { asistencia, clase, pago, porcentajeProfesor } from '../../../db/schema.ts';
 import { registrarAsistencia } from '../../asistencias/asistencias.service.ts';
 import { registrarPago } from '../../pagos/pagos.service.ts';
 import { actualizarProfesor, agregarPorcentaje } from '../../profesores/profesores.service.ts';
@@ -1019,6 +1019,88 @@ describe('el porcentaje de las asistencias de una clase que cambia', () => {
     expect((await carga!).statusCode).toBe(201);
     expect((await cambio!).statusCode).toBe(200);
     expect(await asistenciasGuardadas()).toEqual([{ fecha: '2026-03-17', profesorId: lucia.id, porcentajeBp: 4000 }]);
+  });
+});
+
+describe('mover la clase del 17 al 21 mientras se acorta al 18 el pack de Martina', () => {
+  let delDiecisiete: number;
+  let pagoId: number;
+
+  beforeEach(async () => {
+    await generarClases(db, MARTES);
+    delDiecisiete = await claseDe(hipHopMartes.id, '2026-03-17');
+    const recepcion = await crearUsuarioDeTest({ ...RECEPCION, email: 'otra@estudio.test' });
+    const martina = await crearAlumnoDeTest({ nombre: 'Martina', apellido: 'García' });
+    const pack = await crearPackDeTest({ nombre: 'Pack x4', cantidadClases: 4, precio: 5200 });
+    const ahora = new Date(`${MARTES}T15:00:00Z`);
+    pagoId = (await registrarPago({ alumnoId: martina.id, packId: pack.id, medio: 'efectivo' }, recepcion.id, ahora, MARTES)).id;
+    await registrarAsistencia(delDiecisiete, { alumnoId: martina.id }, recepcion.id, ahora, MARTES);
+  });
+
+  function mover() {
+    return app.inject({
+      method: 'PATCH',
+      url: `/api/clases/${delDiecisiete}`,
+      payload: { fecha: '2026-03-21' },
+      headers: { cookie: cookieAdmin },
+    });
+  }
+
+  function acortar() {
+    return app.inject({
+      method: 'PATCH',
+      url: `/api/pagos/${pagoId}/vencimiento`,
+      payload: { venceEl: '2026-03-18' },
+      headers: { cookie: cookieAdmin },
+    });
+  }
+
+  async function claseYVencimiento() {
+    const [guardada] = await db.select({ fecha: clase.fecha }).from(clase).where(eq(clase.id, delDiecisiete));
+    const [guardado] = await db.select({ venceEl: pago.venceEl }).from(pago).where(eq(pago.id, pagoId));
+    return { clase: guardada!.fecha, venceEl: guardado!.venceEl };
+  }
+
+  it('si el vencimiento ya tomó el pago, el cambio de la clase lo espera y responde 422', async () => {
+    let acortado: ReturnType<typeof acortar> | undefined;
+    let movida: ReturnType<typeof mover> | undefined;
+
+    await db.transaction(async (test) => {
+      await test.execute(sql`lock table ${pago} in share mode`);
+      acortado = acortar();
+      await esperarConsultasBloqueadas(1);
+      movida = mover();
+      await Promise.race([movida, esperarConsultasBloqueadas(2)]);
+    });
+
+    expect((await acortado!).statusCode).toBe(200);
+    const respuesta = await movida!;
+    expect(respuesta.statusCode).toBe(422);
+    expect(respuesta.json()).toEqual({
+      error: 'La clase del 2026-03-17 tiene alumnos anotados con un pack que vence antes del 2026-03-21',
+    });
+    expect(await claseYVencimiento()).toEqual({ clase: '2026-03-17', venceEl: '2026-03-18' });
+  });
+
+  it('si el cambio de la clase ya tomó el pago, el vencimiento lo espera y responde 422', async () => {
+    let movida: ReturnType<typeof mover> | undefined;
+    let acortado: ReturnType<typeof acortar> | undefined;
+
+    await db.transaction(async (test) => {
+      await test.execute(sql`lock table ${clase} in share mode`);
+      movida = mover();
+      await esperarConsultasBloqueadas(1);
+      acortado = acortar();
+      await Promise.race([acortado, esperarConsultasBloqueadas(2)]);
+    });
+
+    expect((await movida!).statusCode).toBe(200);
+    const respuesta = await acortado!;
+    expect(respuesta.statusCode).toBe(422);
+    expect(respuesta.json()).toEqual({
+      error: 'El pago tiene una clase anotada el 2026-03-21: el vencimiento no puede ser anterior',
+    });
+    expect(await claseYVencimiento()).toEqual({ clase: '2026-03-21', venceEl: '2026-04-10' });
   });
 });
 

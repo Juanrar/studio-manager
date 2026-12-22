@@ -4,7 +4,7 @@ import { db, type Ejecutor } from '../../db/client.ts';
 import { dividirEnPartes } from '../../lib/dinero.ts';
 import { NoEncontradoError, ReglaDeNegocioError } from '../../lib/errores.ts';
 import { hoyEnEstudio, rangoDelPeriodo, sumarUnMes, type FechaDia, type Periodo } from '../../lib/fechas.ts';
-import { obtenerAlumno, reactivarPorCompra } from '../alumnos/alumnos.service.ts';
+import { bloquearAlumno, desactivarAlumnoBloqueado, obtenerAlumno, reactivarPorCompra } from '../alumnos/alumnos.service.ts';
 import { obtenerPack } from '../packs/packs.service.ts';
 import { estadoDelPack } from './estado-del-pack.ts';
 import * as repo from './pagos.repository.ts';
@@ -30,6 +30,7 @@ export async function registrarPagoEn(
   const pack = await obtenerPack(datos.packId);
   if (!pack.activo) throw new ReglaDeNegocioError(`El pack ${pack.nombre} ya no se vende`);
 
+  const reactivoAlAlumno = await reactivarPorCompra(ej, alumno.id, usuarioId, ahora);
   const id = await repo.insertar(ej, {
     alumnoId: alumno.id,
     packId: pack.id,
@@ -37,14 +38,24 @@ export async function registrarPagoEn(
     monto: pack.precio,
     medio: datos.medio,
     fecha: ahora,
-    venceEl: sumarUnMes(hoy),
+    venceEl: vencimientoDeUnaCompra(hoy),
     registradoPor: usuarioId,
+    reactivoAlAlumno,
   });
-  await reactivarPorCompra(ej, alumno.id, usuarioId, ahora);
   return { id, monto: pack.precio, cantidadClases: pack.cantidadClases };
 }
 
-export async function anularPago(id: number, motivo: string, ahora: Date, hoy: FechaDia): Promise<Pago> {
+export function vencimientoDeUnaCompra(hoy: FechaDia): FechaDia {
+  return sumarUnMes(hoy);
+}
+
+export async function anularPago(
+  id: number,
+  motivo: string,
+  usuarioId: number,
+  ahora: Date,
+  hoy: FechaDia,
+): Promise<Pago> {
   await db.transaction(async (tx) => {
     const pago = await repo.bloquear(tx, id);
     if (pago === null) throw new NoEncontradoError(`No existe el pago ${id}`);
@@ -53,18 +64,39 @@ export async function anularPago(id: number, motivo: string, ahora: Date, hoy: F
       throw new ReglaDeNegocioError('El pago tiene asistencias registradas. Borralas antes de anularlo');
     }
     await repo.actualizar(tx, id, { anuladoEn: ahora, motivoAnulacion: motivo });
+    if (pago.reactivoAlAlumno) await deshacerLaReactivacion(tx, pago, usuarioId, ahora);
   });
   return obtenerPago(id, hoy);
 }
 
+async function deshacerLaReactivacion(
+  tx: Ejecutor,
+  pago: repo.PagoBloqueado,
+  usuarioId: number,
+  ahora: Date,
+): Promise<void> {
+  const alumno = await bloquearAlumno(tx, pago.alumnoId);
+  if (!alumno.activo) return;
+  if (await repo.hayOtroSinAnularDesde(tx, pago)) return;
+  await desactivarAlumnoBloqueado(tx, pago.alumnoId, usuarioId, ahora);
+}
+
 export async function extenderVencimiento(id: number, venceEl: FechaDia, hoy: FechaDia): Promise<Pago> {
-  const pago = await repo.buscarPorId(db, id);
-  if (pago === null) throw new NoEncontradoError(`No existe el pago ${id}`);
-  const diaDeCompra = hoyEnEstudio(pago.fecha, config.tzEstudio);
-  if (venceEl <= diaDeCompra) {
-    throw new ReglaDeNegocioError(`El vencimiento tiene que ser posterior a la compra (${diaDeCompra})`);
-  }
-  await repo.actualizar(db, id, { venceEl });
+  await db.transaction(async (tx) => {
+    const pago = await repo.bloquear(tx, id);
+    if (pago === null) throw new NoEncontradoError(`No existe el pago ${id}`);
+    const diaDeCompra = hoyEnEstudio(pago.fecha, config.tzEstudio);
+    if (venceEl <= diaDeCompra) {
+      throw new ReglaDeNegocioError(`El vencimiento tiene que ser posterior a la compra (${diaDeCompra})`);
+    }
+    const ultimaClase = await repo.ultimaClaseAnotada(tx, id);
+    if (ultimaClase !== null && venceEl < ultimaClase) {
+      throw new ReglaDeNegocioError(
+        `El pago tiene una clase anotada el ${ultimaClase}: el vencimiento no puede ser anterior`,
+      );
+    }
+    await repo.actualizar(tx, id, { venceEl });
+  });
   return obtenerPago(id, hoy);
 }
 
@@ -114,11 +146,16 @@ export async function elegirPagoParaAsistencia(
   fecha: FechaDia,
 ): Promise<repo.PagoUsable | null> {
   const candidatos = await repo.bloquearValidos(tx, alumnoId, fecha);
-  for (const candidato of candidatos) {
-    const usadas = await repo.contarAsistencias(tx, candidato.id);
-    if (usadas < candidato.cantidadClases) return candidato;
+  for (const { id, monto, cantidadClases } of candidatos.sort(primeroElQueVenceAntes)) {
+    const usadas = await repo.contarAsistencias(tx, id);
+    if (usadas < cantidadClases) return { id, monto, cantidadClases };
   }
   return null;
+}
+
+function primeroElQueVenceAntes(a: repo.PagoValido, b: repo.PagoValido): number {
+  if (a.venceEl !== b.venceEl) return a.venceEl < b.venceEl ? -1 : 1;
+  return a.fecha.getTime() - b.fecha.getTime() || a.id - b.id;
 }
 
 export async function ingresosDelPeriodo(periodo: Periodo): Promise<IngresosDelPeriodo> {

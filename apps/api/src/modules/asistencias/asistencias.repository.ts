@@ -83,6 +83,14 @@ export async function borrar(ej: Ejecutor, id: number): Promise<boolean> {
   return filas.length > 0;
 }
 
+export async function estaAnotado(ej: Ejecutor, claseId: number, alumnoId: number): Promise<boolean> {
+  const filas = await ej
+    .select({ id: asistencia.id })
+    .from(asistencia)
+    .where(and(eq(asistencia.claseId, claseId), eq(asistencia.alumnoId, alumnoId)));
+  return filas.length > 0;
+}
+
 export async function buscarClaseIdDe(ej: Ejecutor, asistenciaId: number): Promise<number | null> {
   const [fila] = await ej
     .select({ claseId: asistencia.claseId })

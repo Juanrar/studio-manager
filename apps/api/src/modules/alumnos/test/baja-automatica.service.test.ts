@@ -68,7 +68,7 @@ describe('darDeBajaPorNoComprar', () => {
     const sofia = await crearAlumnoDeTest({ nombre: 'Sofía' }, aLas12('2025-10-01'));
     await comprar(sofia, '2025-12-01');
     const anulado = await comprar(sofia, '2026-02-20');
-    await anularPago(anulado.id, 'Se cargó dos veces', AHORA, HOY);
+    await anularPago(anulado.id, 'Se cargó dos veces', recepcion.id, AHORA, HOY);
 
     const dados = await darDeBajaPorNoComprar(AHORA, HOY);
 

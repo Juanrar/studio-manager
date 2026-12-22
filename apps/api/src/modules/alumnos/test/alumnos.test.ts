@@ -153,7 +153,7 @@ describe('GET /api/alumnos', () => {
     const paula = await crearAlumnoDeTest({ nombre: 'Paula', apellido: 'Morales' });
 
     const anulado = await pagar(martina, packX4, '2026-02-25');
-    await anularPago(anulado.id, 'Se cargó dos veces', AHORA, HOY);
+    await anularPago(anulado.id, 'Se cargó dos veces', recepcion.id, AHORA, HOY);
     await pagar(martina, packX8, '2026-03-01');
     for (const martes of ['2026-03-03', '2026-03-17']) {
       const clase = await crearClaseDeTest(hipHop.id, martes);
@@ -224,7 +224,7 @@ describe('GET /api/alumnos/:id/actividad', () => {
     const hipHop = await crearHorarioDeTest(erik.id, { estilo: 'Hip-Hop', diaSemana: 2 });
     const martina = await crearAlumnoDeTest({}, new Date('2026-02-20T13:00:00Z'));
     const anulado = await pagar(martina, packX4, '2026-02-20');
-    await anularPago(anulado.id, 'Se cargó dos veces', AHORA, HOY);
+    await anularPago(anulado.id, 'Se cargó dos veces', recepcion.id, AHORA, HOY);
     await registrarPago(
       { alumnoId: martina.id, packId: packX8.id, medio: 'mercado_pago' },
       recepcion.id,
@@ -347,7 +347,7 @@ describe('GET /api/alumnos/:id/resumen', () => {
     const hipHop = await crearHorarioDeTest(erik.id, { estilo: 'Hip-Hop', diaSemana: 2, horaInicio: '19:00', horaFin: '20:00' });
     const martina = await crearAlumnoDeTest({}, new Date('2026-02-20T13:00:00Z'));
     const anulado = await pagar(martina, packX4, '2026-02-20');
-    await anularPago(anulado.id, 'Se cargó dos veces', AHORA, HOY);
+    await anularPago(anulado.id, 'Se cargó dos veces', recepcion.id, AHORA, HOY);
     await registrarPago(
       { alumnoId: martina.id, packId: packX8.id, medio: 'mercado_pago' },
       recepcion.id,

@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { Alumno, Pack, UsuarioPublico } from '@studio/shared';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -11,16 +11,26 @@ import {
   loguear,
   relojFijo,
 } from '../../../../test/app.ts';
-import { alumno, cambioEstadoAlumno } from '../../../db/schema.ts';
+import { esperarConsultasBloqueadas } from '../../../../test/bloqueos.ts';
+import { db } from '../../../db/client.ts';
+import { alumno, asistencia, cambioEstadoAlumno, pack, pago } from '../../../db/schema.ts';
 import { levantarBaseDeTest, type BaseDeTest } from '../../../../test/db.ts';
-import { crearAlumnoDeTest, crearPackDeTest } from '../../../../test/fabricas.ts';
+import {
+  crearAlumnoDeTest,
+  crearClaseDeTest,
+  crearHorarioDeTest,
+  crearPackDeTest,
+  crearProfesorDeTest,
+} from '../../../../test/fabricas.ts';
 import { actualizarAlumno } from '../../alumnos/alumnos.service.ts';
+import { darDeBajaPorNoComprar } from '../../alumnos/baja-automatica.service.ts';
 import { actualizarPack } from '../../packs/packs.service.ts';
 
 let base: BaseDeTest;
 let app: FastifyInstance;
 let cookieAdmin: string;
 let cookieRecepcion: string;
+let admin: UsuarioPublico;
 let recepcion: UsuarioPublico;
 let martina: Alumno;
 let packX8: Pack;
@@ -36,7 +46,7 @@ afterAll(async () => {
 beforeEach(async () => {
   await base.limpiar();
   app = await crearAppDeTest();
-  await crearUsuarioDeTest(ADMIN);
+  admin = await crearUsuarioDeTest(ADMIN);
   recepcion = await crearUsuarioDeTest(RECEPCION);
   cookieAdmin = await loguear(app, ADMIN.email, ADMIN.password);
   cookieRecepcion = await loguear(app, RECEPCION.email, RECEPCION.password);
@@ -169,6 +179,179 @@ describe('vencimiento', () => {
     });
     expect(valido.json().venceEl).toBe('2026-04-30');
   });
+
+  describe('con Martina anotada el 31 de marzo con ese pago', () => {
+    let pagoId: number;
+
+    beforeEach(async () => {
+      const erik = await crearProfesorDeTest({ nombre: 'Erik', apellido: 'Zapata' });
+      const hipHop = await crearHorarioDeTest(erik.id, { estilo: 'Hip-Hop', diaSemana: 2 });
+      const clase = await crearClaseDeTest(hipHop.id, '2026-03-31');
+      pagoId = (await registrarPago({ alumnoId: martina.id, packId: packX8.id, medio: 'efectivo' })).json().id;
+      const anotada = await app.inject({
+        method: 'POST',
+        url: `/api/clases/${clase.id}/asistencias`,
+        payload: { alumnoId: martina.id },
+        headers: { cookie: cookieRecepcion },
+      });
+      expect(anotada.statusCode).toBe(201);
+    });
+
+    function pagoAnotado(venceEl: string) {
+      return {
+        id: pagoId,
+        alumnoId: martina.id,
+        pack: { id: packX8.id, nombre: 'Pack x8' },
+        cantidadClases: 8,
+        clasesUsadas: 1,
+        clasesRestantes: 7,
+        monto: 9600,
+        medio: 'efectivo',
+        fecha: '2026-03-10T15:00:00.000Z',
+        venceEl,
+        vencido: false,
+        anulado: false,
+        motivoAnulacion: null,
+        registradoPor: { id: recepcion.id, nombre: 'Rita Recepción' },
+      };
+    }
+
+    function extender(venceEl: string) {
+      return app.inject({
+        method: 'PATCH',
+        url: `/api/pagos/${pagoId}/vencimiento`,
+        payload: { venceEl },
+        headers: { cookie: cookieAdmin },
+      });
+    }
+
+    it('pasar el vencimiento al 20 de marzo responde 422 y no lo cambia', async () => {
+      const respuesta = await extender('2026-03-20');
+
+      expect(respuesta.statusCode).toBe(422);
+      expect(respuesta.json()).toEqual({
+        error: 'El pago tiene una clase anotada el 2026-03-31: el vencimiento no puede ser anterior',
+      });
+      expect(await pagosDeMartina()).toEqual([pagoAnotado('2026-04-10')]);
+    });
+
+    it('pasarlo al 31 de marzo, el día de la clase, responde 200', async () => {
+      const respuesta = await extender('2026-03-31');
+
+      expect(respuesta.statusCode).toBe(200);
+      expect(respuesta.json()).toEqual(pagoAnotado('2026-03-31'));
+    });
+  });
+
+  it('acortarlo al 20 de marzo mientras se anota a Martina el 31 deja el vencimiento y rechaza la asistencia', async () => {
+    const erik = await crearProfesorDeTest({ nombre: 'Erik', apellido: 'Zapata' });
+    const hipHop = await crearHorarioDeTest(erik.id, { estilo: 'Hip-Hop', diaSemana: 2 });
+    const clase = await crearClaseDeTest(hipHop.id, '2026-03-31');
+    const pagoId = (await registrarPago({ alumnoId: martina.id, packId: packX8.id, medio: 'efectivo' })).json().id;
+    const acortar = () =>
+      app.inject({
+        method: 'PATCH',
+        url: `/api/pagos/${pagoId}/vencimiento`,
+        payload: { venceEl: '2026-03-20' },
+        headers: { cookie: cookieAdmin },
+      });
+    const anotar = () =>
+      app.inject({
+        method: 'POST',
+        url: `/api/clases/${clase.id}/asistencias`,
+        payload: { alumnoId: martina.id },
+        headers: { cookie: cookieRecepcion },
+      });
+    let acortado: ReturnType<typeof acortar> | undefined;
+    let anotada: ReturnType<typeof anotar> | undefined;
+
+    await db.transaction(async (test) => {
+      await test.execute(sql`lock table ${pago} in share mode`);
+      acortado = acortar();
+      await esperarConsultasBloqueadas(1);
+      anotada = anotar();
+      await Promise.race([anotada, esperarConsultasBloqueadas(2)]);
+    });
+
+    expect((await acortado!).statusCode).toBe(200);
+    const respuesta = await anotada!;
+    expect(respuesta.statusCode).toBe(422);
+    expect(respuesta.json()).toEqual({
+      error: 'Martina García no tiene clases disponibles para el 2026-03-31',
+      codigo: 'SIN_CLASES_DISPONIBLES',
+    });
+    const [guardado] = await pagosDeMartina();
+    expect(guardado).toEqual({
+      id: pagoId,
+      alumnoId: martina.id,
+      pack: { id: packX8.id, nombre: 'Pack x8' },
+      cantidadClases: 8,
+      clasesUsadas: 0,
+      clasesRestantes: 8,
+      monto: 9600,
+      medio: 'efectivo',
+      fecha: '2026-03-10T15:00:00.000Z',
+      venceEl: '2026-03-20',
+      vencido: false,
+      anulado: false,
+      motivoAnulacion: null,
+      registradoPor: { id: recepcion.id, nombre: 'Rita Recepción' },
+    });
+  });
+
+  it('acortarlo al 20 de marzo mientras se confirma una asistencia del 31 con el pago responde 422 y lo deja', async () => {
+    const erik = await crearProfesorDeTest({ nombre: 'Erik', apellido: 'Zapata' });
+    const hipHop = await crearHorarioDeTest(erik.id, { estilo: 'Hip-Hop', diaSemana: 2 });
+    const clase = await crearClaseDeTest(hipHop.id, '2026-03-31');
+    const pagoId = (await registrarPago({ alumnoId: martina.id, packId: packX8.id, medio: 'efectivo' })).json().id;
+    const acortar = () =>
+      app.inject({
+        method: 'PATCH',
+        url: `/api/pagos/${pagoId}/vencimiento`,
+        payload: { venceEl: '2026-03-20' },
+        headers: { cookie: cookieAdmin },
+      });
+    let acortado: ReturnType<typeof acortar> | undefined;
+
+    await db.transaction(async (test) => {
+      await test.select({ id: pago.id }).from(pago).where(eq(pago.id, pagoId)).for('update');
+      acortado = acortar();
+      await esperarConsultasBloqueadas(1);
+      await test.insert(asistencia).values({
+        claseId: clase.id,
+        alumnoId: martina.id,
+        pagoId,
+        valorClase: 1200,
+        porcentajeBp: 5000,
+        registradoPor: recepcion.id,
+        registradoEn: AHORA,
+      });
+    });
+
+    const respuesta = await acortado!;
+    expect(respuesta.statusCode).toBe(422);
+    expect(respuesta.json()).toEqual({
+      error: 'El pago tiene una clase anotada el 2026-03-31: el vencimiento no puede ser anterior',
+    });
+    expect(await pagosDeMartina()).toEqual([
+      {
+        id: pagoId,
+        alumnoId: martina.id,
+        pack: { id: packX8.id, nombre: 'Pack x8' },
+        cantidadClases: 8,
+        clasesUsadas: 1,
+        clasesRestantes: 7,
+        monto: 9600,
+        medio: 'efectivo',
+        fecha: '2026-03-10T15:00:00.000Z',
+        venceEl: '2026-04-10',
+        vencido: false,
+        anulado: false,
+        motivoAnulacion: null,
+        registradoPor: { id: recepcion.id, nombre: 'Rita Recepción' },
+      },
+    ]);
+  });
 });
 
 describe('POST /api/pagos/:id/anular', () => {
@@ -189,5 +372,140 @@ describe('POST /api/pagos/:id/anular', () => {
     expect(primera.json()).toMatchObject({ anulado: true, motivoAnulacion: 'Se cargó dos veces' });
     expect(segunda.statusCode).toBe(422);
     expect(segunda.json()).toEqual({ error: 'El pago ya está anulado' });
+  });
+});
+
+describe('anular el pago que reactivó a Lucía', () => {
+  const DIA_DE_LA_BAJA = new Date('2026-03-01T15:00:00Z');
+  const DIA_DE_LA_ANULACION = new Date('2026-03-11T15:00:00Z');
+  let lucia: Alumno;
+  let appDeLaAnulacion: FastifyInstance;
+  let cookieDeLaAnulacion: string;
+
+  beforeEach(async () => {
+    lucia = await crearAlumnoDeTest({ nombre: 'Lucía', apellido: 'Paz' }, new Date('2026-01-05T15:00:00Z'));
+    await actualizarAlumno(lucia.id, { activo: false }, recepcion.id, DIA_DE_LA_BAJA);
+    appDeLaAnulacion = await crearAppDeTest({ reloj: relojFijo(DIA_DE_LA_ANULACION) });
+    cookieDeLaAnulacion = await loguear(appDeLaAnulacion, ADMIN.email, ADMIN.password);
+  });
+
+  afterEach(async () => {
+    await appDeLaAnulacion.close();
+  });
+
+  async function comprar(alumnoId: number): Promise<number> {
+    const respuesta = await registrarPago({ alumnoId, packId: packX8.id, medio: 'efectivo' });
+    expect(respuesta.statusCode).toBe(201);
+    return respuesta.json().id;
+  }
+
+  function anular(pagoId: number) {
+    return appDeLaAnulacion.inject({
+      method: 'POST',
+      url: `/api/pagos/${pagoId}/anular`,
+      payload: { motivo: 'Se cargó a la alumna equivocada' },
+      headers: { cookie: cookieDeLaAnulacion },
+    });
+  }
+
+  async function estadoDe(alumnoId: number) {
+    const [fila] = await base.db.select({ activo: alumno.activo }).from(alumno).where(eq(alumno.id, alumnoId));
+    const cambios = await base.db
+      .select({ activo: cambioEstadoAlumno.activo, registradoPor: cambioEstadoAlumno.registradoPor, registradoEn: cambioEstadoAlumno.registradoEn })
+      .from(cambioEstadoAlumno)
+      .where(eq(cambioEstadoAlumno.alumnoId, alumnoId))
+      .orderBy(cambioEstadoAlumno.id);
+    return { activo: fila!.activo, cambios };
+  }
+
+  const bajaYReactivacion = () => [
+    { activo: false, registradoPor: recepcion.id, registradoEn: DIA_DE_LA_BAJA },
+    { activo: true, registradoPor: recepcion.id, registradoEn: AHORA },
+  ];
+
+  it('la deja inactiva, con el cambio de estado a nombre de quien anuló', async () => {
+    const pagoId = await comprar(lucia.id);
+
+    const respuesta = await anular(pagoId);
+
+    expect(respuesta.statusCode).toBe(200);
+    expect(await estadoDe(lucia.id)).toEqual({
+      activo: false,
+      cambios: [...bajaYReactivacion(), { activo: false, registradoPor: admin.id, registradoEn: DIA_DE_LA_ANULACION }],
+    });
+  });
+
+  it('si después compró otro pack, anular el primero la deja activa', async () => {
+    const primero = await comprar(lucia.id);
+    await comprar(lucia.id);
+
+    const respuesta = await anular(primero);
+
+    expect(respuesta.statusCode).toBe(200);
+    expect(await estadoDe(lucia.id)).toEqual({ activo: true, cambios: bajaYReactivacion() });
+  });
+
+  it('si la baja automática ya la dio de baja, anularlo no agrega otra baja', async () => {
+    const pagoId = await comprar(lucia.id);
+    const DIA_DE_LA_BAJA_AUTOMATICA = new Date('2026-05-10T15:00:00Z');
+    const dadas = await darDeBajaPorNoComprar(DIA_DE_LA_BAJA_AUTOMATICA, '2026-05-10');
+    expect(new Set(dadas)).toEqual(new Set([martina.id, lucia.id]));
+    const appDeMayo = await crearAppDeTest({ reloj: relojFijo(new Date('2026-05-11T15:00:00Z')) });
+    const cookieDeMayo = await loguear(appDeMayo, ADMIN.email, ADMIN.password);
+
+    const respuesta = await appDeMayo.inject({
+      method: 'POST',
+      url: `/api/pagos/${pagoId}/anular`,
+      payload: { motivo: 'Se cargó a la alumna equivocada' },
+      headers: { cookie: cookieDeMayo },
+    });
+    await appDeMayo.close();
+
+    expect(respuesta.statusCode).toBe(200);
+    expect(await estadoDe(lucia.id)).toEqual({
+      activo: false,
+      cambios: [...bajaYReactivacion(), { activo: false, registradoPor: null, registradoEn: DIA_DE_LA_BAJA_AUTOMATICA }],
+    });
+  });
+
+  it('anular el segundo pack y después el que la reactivó la deja inactiva', async () => {
+    const primero = await comprar(lucia.id);
+    const segundo = await comprar(lucia.id);
+    expect((await anular(segundo)).statusCode).toBe(200);
+
+    const respuesta = await anular(primero);
+
+    expect(respuesta.statusCode).toBe(200);
+    expect(await estadoDe(lucia.id)).toEqual({
+      activo: false,
+      cambios: [...bajaYReactivacion(), { activo: false, registradoPor: admin.id, registradoEn: DIA_DE_LA_ANULACION }],
+    });
+  });
+
+  it('anular un pago de Martina, que ya estaba activa, no cambia su estado', async () => {
+    const pagoId = await comprar(martina.id);
+
+    const respuesta = await anular(pagoId);
+
+    expect(respuesta.statusCode).toBe(200);
+    expect(await estadoDe(martina.id)).toEqual({ activo: true, cambios: [] });
+  });
+
+  it('anular el primero mientras compra otro pack la deja activa', async () => {
+    const primero = await comprar(lucia.id);
+    let segundo: ReturnType<typeof registrarPago> | undefined;
+    let anulado: ReturnType<typeof anular> | undefined;
+
+    await db.transaction(async (test) => {
+      await test.select({ id: pack.id }).from(pack).where(eq(pack.id, packX8.id)).for('update');
+      segundo = registrarPago({ alumnoId: lucia.id, packId: packX8.id, medio: 'efectivo' });
+      await esperarConsultasBloqueadas(1);
+      anulado = anular(primero);
+      await Promise.race([anulado, esperarConsultasBloqueadas(2)]);
+    });
+
+    expect((await segundo!).statusCode).toBe(201);
+    expect((await anulado!).statusCode).toBe(200);
+    expect(await estadoDe(lucia.id)).toEqual({ activo: true, cambios: bajaYReactivacion() });
   });
 });

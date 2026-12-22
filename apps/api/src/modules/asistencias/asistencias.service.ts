@@ -16,7 +16,7 @@ import { esViolacionUnica } from '../../lib/postgres.ts';
 import { obtenerAlumno } from '../alumnos/alumnos.service.ts';
 import { bloquearClase } from '../clases/clases.service.ts';
 import { verificarMesAbierto } from '../liquidaciones/liquidaciones.service.ts';
-import { elegirPagoParaAsistencia, registrarPagoEn } from '../pagos/pagos.service.ts';
+import { elegirPagoParaAsistencia, registrarPagoEn, vencimientoDeUnaCompra } from '../pagos/pagos.service.ts';
 import { porcentajeVigente } from '../profesores/profesores.service.ts';
 import * as repo from './asistencias.repository.ts';
 
@@ -49,6 +49,7 @@ export async function registrarAsistencia(
     const clase = await bloquearClase(tx, claseId);
     if (clase.estado === 'cancelada') throw new ReglaDeNegocioError('La clase está cancelada');
     await verificarMesAbierto(tx, clase.profesorId, clase.fecha);
+    if (await repo.estaAnotado(tx, clase.id, alumno.id)) throw yaAnotado(nombreCompleto);
 
     let pago = await elegirPagoParaAsistencia(tx, alumno.id, clase.fecha);
     let cobro: CobroEnElActo | null = null;
@@ -58,6 +59,10 @@ export async function registrarAsistencia(
           `${nombreCompleto} no tiene clases disponibles para el ${clase.fecha}`,
           SIN_CLASES_DISPONIBLES,
         );
+      }
+      const venceEl = vencimientoDeUnaCompra(hoy);
+      if (clase.fecha > venceEl) {
+        throw new ReglaDeNegocioError(`La clase es el ${clase.fecha} y el pack vencería el ${venceEl}`);
       }
       pago = await registrarPagoEn(tx, { alumnoId: alumno.id, ...datos.cobrar }, usuarioId, ahora, hoy);
       cobro = { monto: pago.monto, medio: datos.cobrar.medio };
@@ -77,13 +82,17 @@ export async function registrarAsistencia(
       return { id, cobro };
     } catch (error) {
       if (esViolacionUnica(error, 'asistencia_clase_alumno_uq')) {
-        throw new ReglaDeNegocioError(`${nombreCompleto} ya tiene la asistencia registrada en esta clase`);
+        throw yaAnotado(nombreCompleto);
       }
       throw error;
     }
   });
 
   return { ...(await obtenerAsistencia(id)), cobro };
+}
+
+function yaAnotado(nombreCompleto: string): ReglaDeNegocioError {
+  return new ReglaDeNegocioError(`${nombreCompleto} ya tiene la asistencia registrada en esta clase`);
 }
 
 export async function obtenerAsistencia(id: number): Promise<Asistencia> {

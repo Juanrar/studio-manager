@@ -1,7 +1,7 @@
-import { and, asc, count, desc, eq, gte, inArray, isNull, lt, max, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, inArray, isNull, lt, max, ne, sql, type SQL } from 'drizzle-orm';
 import type { Ejecutor } from '../../db/client.ts';
 import type { FechaDia } from '../../lib/fechas.ts';
-import { asistencia, pack, pago, usuario, type NuevoPago } from '../../db/schema.ts';
+import { asistencia, clase, pack, pago, usuario, type NuevoPago } from '../../db/schema.ts';
 import type { PagoDeAlumno } from './estado-del-pack.ts';
 
 export const clasesUsadasSql = sql<number>`(
@@ -61,16 +61,43 @@ export async function listarDeAlumno(ej: Ejecutor, alumnoId: number): Promise<Fi
   return seleccionar(ej, eq(pago.alumnoId, alumnoId)).orderBy(desc(pago.fecha), desc(pago.id));
 }
 
-export async function bloquear(
-  ej: Ejecutor,
-  id: number,
-): Promise<{ id: number; fecha: Date; anuladoEn: Date | null } | null> {
+export type PagoBloqueado = {
+  id: number;
+  alumnoId: number;
+  fecha: Date;
+  anuladoEn: Date | null;
+  reactivoAlAlumno: boolean;
+};
+
+export async function bloquear(ej: Ejecutor, id: number): Promise<PagoBloqueado | null> {
   const [fila] = await ej
-    .select({ id: pago.id, fecha: pago.fecha, anuladoEn: pago.anuladoEn })
+    .select({
+      id: pago.id,
+      alumnoId: pago.alumnoId,
+      fecha: pago.fecha,
+      anuladoEn: pago.anuladoEn,
+      reactivoAlAlumno: pago.reactivoAlAlumno,
+    })
     .from(pago)
     .where(eq(pago.id, id))
     .for('update');
   return fila ?? null;
+}
+
+export async function hayOtroSinAnularDesde(ej: Ejecutor, desde: PagoBloqueado): Promise<boolean> {
+  const [fila] = await ej
+    .select({ id: pago.id })
+    .from(pago)
+    .where(
+      and(
+        eq(pago.alumnoId, desde.alumnoId),
+        ne(pago.id, desde.id),
+        isNull(pago.anuladoEn),
+        gte(pago.fecha, desde.fecha),
+      ),
+    )
+    .limit(1);
+  return fila !== undefined;
 }
 
 export async function actualizar(
@@ -83,12 +110,20 @@ export async function actualizar(
 
 export type PagoUsable = { id: number; monto: number; cantidadClases: number };
 
-export async function bloquearValidos(ej: Ejecutor, alumnoId: number, fecha: FechaDia): Promise<PagoUsable[]> {
+export type PagoValido = PagoUsable & { venceEl: FechaDia; fecha: Date };
+
+export async function bloquearValidos(ej: Ejecutor, alumnoId: number, fecha: FechaDia): Promise<PagoValido[]> {
   return ej
-    .select({ id: pago.id, monto: pago.monto, cantidadClases: pago.cantidadClases })
+    .select({
+      id: pago.id,
+      monto: pago.monto,
+      cantidadClases: pago.cantidadClases,
+      venceEl: pago.venceEl,
+      fecha: pago.fecha,
+    })
     .from(pago)
     .where(and(eq(pago.alumnoId, alumnoId), isNull(pago.anuladoEn), gte(pago.venceEl, fecha)))
-    .orderBy(asc(pago.venceEl), asc(pago.fecha), asc(pago.id))
+    .orderBy(asc(pago.id))
     .for('update');
 }
 
@@ -144,6 +179,15 @@ export async function listarComprasDeAlumnos(
 export async function contarAsistencias(ej: Ejecutor, pagoId: number): Promise<number> {
   const [fila] = await ej.select({ total: count() }).from(asistencia).where(eq(asistencia.pagoId, pagoId));
   return fila?.total ?? 0;
+}
+
+export async function ultimaClaseAnotada(ej: Ejecutor, pagoId: number): Promise<FechaDia | null> {
+  const [fila] = await ej
+    .select({ fecha: max(clase.fecha) })
+    .from(asistencia)
+    .innerJoin(clase, eq(clase.id, asistencia.claseId))
+    .where(eq(asistencia.pagoId, pagoId));
+  return fila?.fecha ?? null;
 }
 
 export async function ingresosPorMedio(
