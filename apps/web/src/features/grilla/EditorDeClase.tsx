@@ -1,8 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { diaSemanaIso } from '@studio/shared';
+import { diaSemanaIso, type Clase } from '@studio/shared';
 import { Aviso, Boton, BotonIcono, BuscadorDeOpciones, Campo, Entrada, SelectorDeHora, Selector } from '../../components/ui/index.tsx';
 import { nombreDelDia } from '../../lib/formato.ts';
+import { normalizarHora } from '../../lib/hora.ts';
 import { useProfesores } from '../profesores/api.ts';
+import { aMinutos } from './minutos.ts';
 
 export type Borrador = {
   fecha: string;
@@ -28,7 +30,7 @@ export function EditorDeClase({
   inicial: Borrador;
   fechas: string[];
   nueva: boolean;
-  alGuardar: (borrador: Borrador) => void;
+  alGuardar: (borrador: Borrador, profesor: Clase['profesor'] | undefined) => void;
   alQuitar: () => void;
   alCerrar: () => void;
 }) {
@@ -36,20 +38,26 @@ export function EditorDeClase({
   const [borrador, setBorrador] = useState(inicial);
   const [error, setError] = useState<string | null>(null);
   const cambiar = (cambios: Partial<Borrador>) => setBorrador((anterior) => ({ ...anterior, ...cambios }));
-  // Un profesor dado de baja no aparece en la lista: si es el de la clase, el campo lo muestra como "El profesor de la clase".
   const opciones = profesores.data ?? [];
-  // Una clase nueva arranca sin profesor: toma el primero de la lista cuando llega.
-  const primero = opciones[0]?.id;
+  const primerProfesorId = opciones[0]?.id;
   useEffect(() => {
-    if (primero !== undefined) setBorrador((anterior) => (anterior.profesorId === 0 ? { ...anterior, profesorId: primero } : anterior));
-  }, [primero]);
+    if (primerProfesorId === undefined) return;
+    setBorrador((anterior) => (anterior.profesorId === 0 ? { ...anterior, profesorId: primerProfesorId } : anterior));
+  }, [primerProfesorId]);
 
   function enviar(evento: FormEvent) {
     evento.preventDefault();
     if (borrador.estilo.trim() === '') return setError('El estilo es obligatorio');
     if (borrador.profesorId === 0) return setError('Elegí quién da la clase');
-    if (borrador.horaFin <= borrador.horaInicio) return setError('La hora de fin tiene que ser posterior a la de inicio');
-    alGuardar({ ...borrador, estilo: borrador.estilo.trim(), nivel: borrador.nivel.trim() });
+    const horaInicio = normalizarHora(borrador.horaInicio);
+    const horaFin = normalizarHora(borrador.horaFin);
+    if (horaInicio === null || horaFin === null) return setError(null);
+    if (aMinutos(horaFin) <= aMinutos(horaInicio)) return setError('La hora de fin tiene que ser posterior a la de inicio');
+    const elegido = opciones.find((profesor) => profesor.id === borrador.profesorId);
+    alGuardar(
+      { ...borrador, horaInicio, horaFin, estilo: borrador.estilo.trim(), nivel: borrador.nivel.trim() },
+      elegido && { id: elegido.id, nombre: elegido.nombre, apellido: elegido.apellido },
+    );
   }
 
   return (
@@ -104,7 +112,12 @@ export function EditorDeClase({
       </div>
       <div className="flex items-center gap-2">
         {!nueva && (
-          <button type="button" className="text-xs text-red-300 hover:underline" onClick={alQuitar}>
+          <button
+            type="button"
+            className="text-xs text-red-300 hover:underline"
+            onMouseDown={(evento) => evento.preventDefault()}
+            onClick={alQuitar}
+          >
             Quitar
           </button>
         )}

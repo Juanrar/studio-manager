@@ -2,10 +2,11 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { crearHorarioSchema, type Horario } from '@studio/shared';
 import { Boton, BotonIcono, Entrada, Insignia, SelectorDeHora } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
+import { normalizarHora } from '../../lib/hora.ts';
 import { useActualizarHorario, useCrearHorario } from '../horarios/api.ts';
 
-const FILA = 'flex min-h-11 items-center gap-3 rounded-md border px-2 py-1';
-const COLUMNA_HORARIO = 'flex w-60 flex-none items-center';
+const FILA = 'flex min-h-11 gap-3 rounded-md border px-2 py-1';
+const COLUMNA_HORARIO = 'flex w-60 flex-none';
 const COLUMNA_ESTILO = 'w-44 flex-none';
 const COLUMNA_NIVEL = 'w-36 flex-none';
 const ACCIONES = 'ml-auto flex flex-none items-center gap-1.5';
@@ -33,8 +34,8 @@ export function FilaDeLectura({ horario, alEditar }: { horario: Horario; alEdita
 
   return (
     <li>
-      <div className={`group ${FILA} border-transparent hover:bg-elevado`}>
-        <span className={`${COLUMNA_HORARIO} gap-2 tabular-nums`}>
+      <div className={`group ${FILA} items-center border-transparent hover:bg-elevado`}>
+        <span className={`${COLUMNA_HORARIO} items-center gap-2 tabular-nums`}>
           <span>
             {horario.horaInicio} – {horario.horaFin}
           </span>
@@ -84,7 +85,13 @@ export function FilaEnEdicion({
 
   async function guardar(evento: FormEvent) {
     evento.preventDefault();
-    const validada = crearHorarioSchema.safeParse({ estilo, nivel, diaSemana, horaInicio, horaFin, profesorId });
+    const inicio = normalizarHora(horaInicio);
+    const fin = normalizarHora(horaFin);
+    if (inicio === null || fin === null) {
+      setError(null);
+      return;
+    }
+    const validada = crearHorarioSchema.safeParse({ estilo, nivel, diaSemana, horaInicio: inicio, horaFin: fin, profesorId });
     if (!validada.success) {
       setError(validada.error.issues[0]?.message ?? 'Revisá los datos de la clase');
       return;
@@ -108,10 +115,10 @@ export function FilaEnEdicion({
 
   return (
     <li>
-      <form onSubmit={guardar} noValidate className={`${FILA} border-acento/40 bg-elevado`}>
-        <span className={`${COLUMNA_HORARIO} gap-1.5`}>
+      <form onSubmit={guardar} noValidate className={`${FILA} items-start border-acento/40 bg-elevado`}>
+        <span className={`${COLUMNA_HORARIO} items-start gap-1.5`}>
           <SelectorDeHora etiqueta="Empieza" valor={horaInicio} alCambiar={setHoraInicio} />
-          <span className="text-apagado">–</span>
+          <span className="py-1.5 text-apagado">–</span>
           <SelectorDeHora etiqueta="Termina" valor={horaFin} alCambiar={setHoraFin} />
         </span>
         <span className={COLUMNA_ESTILO}>

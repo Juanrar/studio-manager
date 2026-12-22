@@ -16,7 +16,15 @@ import { mensajeDeError } from '../../lib/api.ts';
 import { fechaValida } from '../../lib/direccion.ts';
 import { useSesion } from '../auth/api.ts';
 import { formatearDiaYMes, formatearMes, nombreDelDia, nombreDelMes } from '../../lib/formato.ts';
-import { useBorrarClase, useCambiarClase, useCambiarHorario, useClasesDelRango, useCrearClaseUnica, useCrearHorario } from './api.ts';
+import {
+  useBorrarClase,
+  useCambiarClase,
+  useCambiarHorario,
+  useClasesConPedidosPendientes,
+  useClasesDelRango,
+  useCrearClaseUnica,
+  useCrearHorario,
+} from './api.ts';
 import type { Arrastre, Destino } from './arrastre.ts';
 import { AvisoDeCambio, type ContenidoDelAviso } from './AvisoDeCambio.tsx';
 import { EditorDeClase, type Borrador } from './EditorDeClase.tsx';
@@ -104,6 +112,8 @@ type Editor =
   | { modo: 'crear'; borrador: Borrador; ancla: Ancla }
   | { modo: 'cancelada'; clase: Clase; ancla: Ancla };
 
+type AvisoEnPantalla = { id: number; claseId: number | null; contenido: ContenidoDelAviso };
+
 const diaEnTexto = (fecha: string) => nombreDelDia(diaSemanaIso(fecha)).toLowerCase();
 const tituloDe = (clase: { estilo: string; nivel: string | null }) =>
   clase.nivel === null ? clase.estilo : `${clase.estilo} ${clase.nivel}`;
@@ -124,6 +134,18 @@ function anterioresDe(clase: Clase, datos: ActualizarClaseInput): ActualizarClas
     estado: clase.estado === 'cancelada' ? 'cancelada' : 'programada',
   };
   return Object.fromEntries(Object.keys(datos).map((clave) => [clave, actuales[clave as keyof ActualizarClaseInput]]));
+}
+
+function soloLoCambiado(clase: Clase, datos: ActualizarClaseInput): ActualizarClaseInput {
+  const anteriores = anterioresDe(clase, datos);
+  return Object.fromEntries(Object.entries(datos).filter(([clave, valor]) => valor !== anteriores[clave as keyof ActualizarClaseInput]));
+}
+
+function textoDelCambio(estilo: string, { fecha, horaInicio, horaFin }: ActualizarClaseInput): string {
+  if (fecha !== undefined) return `${estilo} pasa al ${[diaEnTexto(fecha), horaInicio].filter(Boolean).join(' ')}`;
+  if (horaInicio !== undefined) return `${estilo} pasa a las ${horaInicio}`;
+  if (horaFin !== undefined) return `${estilo} ahora termina ${horaFin}`;
+  return `${estilo} cambia`;
 }
 
 export function GrillaPage() {
@@ -149,11 +171,23 @@ export function GrillaPage() {
   const volver = `Volver a ${periodo.actual.toLowerCase()}`;
 
   const columnas = useRef<HTMLDivElement>(null);
-  const anclaApretada = useRef<Ancla>({ left: 0, right: 0, top: 0 });
   const [editor, setEditor] = useState<Editor | null>(null);
-  const [aviso, setAviso] = useState<ContenidoDelAviso | null>(null);
-  const cerrarAviso = useCallback(() => setAviso(null), []);
-  const mostrarError = (error: unknown) => setAviso({ tipo: 'error', texto: mensajeDeError(error) });
+  const [avisos, setAvisos] = useState<AvisoEnPantalla[]>([]);
+  const ultimoAviso = useRef(0);
+  const cerrarAviso = useCallback((id: number) => setAvisos((anteriores) => anteriores.filter((aviso) => aviso.id !== id)), []);
+  const mostrar = (contenido: ContenidoDelAviso, claseId: number | null) => {
+    ultimoAviso.current += 1;
+    const id = ultimoAviso.current;
+    setAvisos((anteriores) => [...anteriores, { id, claseId, contenido }]);
+  };
+  const retirarCambiosDe = (claseId: number) =>
+    setAvisos((anteriores) => anteriores.filter((aviso) => aviso.claseId !== claseId));
+  const mostrarCambio = (claseId: number, contenido: ContenidoDelAviso) => {
+    retirarCambiosDe(claseId);
+    mostrar(contenido, claseId);
+  };
+  const mostrarError = (error: unknown) => mostrar({ tipo: 'error', texto: mensajeDeError(error) }, null);
+  const conPedidosPendientes = useClasesConPedidosPendientes();
 
   const cambiarClase = useCambiarClase();
   const crearUnica = useCrearClaseUnica();
@@ -161,85 +195,76 @@ export function GrillaPage() {
   const cambiarHorario = useCambiarHorario();
   const crearHorario = useCrearHorario();
 
-  function cambiarSoloEsta(clase: Clase, datos: ActualizarClaseInput, texto: string) {
+  function cambiarSoloEsta(clase: Clase, datos: ActualizarClaseInput, profesor?: Clase['profesor']) {
     setEditor(null);
-    const anteriores = anterioresDe(clase, datos);
-    cambiarClase.mutate(
-      { id: clase.id, datos },
-      {
-        onSuccess: () =>
-          setAviso({
-            tipo: 'cambio',
-            texto: `${texto}, solo esta semana.`,
-            todas:
-              clase.horarioId === null
-                ? undefined
-                : {
-                    etiqueta: 'Aplicar a todas las semanas',
-                    hacer: () =>
-                      cambiarHorario.mutate(
-                        { id: clase.horarioId!, datos: { ...comoHorario(datos), desde: lunesDe(clase.fecha) } },
-                        { onError: mostrarError },
-                      ),
-                  },
-            deshacer: () => cambiarClase.mutate({ id: clase.id, datos: anteriores }, { onError: mostrarError }),
-          }),
-        onError: mostrarError,
-      },
+    cambiarClase({ clase, datos, profesor }).then(
+      (antes) =>
+        mostrarCambio(clase.id, {
+          tipo: 'cambio',
+          texto: `${textoDelCambio(datos.estilo ?? antes.estilo, datos)}, solo esta semana.`,
+          todas:
+            clase.horarioId === null
+              ? undefined
+              : {
+                  etiqueta: 'Aplicar a todas las semanas',
+                  hacer: () => aplicarAlHorario(clase.horarioId!, { ...comoHorario(datos), desde: lunesDe(clase.fecha) }),
+                },
+          deshacer: () => cambiarSinAviso(clase, anterioresDe(antes, datos), antes.profesor),
+        }),
+      mostrarError,
     );
+  }
+
+  function cambiarSinAviso(clase: Clase, datos: ActualizarClaseInput, profesor?: Clase['profesor']) {
+    cambiarClase({ clase, datos, profesor }).then(() => retirarCambiosDe(clase.id), mostrarError);
+  }
+
+  function aplicarAlHorario(id: number, datos: ActualizarHorarioInput) {
+    cambiarHorario.mutateAsync({ id, datos }).catch(mostrarError);
   }
 
   function quitar(clase: Clase) {
     setEditor(null);
     if (clase.horarioId === null) {
-      const { fecha, horaInicio, horaFin, estilo, nivel } = clase;
-      borrar.mutate(clase.id, {
-        onSuccess: () =>
-          setAviso({
-            tipo: 'cambio',
-            texto: `${estilo} se quitó.`,
-            deshacer: () =>
-              crearUnica.mutate({ fecha, horaInicio, horaFin, estilo, nivel, profesorId: clase.profesor.id }, { onError: mostrarError }),
-          }),
-        onError: mostrarError,
-      });
+      borrar({ clase }).then(({ fecha, horaInicio, horaFin, estilo, nivel, profesor }) => {
+        mostrarCambio(clase.id, {
+          tipo: 'cambio',
+          texto: `${estilo} se quitó.`,
+          deshacer: () => {
+            crearUnica.mutateAsync({ fecha, horaInicio, horaFin, estilo, nivel, profesorId: profesor.id }).catch(mostrarError);
+          },
+        });
+      }, mostrarError);
       return;
     }
-    cambiarClase.mutate(
-      { id: clase.id, datos: { estado: 'cancelada' } },
-      {
-        onSuccess: () =>
-          setAviso({
-            tipo: 'cambio',
-            texto: `${clase.estilo} no se dicta esta semana.`,
-            todas: {
-              etiqueta: 'Quitar de todas las semanas',
-              hacer: () =>
-                cambiarHorario.mutate(
-                  { id: clase.horarioId!, datos: { activo: false, desde: lunesDe(clase.fecha) } },
-                  { onError: mostrarError },
-                ),
-            },
-            deshacer: () => cambiarClase.mutate({ id: clase.id, datos: { estado: 'programada' } }, { onError: mostrarError }),
-          }),
-        onError: mostrarError,
-      },
+    cambiarClase({ clase, datos: { estado: 'cancelada' } }).then(
+      (antes) =>
+        mostrarCambio(clase.id, {
+          tipo: 'cambio',
+          texto: `${antes.estilo} no se dicta esta semana.`,
+          todas: {
+            etiqueta: 'Quitar de todas las semanas',
+            hacer: () => aplicarAlHorario(clase.horarioId!, { activo: false, desde: lunesDe(clase.fecha) }),
+          },
+          deshacer: () => cambiarSinAviso(clase, { estado: 'programada' }),
+        }),
+      mostrarError,
     );
   }
 
   function agregar(borrador: Borrador) {
     setEditor(null);
     const datos = { ...borrador, nivel: borrador.nivel === '' ? null : borrador.nivel };
-    crearUnica.mutate(datos, {
-      onSuccess: (creada) =>
-        setAviso({
+    crearUnica.mutateAsync(datos).then(
+      (creada) =>
+        mostrarCambio(creada.id, {
           tipo: 'cambio',
           texto: `${datos.estilo} agregada el ${diaEnTexto(datos.fecha)} ${datos.horaInicio}, solo esta semana.`,
           todas: {
             etiqueta: 'Agregar a todas las semanas',
-            hacer: () =>
-              crearHorario.mutate(
-                {
+            hacer: () => {
+              crearHorario
+                .mutateAsync({
                   estilo: datos.estilo,
                   nivel: datos.nivel,
                   diaSemana: diaSemanaIso(datos.fecha),
@@ -248,23 +273,22 @@ export function GrillaPage() {
                   profesorId: datos.profesorId,
                   desde: lunesDe(datos.fecha),
                   claseId: creada.id,
-                },
-                { onError: mostrarError },
-              ),
+                })
+                .catch(mostrarError);
+            },
           },
-          deshacer: () => borrar.mutate(creada.id, { onError: mostrarError }),
+          deshacer: () => {
+            borrar({ clase: creada }).catch(mostrarError);
+          },
         }),
-      onError: mostrarError,
-    });
+      mostrarError,
+    );
   }
 
-  function guardar(clase: Clase, borrador: Borrador) {
-    const datos: ActualizarClaseInput = { ...borrador, nivel: borrador.nivel === '' ? null : borrador.nivel };
-    const seMovio = borrador.fecha !== clase.fecha || borrador.horaInicio !== clase.horaInicio || borrador.horaFin !== clase.horaFin;
-    const texto = seMovio
-      ? `${borrador.estilo} pasa al ${diaEnTexto(borrador.fecha)} ${borrador.horaInicio}`
-      : `${borrador.estilo} cambia`;
-    cambiarSoloEsta(clase, datos, texto);
+  function guardar(clase: Clase, borrador: Borrador, profesor: Clase['profesor'] | undefined) {
+    const datos = soloLoCambiado(clase, { ...borrador, nivel: borrador.nivel === '' ? null : borrador.nivel });
+    if (Object.keys(datos).length === 0) return setEditor(null);
+    cambiarSoloEsta(clase, datos, profesor);
   }
 
   function anclaDe(destino: Destino): Ancla {
@@ -297,20 +321,23 @@ export function GrillaPage() {
         return;
       }
       const clase = items.find((item) => item.id === id);
-      if (!clase) return;
-      setEditor({ modo: clase.estado === 'cancelada' ? 'cancelada' : 'editar', clase, ancla: anclaApretada.current });
+      const elemento = columnas.current?.querySelector(`[data-clase="${id}"]`);
+      if (!clase || !elemento) return;
+      const { left, right, top } = elemento.getBoundingClientRect();
+      setEditor({ modo: clase.estado === 'cancelada' ? 'cancelada' : 'editar', clase, ancla: { left, right, top } });
     },
     alSoltar: (arrastre: Arrastre, destino: Destino, id: number | null) => {
       if (arrastre.modo === 'crear') return abrirNueva(destino);
       const clase = items.find((item) => item.id === id);
       if (!clase || clase.estado === 'cancelada') return;
-      const datos = { fecha: fechas[destino.dia - 1]!, horaInicio: aHora(destino.inicio), horaFin: aHora(destino.fin) };
+      const horaFin = aHora(destino.fin);
+      if (arrastre.modo === 'estirar') {
+        if (horaFin !== clase.horaFin) cambiarSoloEsta(clase, { horaFin });
+        return;
+      }
+      const datos = { fecha: fechas[destino.dia - 1]!, horaInicio: aHora(destino.inicio), horaFin };
       if (datos.fecha === clase.fecha && datos.horaInicio === clase.horaInicio && datos.horaFin === clase.horaFin) return;
-      const texto =
-        arrastre.modo === 'estirar'
-          ? `${clase.estilo} ahora termina ${datos.horaFin}`
-          : `${clase.estilo} pasa al ${diaEnTexto(datos.fecha)} ${datos.horaInicio}`;
-      cambiarSoloEsta(clase, datos, texto);
+      cambiarSoloEsta(clase, datos);
     },
   });
 
@@ -322,8 +349,6 @@ export function GrillaPage() {
 
   function alApretarClase(evento: PointerEvent, clase: Clase) {
     if (clase.fecha < hoy) return;
-    const caja = (evento.currentTarget as HTMLElement).getBoundingClientRect();
-    anclaApretada.current = { left: caja.left, right: caja.right, top: caja.top };
     empezar(evento, (apretado) => ({ modo: 'mover', clase: enLaGrilla(clase), minutosAlEmpezar: apretado.minutos }), clase.id);
   }
 
@@ -437,7 +462,9 @@ export function GrillaPage() {
                     profesorId: editor.clase.profesor.id,
                   }
             }
-            alGuardar={(borrador) => (editor.modo === 'crear' ? agregar(borrador) : guardar(editor.clase, borrador))}
+            alGuardar={(borrador, profesor) =>
+              editor.modo === 'crear' ? agregar(borrador) : guardar(editor.clase, borrador, profesor)
+            }
             alQuitar={() => editor.modo === 'editar' && quitar(editor.clase)}
             alCerrar={() => setEditor(null)}
           />
@@ -454,7 +481,7 @@ export function GrillaPage() {
             onClick={() => {
               const clase = editor.clase;
               setEditor(null);
-              cambiarClase.mutate({ id: clase.id, datos: { estado: 'programada' } }, { onError: mostrarError });
+              cambiarSinAviso(clase, { estado: 'programada' });
             }}
           >
             Volver a dictarla
@@ -462,7 +489,19 @@ export function GrillaPage() {
         </Flotante>
       )}
 
-      {aviso !== null && <AvisoDeCambio aviso={aviso} alCerrar={cerrarAviso} />}
+      {avisos.length > 0 && (
+        <div className="pointer-events-none fixed bottom-6 left-1/2 z-20 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-col items-center gap-2">
+          {avisos.map(({ id, claseId, contenido }) => (
+            <AvisoDeCambio
+              key={id}
+              id={id}
+              aviso={contenido}
+              ocupado={claseId !== null && conPedidosPendientes.includes(claseId)}
+              alCerrar={cerrarAviso}
+            />
+          ))}
+        </div>
+      )}
     </Pagina>
   );
 }

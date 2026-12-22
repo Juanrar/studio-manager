@@ -44,11 +44,19 @@ Con Tailwind 4, una clase que se pasa a `Boton` gana sobre las de `claseDeBoton`
 Las dos deciden qué es hoy con el reloj del navegador, así que los tests fijan el reloj y lo sueltan en `afterEach`.
 
 - **Grilla:** `vi.useFakeTimers({ toFake: ['Date'] })` y `vi.setSystemTime(...)`. Para tocar un hueco se simula `getBoundingClientRect` del contenedor de las columnas (el padre de cada `group` de día) y se usa `usuario.pointer` con coordenadas. El arrastre real se prueba en el e2e.
+- **Editor de la grilla:** un profesor dado de baja no está en la lista de `useProfesores`. Si es el de la clase, el campo muestra "El profesor de la clase". Una clase nueva arranca con `profesorId: 0` y toma el primero de la lista cuando llega.
+- **Cambios pendientes de la grilla:** no están en la caché. `useClasesDelRango` los suma al mostrar, así que `getQueryData(['grilla', ...])` devuelve lo que guardó la API y no lo que se ve. El aviso de un cambio sale antes de que termine la recarga.
+- **Avisos por cada pedido:** un `mutate` nuevo descarta los `onSuccess` y `onError` que se pasaron al `mutate` anterior del mismo `useMutation`. Si dos pedidos pueden ir seguidos, se usa la promesa de `mutateAsync`.
+- **Respuestas a mano:** en `grilla-edicion.test.tsx`, `retener('PATCH /api/clases/51')` frena la próxima respuesta de ese pedido y devuelve la función que la suelta, con un error opcional.
 - **Agenda:** además se renueva cada minuto con `useAhora` (`setInterval`). Usá `vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })` y avanzá con `act(() => vi.advanceTimersByTime(60_000))`. Para que el día que se mira no sea hoy, el reloj va en otro día.
 
 ## SelectorDeHora
 
 El campo es un combobox (`getByRole('combobox', { name: 'Empieza' })`) y la lista se abre en un portal sobre `document.body`: `screen` la encuentra y `within(fila)` no.
+
+`alCambiar` avisa de cada tecla, así que el valor puede ser "1" o "hola". Al salir del campo o con Enter, el selector completa la hora ("9" pasa a "09:00") o muestra "Escribí la hora como 19:00". Quien guarda pasa la hora por `normalizarHora` de `lib/hora.ts` y, si da `null`, no manda nada ni muestra otro error.
+
+Con la lista abierta, Escape cierra solo la lista: el selector corta la propagación y el `Flotante`, que escucha en `window`, no lo recibe. Con la lista cerrada, Escape cierra el editor.
 
 ## Listas que se reemplazan enteras
 
@@ -60,4 +68,6 @@ El 2026-11-23, un `pnpm test` corrido apenas se prendió Docker Desktop dio 2 fa
 
 El 2026-12-10 volvió a pasar, con la salida completa guardada. Falló el primer test de `grilla-edicion.test.tsx`, "guardar el editor manda el cambio de esa clase…": el primer `findByRole('button', { name: /^Hip-Hop/ })` venció a los 1000 ms. El test tardó 1,4 s y el archivo 9 s, así que no fue el `testTimeout` de 5 s. `pnpm test` corre la web y la API en paralelo, y la API levanta Postgres con Testcontainers. Con esa carga, el primer render de `/grilla` en un jsdom nuevo tarda más de 1 s. `/grilla` no se carga con `lazy`. Cuando la web falla, pnpm corta la API y la corrida no da los totales de la API. La corrida completa anterior y la siguiente, con el mismo código de la grilla, pasaron enteras. La causa probable es la carga, no el código de la grilla. No se agregaron esperas ni reintentos.
 
-El 2026-12-15, en el cierre de `fechas-y-periodos-invalidos`, pasó por tercera vez con el mismo patrón. Falló el primer test de `grilla-vistas.test.tsx`, "el mes pide sus semanas completas…": el primer `findByRole('button', { name: 'Martes 10, 5 clases' })` venció a los 1000 ms, el test tardó 1,4 s y el archivo 6,7 s. El archivo solo pasó 9 de 9, y la corrida completa siguiente pasó entera (web 38 s, API 173 s). Las tres veces falló el primer test de un archivo de la grilla y nunca otro. Dos arreglos posibles atacan la causa y quedan para decidir: correr la web y la API una después de la otra en `pnpm test`, o subir `asyncUtilTimeout` de Testing Library para toda la web.
+El 2026-12-15, en el cierre de `fechas-y-periodos-invalidos`, pasó por tercera vez con el mismo patrón. Falló el primer test de `grilla-vistas.test.tsx`, "el mes pide sus semanas completas…": el primer `findByRole('button', { name: 'Martes 10, 5 clases' })` venció a los 1000 ms, el test tardó 1,4 s y el archivo 6,7 s. El archivo solo pasó 9 de 9, y la corrida completa siguiente pasó entera (web 38 s, API 173 s). Las tres veces falló el primer test de un archivo de la grilla y nunca otro.
+
+El 2026-12-21, sobre `main` y sin cambios, pasó por cuarta vez, con dos archivos de la grilla en la misma corrida. Primero `pnpm test` pasó a correr los paquetes uno después del otro (`--workspace-concurrency=1`), y no alcanzó: ese mismo día volvió a fallar en serie, sin la API al lado. La causa es la carga de la propia suite web. En esta máquina (6 núcleos, 12 hilos) Vitest usa casi todos los hilos, y el primer render de cada archivo compite con los demás. El primer test de `grilla-vistas.test.tsx` tarda 638 ms solo, 1,8 s con la suite completa y se acerca a 1 s con la mitad de los hilos. `apps/web/vite.config.ts` quedó con `maxWorkers: '50%'`: cinco corridas seguidas pasaron, en 58 s en lugar de 52 s. Los dos cambios se quedan. No se subió ningún timeout.

@@ -1,6 +1,7 @@
 import type { ChangeEvent, CSSProperties, FocusEvent, KeyboardEvent } from 'react';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { HORA_MAL_ESCRITA, normalizarHora } from '../../lib/hora.ts';
 import { Icono } from './Icono.tsx';
 
 const dosDigitos = (numero: number) => String(numero).padStart(2, '0');
@@ -59,6 +60,7 @@ type Props = {
 export function SelectorDeHora({ valor, alCambiar, etiqueta, id }: Props) {
   const base = useId();
   const idDeLista = `${base}-lista`;
+  const idDelError = `${base}-error`;
   const idDeOpcion = (franja: string) => `${base}-${franja.replace(':', '')}`;
   const nombreDelReloj = `Elegir el horario (${etiqueta})`;
   const raiz = useRef<HTMLDivElement>(null);
@@ -69,6 +71,9 @@ export function SelectorDeHora({ valor, alCambiar, etiqueta, id }: Props) {
   const [ubicacion, setUbicacion] = useState<CSSProperties | null>(null);
   const [filtrando, setFiltrando] = useState(false);
   const [marcada, setMarcada] = useState<string | null>(null);
+  const [revisada, setRevisada] = useState(false);
+
+  const malEscrita = revisada && normalizarHora(valor) === null;
 
   const franjas = franjasCon(valor);
   const visibles = filtrando ? filtrar(franjas, valor) : franjas;
@@ -130,6 +135,12 @@ export function SelectorDeHora({ valor, alCambiar, etiqueta, id }: Props) {
     cerrar();
   }
 
+  function completar() {
+    const completa = normalizarHora(valor);
+    if (completa !== null && completa !== valor) alCambiar(completa);
+    setRevisada(true);
+  }
+
   function alternar() {
     entrada.current?.focus({ preventScroll: true });
     if (abierta) cerrar();
@@ -138,6 +149,7 @@ export function SelectorDeHora({ valor, alCambiar, etiqueta, id }: Props) {
 
   function alEscribir(evento: ChangeEvent<HTMLInputElement>) {
     alCambiar(evento.target.value);
+    setRevisada(false);
     abrir(true);
   }
 
@@ -146,6 +158,8 @@ export function SelectorDeHora({ valor, alCambiar, etiqueta, id }: Props) {
       if (evento.key === 'ArrowDown') {
         evento.preventDefault();
         abrir(false);
+      } else if (evento.key === 'Enter') {
+        completar();
       }
       return;
     }
@@ -156,15 +170,19 @@ export function SelectorDeHora({ valor, alCambiar, etiqueta, id }: Props) {
       setMarcada(visibles[Math.min(Math.max(actual + paso, 0), visibles.length - 1)] ?? null);
     } else if (evento.key === 'Enter') {
       evento.preventDefault();
-      if (franjaMarcada === null) cerrar();
-      else elegir(franjaMarcada);
+      if (franjaMarcada !== null) return elegir(franjaMarcada);
+      completar();
+      cerrar();
     } else if (evento.key === 'Escape') {
+      evento.stopPropagation();
       cerrar();
     }
   }
 
   function alPerderElFoco(evento: FocusEvent<HTMLDivElement>) {
-    if (!dentro(evento.relatedTarget)) cerrar();
+    if (dentro(evento.relatedTarget)) return;
+    completar();
+    cerrar();
   }
 
   function alEnfocar(evento: FocusEvent<HTMLInputElement>) {
@@ -172,66 +190,75 @@ export function SelectorDeHora({ valor, alCambiar, etiqueta, id }: Props) {
   }
 
   return (
-    <div
-      ref={raiz}
-      onBlur={alPerderElFoco}
-      className="inline-flex items-center overflow-hidden rounded-md border border-borde-fuerte bg-elevado focus-within:border-acento focus-within:ring-1 focus-within:ring-acento"
-    >
-      <input
-        ref={entrada}
-        id={id}
-        role="combobox"
-        aria-label={etiqueta}
-        aria-expanded={abierta}
-        aria-controls={abierta ? idDeLista : undefined}
-        aria-autocomplete="list"
-        aria-activedescendant={franjaMarcada === null ? undefined : idDeOpcion(franjaMarcada)}
-        autoComplete="off"
-        value={valor}
-        onFocus={alEnfocar}
-        onChange={alEscribir}
-        onKeyDown={alTeclear}
-        className="w-14 bg-transparent py-1.5 pl-2.5 text-texto tabular-nums outline-none"
-      />
-      <button
-        type="button"
-        tabIndex={-1}
-        aria-label={nombreDelReloj}
-        title={nombreDelReloj}
-        aria-expanded={abierta}
-        onMouseDown={(evento) => evento.preventDefault()}
-        onClick={alternar}
-        className="grid w-8 flex-none place-items-center self-stretch text-tenue hover:bg-resalte hover:text-texto"
+    <div className="flex flex-col">
+      <div
+        ref={raiz}
+        onBlur={alPerderElFoco}
+        className={`inline-flex items-center overflow-hidden rounded-md border bg-elevado focus-within:border-acento focus-within:ring-1 focus-within:ring-acento ${malEscrita ? 'border-red-400' : 'border-borde-fuerte'}`}
       >
-        <Icono nombre="reloj" />
-      </button>
-      {abierta &&
-        createPortal(
-          <ul
-            ref={lista}
-            id={idDeLista}
-            role="listbox"
-            aria-label="Horarios"
-            tabIndex={-1}
-            onMouseDown={(evento) => evento.preventDefault()}
-            style={ubicacion ?? undefined}
-            className="fixed z-30 max-h-64 overflow-y-auto overscroll-contain rounded-md border border-borde-fuerte bg-panel py-1 shadow-2xl shadow-black/60"
-          >
-            {visibles.map((franja) => (
-              <li
-                key={franja}
-                id={idDeOpcion(franja)}
-                role="option"
-                aria-selected={franja === franjaMarcada}
-                onClick={() => elegir(franja)}
-                className={`px-2.5 py-1 tabular-nums hover:bg-resalte hover:text-texto ${franja === franjaMarcada ? 'bg-resalte text-texto' : 'text-tenue'}`}
-              >
-                {franja}
-              </li>
-            ))}
-          </ul>,
-          document.body,
-        )}
+        <input
+          ref={entrada}
+          id={id}
+          role="combobox"
+          aria-label={etiqueta}
+          aria-expanded={abierta}
+          aria-controls={abierta ? idDeLista : undefined}
+          aria-autocomplete="list"
+          aria-invalid={malEscrita ? true : undefined}
+          aria-describedby={malEscrita ? idDelError : undefined}
+          aria-activedescendant={franjaMarcada === null ? undefined : idDeOpcion(franjaMarcada)}
+          autoComplete="off"
+          value={valor}
+          onFocus={alEnfocar}
+          onChange={alEscribir}
+          onKeyDown={alTeclear}
+          className="w-14 bg-transparent py-1.5 pl-2.5 text-texto tabular-nums outline-none"
+        />
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-label={nombreDelReloj}
+          title={nombreDelReloj}
+          aria-expanded={abierta}
+          onMouseDown={(evento) => evento.preventDefault()}
+          onClick={alternar}
+          className="grid w-8 flex-none place-items-center self-stretch text-tenue hover:bg-resalte hover:text-texto"
+        >
+          <Icono nombre="reloj" />
+        </button>
+        {abierta &&
+          createPortal(
+            <ul
+              ref={lista}
+              id={idDeLista}
+              role="listbox"
+              aria-label="Horarios"
+              tabIndex={-1}
+              onMouseDown={(evento) => evento.preventDefault()}
+              style={ubicacion ?? undefined}
+              className="fixed z-30 max-h-64 overflow-y-auto overscroll-contain rounded-md border border-borde-fuerte bg-panel py-1 shadow-2xl shadow-black/60"
+            >
+              {visibles.map((franja) => (
+                <li
+                  key={franja}
+                  id={idDeOpcion(franja)}
+                  role="option"
+                  aria-selected={franja === franjaMarcada}
+                  onClick={() => elegir(franja)}
+                  className={`px-2.5 py-1 tabular-nums hover:bg-resalte hover:text-texto ${franja === franjaMarcada ? 'bg-resalte text-texto' : 'text-tenue'}`}
+                >
+                  {franja}
+                </li>
+              ))}
+            </ul>,
+            document.body,
+          )}
+      </div>
+      {malEscrita && (
+        <p id={idDelError} role="alert" className="w-0 min-w-full pt-1 text-xs text-red-400">
+          {HORA_MAL_ESCRITA}
+        </p>
+      )}
     </div>
   );
 }
