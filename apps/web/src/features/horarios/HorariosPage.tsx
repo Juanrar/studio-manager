@@ -16,6 +16,7 @@ import {
   Pagina,
   Selector,
   Tabla,
+  salvoMientrasGuarda,
 } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
 import { DIAS_DE_LA_SEMANA, nombreDelDia } from '../../lib/formato.ts';
@@ -26,7 +27,6 @@ import { useActualizarHorario, useHorarios, useCrearHorario } from './api.ts';
 export function HorariosPage() {
   const [incluirInactivos, setIncluirInactivos] = useState(false);
   const horarios = useHorarios({ incluirInactivos });
-  const crear = useCrearHorario();
   const actualizar = useActualizarHorario();
   const [editando, setEditando] = useState<Horario | 'nueva' | null>(null);
 
@@ -83,24 +83,41 @@ export function HorariosPage() {
         </div>
       ))}
 
-      <Dialogo
-        titulo={editando === 'nueva' ? 'Nueva clase' : 'Editar clase'}
-        abierto={editando !== null}
-        alCerrar={() => setEditando(null)}
-      >
-        {editando !== null && (
-          <HorarioForm
-            inicial={editando === 'nueva' ? undefined : editando}
-            alGuardar={async (datos) => {
-              if (editando === 'nueva') await crear.mutateAsync(datos);
-              else await actualizar.mutateAsync({ id: editando.id, datos });
-              setEditando(null);
-            }}
-            alCancelar={() => setEditando(null)}
-          />
-        )}
-      </Dialogo>
+      {editando === 'nueva' && <NuevoHorario alTerminar={() => setEditando(null)} />}
+      {editando !== null && editando !== 'nueva' && <EditarHorario horario={editando} alTerminar={() => setEditando(null)} />}
     </Pagina>
+  );
+}
+
+function NuevoHorario({ alTerminar }: { alTerminar: () => void }) {
+  const crear = useCrearHorario();
+  return (
+    <Dialogo titulo="Nueva clase" abierto alCerrar={salvoMientrasGuarda(crear.isPending, alTerminar)}>
+      <HorarioForm
+        inicial={undefined}
+        alGuardar={async (datos) => {
+          await crear.mutateAsync(datos);
+          alTerminar();
+        }}
+        alCancelar={alTerminar}
+      />
+    </Dialogo>
+  );
+}
+
+function EditarHorario({ horario, alTerminar }: { horario: Horario; alTerminar: () => void }) {
+  const actualizar = useActualizarHorario();
+  return (
+    <Dialogo titulo="Editar clase" abierto alCerrar={salvoMientrasGuarda(actualizar.isPending, alTerminar)}>
+      <HorarioForm
+        inicial={horario}
+        alGuardar={async (datos) => {
+          await actualizar.mutateAsync({ id: horario.id, datos });
+          alTerminar();
+        }}
+        alCancelar={alTerminar}
+      />
+    </Dialogo>
   );
 }
 
@@ -126,6 +143,9 @@ function HorarioForm({
     },
   });
   const { errors, isSubmitting } = formulario.formState;
+  const titular = inicial?.profesor;
+  const titularDadoDeBaja =
+    titular && profesores.data && !profesores.data.some((profesor) => profesor.id === titular.id) ? titular : undefined;
 
   const enviar = formulario.handleSubmit(async (datos) => {
     try {
@@ -157,16 +177,27 @@ function HorarioForm({
           )}
         </Campo>
         <Campo etiqueta="Profesor titular" error={errors.profesorId?.message}>
-          {(id) => (
-            <Selector id={id} {...formulario.register('profesorId', { valueAsNumber: true })}>
-              <option value="">Elegí un profesor</option>
-              {profesores.data?.map((profesor) => (
-                <option key={profesor.id} value={profesor.id}>
-                  {profesor.nombre} {profesor.apellido}
-                </option>
-              ))}
-            </Selector>
-          )}
+          {(id) =>
+            profesores.isPending ? (
+              <Selector id={id} disabled>
+                <option>Cargando profesores…</option>
+              </Selector>
+            ) : (
+              <Selector id={id} {...formulario.register('profesorId', { valueAsNumber: true })}>
+                <option value="NaN">Elegí un profesor</option>
+                {titularDadoDeBaja && (
+                  <option value={titularDadoDeBaja.id}>
+                    {titularDadoDeBaja.nombre} {titularDadoDeBaja.apellido} (dado de baja)
+                  </option>
+                )}
+                {profesores.data?.map((profesor) => (
+                  <option key={profesor.id} value={profesor.id}>
+                    {profesor.nombre} {profesor.apellido}
+                  </option>
+                ))}
+              </Selector>
+            )
+          }
         </Campo>
         <Campo etiqueta="Empieza" error={errors.horaInicio?.message}>
           {(id) => <Entrada id={id} type="time" {...formulario.register('horaInicio')} />}
@@ -176,7 +207,7 @@ function HorarioForm({
         </Campo>
       </div>
       <div className="flex justify-end gap-2">
-        <Boton variante="secundario" onClick={alCancelar}>
+        <Boton variante="secundario" disabled={isSubmitting} onClick={alCancelar}>
           Cancelar
         </Boton>
         <Boton type="submit" disabled={isSubmitting}>

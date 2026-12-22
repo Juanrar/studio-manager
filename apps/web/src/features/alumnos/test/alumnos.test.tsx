@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import type { AlumnoEnListado } from '@studio/shared';
@@ -137,6 +137,36 @@ describe('/alumnos', () => {
     expect(await screen.findByRole('link', { name: 'Ferreyra, Lucía' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(cuerpoRecibido).toMatchObject({ nombre: 'Lucía', apellido: 'Ferreyra' });
+  });
+
+  it('mientras guarda un alta, el diálogo no se cierra con "Cancelar" ni con el fondo', async () => {
+    conSesion(RECEPCION);
+    let responder = () => {};
+    const respuesta = new Promise<void>((resolver) => {
+      responder = resolver;
+    });
+    servidor.use(
+      http.get('/api/alumnos', () => HttpResponse.json(unListadoDeAlumnos([]))),
+      http.post('/api/alumnos', async () => {
+        await respuesta;
+        return HttpResponse.json(unAlumno({ id: 11, nombre: 'Lucía', apellido: 'Ferreyra' }), { status: 201 });
+      }),
+    );
+    const { usuario } = renderizarEn('/alumnos');
+    await usuario.click(await screen.findByRole('button', { name: 'Nuevo alumno' }));
+    const dialogo = screen.getByRole('dialog', { name: 'Nuevo alumno' });
+    await usuario.type(within(dialogo).getByLabelText('Nombre'), 'Lucía');
+    await usuario.type(within(dialogo).getByLabelText('Apellido'), 'Ferreyra');
+
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Guardar' }));
+
+    await waitFor(() => expect(within(dialogo).getByRole('button', { name: 'Cancelar' })).toBeDisabled());
+    await usuario.click(dialogo.parentElement!);
+    expect(screen.getByRole('dialog', { name: 'Nuevo alumno' })).toBe(dialogo);
+
+    responder();
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Nuevo alumno' })).toBeNull());
   });
 
   it('un DNI repetido muestra el mensaje de la API y deja el formulario abierto', async () => {
