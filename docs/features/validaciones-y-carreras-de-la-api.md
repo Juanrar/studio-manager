@@ -36,7 +36,18 @@ El arreglo escapa también la barra invertida, que es el carácter de escape por
 
 Hoy `actualizarProfesor` (`apps/api/src/modules/profesores/profesores.service.ts:53-61`) no traduce la violación del índice único del DNI. La web manda el DNI en cada edición (`ProfesorForm.tsx:79-94`), así que el formulario muestra "Error interno del servidor" sin marcar el campo. El alta sí responde 422 "Ya existe un profesor con ese DNI".
 
-- [ ] Test: un `PATCH` con el DNI de otro profesor responde 422 "Ya existe un profesor con ese DNI" y no cambia nada.
+- [x] Test: un `PATCH` con el DNI de otro profesor responde 422 "Ya existe un profesor con ese DNI" y no cambia nada.
+
+El arreglo usa el patrón de `alumnos.service.ts`: una función `traducirDniRepetido` que llaman el alta y la edición. La web no cambia. `mostrarErrorDeApi` pone el 422 en el aviso del formulario, igual que en el alta del profesor y en el alumno. Ninguno de los tres marca el campo DNI, porque la API no manda `detalles` en un 422.
+
+Las otras restricciones únicas no tienen este hueco en una edición:
+
+- `usuario_email_unique`: `actualizarUsuarioSchema` no acepta `email`, así que un `PATCH` no puede repetirlo. El alta ya lo traduce.
+- `alumno_dni_unique`: `actualizarAlumno` ya lo traduce.
+- `pack` no tiene restricciones únicas.
+- `porcentaje_profesor_vigencia_uq` y `asistencia_clase_alumno_uq` solo se tocan en altas, que ya los traducen.
+- `clase_horario_semana_uq`: `generarClases` usa `onConflictDoNothing`, y `adoptarClaseUnica` asigna una clase única a un horario recién creado, que todavía no tiene clases.
+- `liquidacion_profesor_periodo_uq`: `cerrarLiquidacion` bloquea al profesor (`for update`) y después mira si el mes ya está cerrado, así que dos cierres del mismo profesor van uno después del otro y el segundo responde 422.
 
 ### Tarea 3: valores sin tope dan 500 (C8)
 

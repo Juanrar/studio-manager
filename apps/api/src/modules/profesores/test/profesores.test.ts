@@ -197,6 +197,33 @@ describe('/api/profesores', () => {
     expect(repetido.json()).toEqual({ error: 'Ya existe un profesor con ese DNI' });
   });
 
+  it('responde 422 al editar un profesor con el DNI de otro y no cambia nada', async () => {
+    await crearProfesorDeTest({ nombre: 'Malena', apellido: 'Rosas', dni: '30123456', porcentajeBp: 5250 });
+    const erik = await crearProfesorDeTest({ nombre: 'Erik', apellido: 'Zapata', dni: '28999111', porcentajeBp: 5000 });
+
+    const edicion = await app.inject({
+      method: 'PATCH',
+      url: `/api/profesores/${erik.id}`,
+      payload: { nombre: 'Erik Daniel', dni: '30123456' },
+      headers: { cookie: cookieAdmin },
+    });
+    const ficha = await app.inject({ method: 'GET', url: `/api/profesores/${erik.id}`, headers: { cookie: cookieAdmin } });
+
+    expect(edicion.statusCode).toBe(422);
+    expect(edicion.json()).toEqual({ error: 'Ya existe un profesor con ese DNI' });
+    expect(ficha.json()).toEqual({
+      id: erik.id,
+      nombre: 'Erik',
+      apellido: 'Zapata',
+      dni: '28999111',
+      email: null,
+      telefono: null,
+      aliasCbu: null,
+      activo: true,
+      porcentajeVigenteBp: 5000,
+    });
+  });
+
   it('responde 422 si ya hay un porcentaje con la misma fecha', async () => {
     const profesor = (await crearProfesor(cookieAdmin, MALENA)).json();
     const cargar = () =>
