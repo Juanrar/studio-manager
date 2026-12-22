@@ -129,3 +129,89 @@ describe('PATCH /api/usuarios/:id', () => {
     await expect(loguear(app, RECEPCION.email, 'clave-nueva-de-rita')).resolves.toMatch(/^sid=/);
   });
 });
+
+describe('siempre queda un admin activo', () => {
+  const ERROR_SIN_ADMINS = { error: 'Tiene que quedar al menos un usuario activo de administración' };
+  const OTRO_ADMIN = {
+    nombre: 'Olga Otra Admin',
+    email: 'olga@estudio.test',
+    password: 'clave-de-olga-1',
+    rol: 'admin',
+  } as const;
+
+  it('el único admin activo no puede pasarse a recepción', async () => {
+    const ana = await crearUsuarioDeTest(ADMIN);
+    const olga = await crearUsuarioDeTest(OTRO_ADMIN);
+    const cookie = await loguear(app, ADMIN.email, ADMIN.password);
+    await app.inject({
+      method: 'PATCH',
+      url: `/api/usuarios/${olga.id}`,
+      payload: { activo: false },
+      headers: { cookie },
+    });
+
+    const respuesta = await app.inject({
+      method: 'PATCH',
+      url: `/api/usuarios/${ana.id}`,
+      payload: { nombre: 'Ana Sin Permisos', rol: 'recepcion' },
+      headers: { cookie },
+    });
+
+    expect(respuesta.statusCode).toBe(422);
+    expect(respuesta.json()).toEqual(ERROR_SIN_ADMINS);
+    const usuarios = await app.inject({ method: 'GET', url: '/api/usuarios', headers: { cookie } });
+    expect(usuarios.statusCode).toBe(200);
+    expect(usuarios.json()).toEqual({
+      items: [
+        { id: ana.id, nombre: 'Ana Admin', email: 'ana@estudio.test', rol: 'admin', activo: true },
+        { id: olga.id, nombre: 'Olga Otra Admin', email: 'olga@estudio.test', rol: 'admin', activo: false },
+      ],
+    });
+  });
+
+  it('el único admin no puede darse de baja y conserva su sesión', async () => {
+    const ana = await crearUsuarioDeTest(ADMIN);
+    const cookie = await loguear(app, ADMIN.email, ADMIN.password);
+
+    const respuesta = await app.inject({
+      method: 'PATCH',
+      url: `/api/usuarios/${ana.id}`,
+      payload: { activo: false },
+      headers: { cookie },
+    });
+
+    expect(respuesta.statusCode).toBe(422);
+    expect(respuesta.json()).toEqual(ERROR_SIN_ADMINS);
+    const yo = await app.inject({ method: 'GET', url: '/api/auth/yo', headers: { cookie } });
+    expect(yo.statusCode).toBe(200);
+    expect(yo.json()).toEqual({
+      id: ana.id,
+      nombre: 'Ana Admin',
+      email: 'ana@estudio.test',
+      rol: 'admin',
+      activo: true,
+    });
+  });
+
+  it('con dos admins, uno puede pasar al otro a recepción', async () => {
+    await crearUsuarioDeTest(ADMIN);
+    const olga = await crearUsuarioDeTest(OTRO_ADMIN);
+    const cookie = await loguear(app, ADMIN.email, ADMIN.password);
+
+    const respuesta = await app.inject({
+      method: 'PATCH',
+      url: `/api/usuarios/${olga.id}`,
+      payload: { rol: 'recepcion' },
+      headers: { cookie },
+    });
+
+    expect(respuesta.statusCode).toBe(200);
+    expect(respuesta.json()).toEqual({
+      id: olga.id,
+      nombre: 'Olga Otra Admin',
+      email: 'olga@estudio.test',
+      rol: 'recepcion',
+      activo: true,
+    });
+  });
+});

@@ -16,7 +16,7 @@ import {
 } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
 import { abreviaturaDelDia, formatearPorcentaje } from '../../lib/formato.ts';
-import { useProfesores } from './api.ts';
+import { useProfesoresConClases } from './api.ts';
 import { NuevoProfesorForm } from './ProfesorForm.tsx';
 
 const COLUMNAS = [
@@ -46,7 +46,7 @@ export function ProfesoresPage() {
   const [texto, setTexto] = useState('');
   const [incluirInactivos, setIncluirInactivos] = useState(false);
   const [creando, setCreando] = useState(false);
-  const profesores = useProfesores({ incluirInactivos });
+  const profesores = useProfesoresConClases({ incluirInactivos });
 
   const visibles = profesores.data?.filter((profesor) => coincide(profesor, texto));
 

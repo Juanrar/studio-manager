@@ -1,7 +1,7 @@
 import type {
   Alumno,
   AlumnoEnListado,
-  Asistencia,
+  AsistenciaParaRecepcion,
   Clase,
   FichaDeAlumno,
   Horario,
@@ -175,7 +175,7 @@ export function unaClase(datos: Partial<Clase> = {}): Clase {
   };
 }
 
-export function unaAsistencia(datos: Partial<Asistencia> = {}): Asistencia {
+export function unaAsistencia(datos: Partial<AsistenciaParaRecepcion> = {}): AsistenciaParaRecepcion {
   return {
     id: 900,
     claseId: 50,
@@ -183,7 +183,6 @@ export function unaAsistencia(datos: Partial<Asistencia> = {}): Asistencia {
     pagoId: 100,
     pack: 'Pack x8',
     valorClase: 1200,
-    porcentajeBp: 5000,
     ...datos,
   };
 }

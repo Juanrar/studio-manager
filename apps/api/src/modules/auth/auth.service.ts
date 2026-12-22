@@ -23,15 +23,21 @@ export async function iniciarSesion(
   const hash = encontrado?.passwordHash ?? (await hashDeRelleno);
   const contrasenaValida = await verificarContrasena(password, hash);
 
-  if (encontrado === null || !contrasenaValida || !encontrado.usuario.activo) {
+  if (encontrado === null || !contrasenaValida) {
     throw new NoAutenticadoError(MENSAJE_CREDENCIALES);
   }
 
   const sesionId = randomBytes(32).toString('base64url');
   const expiraEn = new Date(ahora.getTime() + DURACION_SESION_MS);
-  await repo.crear(db, { id: sesionId, usuarioId: encontrado.usuario.id, expiraEn });
 
-  return { sesionId, usuario: encontrado.usuario, expiraEn };
+  return db.transaction(async (tx) => {
+    const actual = await repo.bloquearUsuarioParaLogin(tx, encontrado.usuario.id);
+    if (actual === null || actual.passwordHash !== encontrado.passwordHash || !actual.usuario.activo) {
+      throw new NoAutenticadoError(MENSAJE_CREDENCIALES);
+    }
+    await repo.crear(tx, { id: sesionId, usuarioId: actual.usuario.id, expiraEn });
+    return { sesionId, usuario: actual.usuario, expiraEn };
+  });
 }
 
 export async function cerrarSesion(sesionId: string): Promise<void> {

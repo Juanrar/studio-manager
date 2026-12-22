@@ -1,9 +1,12 @@
 import {
   SIN_CLASES_DISPONIBLES,
   type Asistencia,
+  type AsistenciaParaRecepcion,
   type AsistenciaRegistrada,
+  type AsistenciaRegistradaParaRecepcion,
   type CobroEnElActo,
   type RegistrarAsistenciaInput,
+  type Rol,
 } from '@studio/shared';
 import { db } from '../../db/client.ts';
 import { dividirEnPartes } from '../../lib/dinero.ts';
@@ -16,6 +19,21 @@ import { verificarMesAbierto } from '../liquidaciones/liquidaciones.service.ts';
 import { elegirPagoParaAsistencia, registrarPagoEn } from '../pagos/pagos.service.ts';
 import { porcentajeVigente } from '../profesores/profesores.service.ts';
 import * as repo from './asistencias.repository.ts';
+
+export async function registrarAsistenciaComo(
+  usuario: { id: number; rol: Rol },
+  claseId: number,
+  datos: RegistrarAsistenciaInput,
+  ahora: Date,
+  hoy: FechaDia,
+): Promise<AsistenciaRegistrada | AsistenciaRegistradaParaRecepcion> {
+  const registrada = await registrarAsistencia(claseId, datos, usuario.id, ahora, hoy);
+  return usuario.rol === 'admin' ? registrada : sinPorcentaje(registrada);
+}
+
+function sinPorcentaje<T extends Asistencia>({ porcentajeBp: _porcentajeBp, ...resto }: T): Omit<T, 'porcentajeBp'> {
+  return resto;
+}
 
 export async function registrarAsistencia(
   claseId: number,
@@ -74,8 +92,12 @@ export async function obtenerAsistencia(id: number): Promise<Asistencia> {
   return encontrada;
 }
 
-export async function listarAsistenciasDeClase(claseId: number): Promise<Asistencia[]> {
-  return repo.listarDeClase(db, claseId);
+export async function listarAsistenciasDeClase(
+  claseId: number,
+  rol: Rol,
+): Promise<Asistencia[] | AsistenciaParaRecepcion[]> {
+  const asistencias = await repo.listarDeClase(db, claseId);
+  return rol === 'admin' ? asistencias : asistencias.map(sinPorcentaje);
 }
 
 export async function ultimasClases(alumnoIds: number[], hoy: FechaDia): Promise<Map<number, FechaDia>> {

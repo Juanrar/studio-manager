@@ -41,7 +41,7 @@
 | `GET /api/auth/yo` | cualquiera logueado | — | `200` usuario; `401` sin sesión |
 | `GET /api/usuarios` | admin | — | `200 { items: Usuario[] }` |
 | `POST /api/usuarios` | admin | `{ nombre, email, password, rol }` | `201` usuario; `422` email repetido |
-| `PATCH /api/usuarios/:id` | admin | `{ nombre?, rol?, activo?, password? }` | `200` usuario; `404` no existe |
+| `PATCH /api/usuarios/:id` | admin | `{ nombre?, rol?, activo?, password? }` | `200` usuario; `404` no existe; `422` no quedaría ningún admin activo |
 
 Forma del usuario en las respuestas: `{ id, nombre, email, rol, activo }`.
 

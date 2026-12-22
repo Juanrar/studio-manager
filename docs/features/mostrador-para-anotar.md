@@ -84,7 +84,7 @@ Con un pack de una sola clase, el texto de `sin_clases` en la ficha es "Usó su 
 `POST /api/clases/:id/asistencias` responde lo mismo que hoy más `cobro`. Tipos en `packages/shared/src/asistencias.ts`:
 
 - `CobroEnElActo`: `{ monto: number; medio: MedioPago }`
-- `AsistenciaRegistrada`: `Asistencia & { cobro: CobroEnElActo | null }`
+- `AsistenciaRegistrada`: `Asistencia & { cobro: CobroEnElActo | null }`. Recepción la recibe sin `porcentajeBp` (`AsistenciaRegistradaParaRecepcion`)
 
 `cobro` no es `null` solo cuando el service registró un pago en esa misma transacción. Si el alumno tiene un pago que sirve para la fecha de la clase, la API ignora `cobrar` (ya es así) y responde `cobro: null`. `GET /api/clases/:id/asistencias` no cambia.
 

@@ -27,6 +27,10 @@ export type Asistencia = {
   porcentajeBp: number;
 };
 
+export type AsistenciaParaRecepcion = Omit<Asistencia, 'porcentajeBp'>;
+
 export type CobroEnElActo = { monto: number; medio: MedioPago };
 
 export type AsistenciaRegistrada = Asistencia & { cobro: CobroEnElActo | null };
+
+export type AsistenciaRegistradaParaRecepcion = Omit<AsistenciaRegistrada, 'porcentajeBp'>;

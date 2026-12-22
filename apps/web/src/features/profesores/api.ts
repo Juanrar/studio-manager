@@ -6,16 +6,24 @@ import type {
   PorcentajeProfesor,
   Profesor,
   ProfesorEnListado,
+  ProfesorParaRecepcion,
 } from '@studio/shared';
 import { api, conQuery } from '../../lib/api.ts';
 
-export function useProfesores({ incluirInactivos = false }: { incluirInactivos?: boolean } = {}) {
-  return useQuery({
+function consultaDeProfesores<T extends ProfesorParaRecepcion>(incluirInactivos: boolean) {
+  return {
     queryKey: ['profesores', { incluirInactivos }],
     queryFn: async () =>
-      (await api.get<{ items: ProfesorEnListado[] }>(conQuery('/profesores', { incluirInactivos: incluirInactivos || undefined })))
-        .items,
-  });
+      (await api.get<{ items: T[] }>(conQuery('/profesores', { incluirInactivos: incluirInactivos || undefined }))).items,
+  };
+}
+
+export function useProfesores() {
+  return useQuery(consultaDeProfesores<ProfesorParaRecepcion>(false));
+}
+
+export function useProfesoresConClases({ incluirInactivos }: { incluirInactivos: boolean }) {
+  return useQuery(consultaDeProfesores<ProfesorEnListado>(incluirInactivos));
 }
 
 export function useProfesor(id: number) {

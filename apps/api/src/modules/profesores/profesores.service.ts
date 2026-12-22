@@ -5,6 +5,8 @@ import type {
   PersonaResumen,
   PorcentajeProfesor,
   Profesor,
+  ProfesorParaRecepcion,
+  Rol,
 } from '@studio/shared';
 import { db, type Ejecutor } from '../../db/client.ts';
 import { NoEncontradoError, ReglaDeNegocioError } from '../../lib/errores.ts';
@@ -64,6 +66,15 @@ export async function obtenerProfesor(id: number, hoy: FechaDia): Promise<Profes
   const encontrado = await repo.buscarPorId(db, id, hoy);
   if (encontrado === null) throw new NoEncontradoError(`No existe el profesor ${id}`);
   return encontrado;
+}
+
+export async function verProfesor(id: number, hoy: FechaDia, rol: Rol): Promise<Profesor | ProfesorParaRecepcion> {
+  const profesor = await obtenerProfesor(id, hoy);
+  return rol === 'admin' ? profesor : paraRecepcion(profesor);
+}
+
+export function paraRecepcion({ id, nombre, apellido, activo }: Profesor): ProfesorParaRecepcion {
+  return { id, nombre, apellido, activo };
 }
 
 export async function listarProfesores(incluirInactivos: boolean, hoy: FechaDia): Promise<Profesor[]> {

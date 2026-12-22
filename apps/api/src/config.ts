@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import { TZ_ESTUDIO_POR_DEFECTO } from './lib/fechas.ts';
 
-const esquema = z.object({
+const SECRETO_DE_EJEMPLO = 'cambiar-por-un-valor-aleatorio-largo';
+
+const variables = z.object({
   DATABASE_URL: z.string().url(),
   SESSION_SECRET: z.string().min(32),
   TZ_ESTUDIO: z.string().default(TZ_ESTUDIO_POR_DEFECTO),
@@ -12,6 +14,14 @@ const esquema = z.object({
   GEMINI_MODELO: z.string().min(1).default('gemini-3.1-flash-lite'),
   GEMINI_MODELO_RESPALDO: z.string().min(1).default('gemini-3.5-flash'),
 });
+
+const esquema = variables.refine(
+  ({ NODE_ENV, SESSION_SECRET }) => NODE_ENV !== 'production' || SESSION_SECRET !== SECRETO_DE_EJEMPLO,
+  {
+    path: ['SESSION_SECRET'],
+    message: 'es el valor de .env.example, que es público. En producción hace falta uno propio',
+  },
+);
 
 const parseado = esquema.safeParse(process.env);
 

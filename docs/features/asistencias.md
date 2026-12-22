@@ -39,7 +39,7 @@
 | `POST /api/sesiones/:id/asistencias` | recepcion | `{ alumnoId, cobrar?: { packId, medio } }` | `201` asistencia; `422` |
 | `DELETE /api/asistencias/:id` | recepcion | — | `204`; `404` |
 
-Forma de la asistencia: `{ id, sesionId, alumno: { id, nombre, apellido }, pagoId, pack: string, valorClase, porcentajeBp }`.
+Forma de la asistencia: `{ id, sesionId, alumno: { id, nombre, apellido }, pagoId, pack: string, valorClase, porcentajeBp }`. Recepción la recibe sin `porcentajeBp`, en el `GET` y en la respuesta del `POST`; el admin la recibe completa (estudio, 2026-12-21, feature [sesión y usuarios](sesion-y-usuarios.md)).
 
 El `GET` lista por orden de llegada, el último registrado primero: `registrado_en` descendente y, si dos coinciden, `id` descendente. Recepción ve arriba al alumno que acaba de anotar (pedido del estudio, 2026-11-27). Antes ordenaba por apellido y nombre.
 

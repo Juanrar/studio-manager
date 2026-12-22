@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   ActualizarClaseInput,
-  Asistencia,
-  AsistenciaRegistrada,
+  AsistenciaParaRecepcion,
+  AsistenciaRegistradaParaRecepcion,
   Clase,
   ClasesDelRango,
   RegistrarAsistenciaInput,
@@ -23,7 +23,7 @@ export function useDetalleDeClase(id: number) {
 export function useAsistencias(claseId: number) {
   return useQuery({
     queryKey: ['asistencias', claseId],
-    queryFn: async () => (await api.get<{ items: Asistencia[] }>(`/clases/${claseId}/asistencias`)).items,
+    queryFn: async () => (await api.get<{ items: AsistenciaParaRecepcion[] }>(`/clases/${claseId}/asistencias`)).items,
   });
 }
 
@@ -43,7 +43,7 @@ export function useRegistrarAsistencia(claseId: number) {
   const recargar = useRecargarClase(claseId);
   return useMutation({
     mutationFn: (datos: RegistrarAsistenciaInput) =>
-      api.post<AsistenciaRegistrada>(`/clases/${claseId}/asistencias`, datos),
+      api.post<AsistenciaRegistradaParaRecepcion>(`/clases/${claseId}/asistencias`, datos),
     onSuccess: recargar,
   });
 }

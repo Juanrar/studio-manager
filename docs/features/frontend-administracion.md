@@ -15,7 +15,7 @@ Todas son solo para admin y siguen el mismo patrón: tabla, "Nuevo…" en un di�
 - **`/packs`**: nombre, clases, precio y estado.
 - **`/profesores`**: nombre, alias o CBU, teléfono, porcentaje vigente y estado. En cada profesor, "Porcentajes" abre el historial y permite cargar uno nuevo con su fecha de vigencia.
 - **`/clases`**: el horario agrupado por día de la semana, con estilo, nivel, horario y profesor titular.
-- **`/usuarios`**: nombre, email, rol y estado. Al editar se puede cambiar el rol, activar o desactivar y poner una contraseña nueva.
+- **`/usuarios`**: nombre, email, rol y estado. Al editar se puede cambiar el rol (menos el propio) y poner una contraseña nueva. Cada fila, menos la propia, se puede desactivar o activar.
 
 ## Decisiones
 
@@ -33,7 +33,7 @@ Todas son solo para admin y siguen el mismo patrón: tabla, "Nuevo…" en un di�
 | Cargar un porcentaje nuevo manda puntos básicos y la fecha de vigencia | Mismo riesgo de conversión, en el historial |
 | Crear una clase del martes manda `diaSemana: 2` y las horas en `HH:MM` | Si el día se manda 0-based, la clase aparece el lunes en la agenda |
 | Crear un usuario manda el rol elegido | Si el rol no se manda, la API rechaza y admin no puede dar de alta a recepción |
-| No se ofrece desactivar al propio usuario logueado | Si se muestra, admin se puede dejar afuera a sí mismo y quizás dejar el sistema sin admin (la API todavía lo permite) |
+| No se ofrece desactivar al propio usuario logueado | Si se muestra, admin se puede dejar afuera a sí mismo. Si es el único admin activo, la API responde 422 |
 
 ---
 

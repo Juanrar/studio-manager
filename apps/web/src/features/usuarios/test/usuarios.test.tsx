@@ -1,8 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
-import { ADMIN, conSesion, renderizarEn } from '../../../../test/render.tsx';
+import { ADMIN, RECEPCION, conSesion, renderizarEn } from '../../../../test/render.tsx';
 import { servidor } from '../../../../test/servidor.ts';
+import { celdasDe } from '../../../../test/tabla.ts';
 
 describe('/usuarios', () => {
   it('crear un usuario manda el rol elegido', async () => {
@@ -48,5 +49,91 @@ describe('/usuarios', () => {
     const filaDeRita = screen.getByRole('row', { name: /Rita Recepción/ });
     expect(within(filaPropia).queryByRole('button', { name: 'Desactivar' })).not.toBeInTheDocument();
     expect(within(filaDeRita).getByRole('button', { name: 'Desactivar' })).toBeInTheDocument();
+  });
+
+  it('"Editar" en la fila propia no ofrece el rol ni lo manda, y en otra fila sí', async () => {
+    conSesion(ADMIN);
+    const cuerposRecibidos: Record<string, unknown> = {};
+    servidor.use(
+      http.get('/api/usuarios', () => HttpResponse.json({ items: [ADMIN, RECEPCION] })),
+      http.patch('/api/usuarios/:id', async ({ params, request }) => {
+        cuerposRecibidos[String(params.id)] = await request.json();
+        return HttpResponse.json(params.id === '1' ? ADMIN : RECEPCION);
+      }),
+    );
+    const { usuario } = renderizarEn('/usuarios');
+
+    const filaPropia = await screen.findByRole('row', { name: /Ana Admin/ });
+    await usuario.click(within(filaPropia).getByRole('button', { name: 'Editar' }));
+    const dialogoPropio = screen.getByRole('dialog', { name: 'Editar usuario' });
+    expect(within(dialogoPropio).getByLabelText('Nombre')).toHaveValue('Ana Admin');
+    expect(within(dialogoPropio).queryByLabelText('Rol')).not.toBeInTheDocument();
+    await usuario.click(within(dialogoPropio).getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(dialogoPropio).not.toBeInTheDocument());
+
+    const filaDeRita = screen.getByRole('row', { name: /Rita Recepción/ });
+    await usuario.click(within(filaDeRita).getByRole('button', { name: 'Editar' }));
+    const dialogoDeRita = screen.getByRole('dialog', { name: 'Editar usuario' });
+    await usuario.selectOptions(within(dialogoDeRita).getByLabelText('Rol'), 'Administración');
+    await usuario.click(within(dialogoDeRita).getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(dialogoDeRita).not.toBeInTheDocument());
+
+    expect(cuerposRecibidos).toEqual({
+      1: { nombre: 'Ana Admin' },
+      2: { nombre: 'Rita Recepción', rol: 'admin' },
+    });
+  });
+
+  it('cambiarse el nombre actualiza el menú lateral y la fila de la tabla', async () => {
+    let ana = ADMIN;
+    servidor.use(
+      http.get('/api/auth/yo', () => HttpResponse.json(ana)),
+      http.get('/api/usuarios', () => HttpResponse.json({ items: [ana] })),
+      http.patch('/api/usuarios/1', async ({ request }) => {
+        const { nombre } = (await request.json()) as { nombre: string };
+        ana = { ...ana, nombre };
+        return HttpResponse.json(ana);
+      }),
+    );
+    const { usuario } = renderizarEn('/usuarios');
+
+    await usuario.click(await screen.findByRole('button', { name: 'Editar' }));
+    const dialogo = screen.getByRole('dialog', { name: 'Editar usuario' });
+    await usuario.clear(within(dialogo).getByLabelText('Nombre'));
+    await usuario.type(within(dialogo).getByLabelText('Nombre'), 'Ana Directora');
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Guardar' }));
+
+    const menuLateral = screen.getByRole('complementary');
+    expect(await within(menuLateral).findByText('Ana Directora')).toBeInTheDocument();
+    expect(within(menuLateral).queryByText('Ana Admin')).not.toBeInTheDocument();
+    const filaPropia = await screen.findByRole('row', { name: /Ana Directora/ });
+    expect(celdasDe(filaPropia)).toEqual(['Ana Directora', 'ana@estudio.test', 'Administración', 'Activo', 'Editar']);
+    expect(screen.queryByRole('row', { name: /Ana Admin/ })).not.toBeInTheDocument();
+  });
+
+  it('si la sesión no se puede volver a pedir después de editarse, la app sigue a la vista', async () => {
+    let pedidosDeSesion = 0;
+    servidor.use(
+      http.get('/api/auth/yo', () => {
+        pedidosDeSesion += 1;
+        return pedidosDeSesion === 1
+          ? HttpResponse.json(ADMIN)
+          : HttpResponse.json({ error: 'Error interno del servidor' }, { status: 500 });
+      }),
+      http.get('/api/usuarios', () => HttpResponse.json({ items: [ADMIN] })),
+      http.patch('/api/usuarios/1', () => HttpResponse.json(ADMIN)),
+    );
+    const { router, usuario } = renderizarEn('/usuarios');
+
+    await usuario.click(await screen.findByRole('button', { name: 'Editar' }));
+    const dialogo = screen.getByRole('dialog', { name: 'Editar usuario' });
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(dialogo).not.toBeInTheDocument());
+
+    expect(pedidosDeSesion).toBe(2);
+    expect(screen.getByRole('navigation', { name: 'Menú' })).toBeInTheDocument();
+    expect(screen.getByRole('row', { name: /Ana Admin/ })).toBeInTheDocument();
+    expect(screen.queryByText(/No se pudo conectar con el servidor/)).not.toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/usuarios');
   });
 });

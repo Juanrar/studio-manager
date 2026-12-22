@@ -49,7 +49,7 @@ apps/web/
 - **Las reglas de negocio viven en el backend.** El frontend valida formato con los esquemas compartidos, no reglas como "el pack está vencido": esas llegan como 422 y se muestran.
 - **Montos, fechas y porcentajes se muestran solo con `lib/formato.ts`.** El dinero es entero y se muestra como `$9.600`; los porcentajes vienen en puntos básicos y se muestran como `52,5%`.
 - **Las cuentas con días salen de `@studio/shared`** (`hoyEnEstudio`, `sumarDias`, `lunesDe`, `diaSemanaIso`, `sumarMeses`, `periodoDe`, `edadEn`). `lib/formato.ts` solo pasa a texto y no reexporta fechas.
-- **La sesión viaja en la cookie.** El frontend no guarda tokens. Quién está logueado sale de `GET /api/auth/yo`.
+- **La sesión viaja en la cookie.** El frontend no guarda tokens. Quién está logueado sale de `GET /api/auth/yo`. Un 401 de cualquier pedido vacía la sesión en `lib/query.ts` y lleva al login; una pantalla no maneja el 401 por su cuenta.
 - **En desarrollo, Vite hace de proxy de `/api` a la API** en el puerto 3000, así la cookie es del mismo origen.
 
 ## Tests
