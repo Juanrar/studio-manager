@@ -19,4 +19,11 @@ describe('enlaceDeWhatsapp', () => {
   it.each(['', '5555-0000', 'sin teléfono', '+1 415 555 2671'])('%j no tiene enlace', (telefono) => {
     expect(enlaceDeWhatsapp(telefono)).toBeNull();
   });
+
+  it.each(['15 5555-0000', '15-5555-0000', '0 15 5555 0000', '+54 15 5555-0000'])(
+    'el celular sin código de área %j no tiene enlace',
+    (telefono) => {
+      expect(enlaceDeWhatsapp(telefono)).toBeNull();
+    },
+  );
 });

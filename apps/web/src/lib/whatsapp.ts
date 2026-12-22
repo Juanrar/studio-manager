@@ -1,3 +1,5 @@
+const EMPIEZA_CON_CODIGO_DE_AREA_ARGENTINO = /^(11|2|3)/;
+
 export function enlaceDeWhatsapp(telefono: string): string | null {
   let digitos = telefono.replace(/\D/g, '').replace(/^00/, '');
   if (digitos.startsWith('54')) {
@@ -13,5 +15,6 @@ export function enlaceDeWhatsapp(telefono: string): string | null {
       }
     }
   }
-  return digitos.length === 10 ? `https://wa.me/549${digitos}` : null;
+  const esCelularArgentino = digitos.length === 10 && EMPIEZA_CON_CODIGO_DE_AREA_ARGENTINO.test(digitos);
+  return esCelularArgentino ? `https://wa.me/549${digitos}` : null;
 }

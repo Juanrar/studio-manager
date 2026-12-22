@@ -67,9 +67,11 @@ Después del arreglo, mientras llegan los profesores el campo muestra "Cargando 
 
 Hoy `apps/web/src/lib/whatsapp.ts:6` y `:16` arman `https://wa.me/5491555550000` para "15 5555-0000", "15-5555-0000", "0 15 5555 0000" y "+54 15 5555-0000". Ese número no existe, porque los códigos de área argentinos empiezan con 11, 2 o 3.
 
-Después del arreglo, un número sin código de área no tiene enlace, y el botón queda deshabilitado, como con un teléfono vacío.
+Después del arreglo, un número sin código de área no tiene enlace, y el botón queda deshabilitado, como con "5555-0000".
 
-- [ ] Test: los cuatro números de arriba dan `null`, y "11 15 5555-0000" y "11 5555-0000" siguen dando `https://wa.me/5491155550000`.
+Corrección del plan (2026-12-21): decía "como con un teléfono vacío", pero sin teléfono no hay botón (`ficha.test.tsx`, "sin teléfono no hay botón de WhatsApp"). El caso igual es el de un teléfono que WhatsApp no puede abrir. La cuenta sigue en `apps/web/src/lib/whatsapp.ts`: solo la usa la web.
+
+- [x] Test: los cuatro números de arriba dan `null`, y "11 15 5555-0000" y "11 5555-0000" siguen dando `https://wa.me/5491155550000`.
 
 ## Tests
 
