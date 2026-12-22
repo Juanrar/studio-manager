@@ -66,7 +66,7 @@ export function AlumnoForm({
         {(id) => <AreaDeTexto id={id} {...formulario.register('notas')} />}
       </Campo>
       <div className="flex justify-end gap-2">
-        <Boton variante="secundario" onClick={alCancelar}>
+        <Boton variante="secundario" disabled={isSubmitting} onClick={alCancelar}>
           Cancelar
         </Boton>
         <Boton type="submit" disabled={isSubmitting}>

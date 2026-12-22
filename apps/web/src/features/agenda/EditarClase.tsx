@@ -18,6 +18,7 @@ import {
   Icono,
   Insignia,
   enfoque,
+  salvoMientrasGuarda,
   type NombreIcono,
 } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
@@ -291,10 +292,6 @@ function ElegirProfesor({
       </div>
     </Dialogo>
   );
-}
-
-function salvoMientrasGuarda(guardando: boolean, alCerrar: () => void) {
-  return guardando ? () => {} : alCerrar;
 }
 
 function ConfirmarCambioDeProfesor({

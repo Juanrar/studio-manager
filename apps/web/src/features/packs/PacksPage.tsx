@@ -15,6 +15,7 @@ import {
   Insignia,
   Pagina,
   Tabla,
+  salvoMientrasGuarda,
 } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
 import { formatearPesos } from '../../lib/formato.ts';
@@ -67,38 +68,34 @@ export function PacksPage() {
         </Tabla>
       )}
 
-      <Dialogo
-        titulo={editando === 'nuevo' ? 'Nuevo pack' : 'Editar pack'}
-        abierto={editando !== null}
-        alCerrar={() => setEditando(null)}
-      >
-        {editando === 'nuevo' && (
-          <PackForm
-            inicial={undefined}
-            alGuardar={async (datos) => {
-              await crear.mutateAsync(datos);
-              setEditando(null);
-            }}
-            alCancelar={() => setEditando(null)}
-          />
-        )}
-        {editando !== null && editando !== 'nuevo' && <EditarPackForm pack={editando} alTerminar={() => setEditando(null)} />}
+      <Dialogo titulo="Nuevo pack" abierto={editando === 'nuevo'} alCerrar={() => setEditando(null)}>
+        <PackForm
+          inicial={undefined}
+          alGuardar={async (datos) => {
+            await crear.mutateAsync(datos);
+            setEditando(null);
+          }}
+          alCancelar={() => setEditando(null)}
+        />
       </Dialogo>
+      {editando !== null && editando !== 'nuevo' && <EditarPack pack={editando} alTerminar={() => setEditando(null)} />}
     </Pagina>
   );
 }
 
-function EditarPackForm({ pack, alTerminar }: { pack: Pack; alTerminar: () => void }) {
+function EditarPack({ pack, alTerminar }: { pack: Pack; alTerminar: () => void }) {
   const actualizar = useActualizarPack();
   return (
-    <PackForm
-      inicial={pack}
-      alGuardar={async (datos) => {
-        await actualizar.mutateAsync({ id: pack.id, datos });
-        alTerminar();
-      }}
-      alCancelar={alTerminar}
-    />
+    <Dialogo titulo="Editar pack" abierto alCerrar={salvoMientrasGuarda(actualizar.isPending, alTerminar)}>
+      <PackForm
+        inicial={pack}
+        alGuardar={async (datos) => {
+          await actualizar.mutateAsync({ id: pack.id, datos });
+          alTerminar();
+        }}
+        alCancelar={alTerminar}
+      />
+    </Dialogo>
   );
 }
 
@@ -142,7 +139,7 @@ function PackForm({
         {(id) => <Entrada id={id} type="number" min={0} {...formulario.register('precio', { valueAsNumber: true })} />}
       </Campo>
       <div className="flex justify-end gap-2">
-        <Boton variante="secundario" onClick={alCancelar}>
+        <Boton variante="secundario" disabled={isSubmitting} onClick={alCancelar}>
           Cancelar
         </Boton>
         <Boton type="submit" disabled={isSubmitting}>

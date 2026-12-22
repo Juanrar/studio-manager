@@ -115,4 +115,20 @@ describe('/horarios', () => {
     expect(screen.queryByRole('dialog', { name: 'Editar clase' })).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
   });
+
+  it('si "Dar de baja" falla, el aviso aparece arriba de la tabla', async () => {
+    conSesion(ADMIN);
+    servidor.use(
+      http.get('/api/horarios', () => HttpResponse.json({ items: [unHorario({ id: 1, estilo: 'Salsa' })] })),
+      http.patch('/api/horarios/1', () => HttpResponse.json({ error: 'No existe el horario 1' }, { status: 404 })),
+    );
+    const { usuario } = renderizarEn('/horarios');
+    const fila = await screen.findByRole('row', { name: /Salsa/ });
+
+    await usuario.click(within(fila).getByRole('button', { name: 'Dar de baja' }));
+
+    const aviso = await screen.findByRole('alert');
+    expect(screen.getAllByRole('alert').map((cada) => cada.textContent)).toEqual(['No existe el horario 1']);
+    expect(aviso.compareDocumentPosition(screen.getByRole('table'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
 });

@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import type { Pack } from '@studio/shared';
@@ -67,5 +67,44 @@ describe('/packs', () => {
 
     expect(screen.queryByRole('dialog', { name: 'Editar pack' })).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('mientras guarda una edición, el diálogo no se cierra con "Cancelar" ni con el fondo', async () => {
+    let responder = () => {};
+    const respuesta = new Promise<void>((resolver) => {
+      responder = resolver;
+    });
+    servidor.use(
+      http.patch('/api/packs/3', async () => {
+        await respuesta;
+        return HttpResponse.json(unPack({ id: 3, nombre: 'Pack x8' }));
+      }),
+    );
+    const { usuario } = packsDelEstudio([unPack({ id: 3, nombre: 'Pack x8' })]);
+    const fila = await screen.findByRole('row', { name: /Pack x8/ });
+    await usuario.click(within(fila).getByRole('button', { name: 'Editar' }));
+    const dialogo = screen.getByRole('dialog', { name: 'Editar pack' });
+
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Guardar' }));
+
+    await waitFor(() => expect(within(dialogo).getByRole('button', { name: 'Cancelar' })).toBeDisabled());
+    await usuario.click(dialogo.parentElement!);
+    expect(screen.getByRole('dialog', { name: 'Editar pack' })).toBe(dialogo);
+
+    responder();
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Editar pack' })).toBeNull());
+  });
+
+  it('si "Dejar de vender" falla, el aviso aparece arriba de la tabla', async () => {
+    servidor.use(http.patch('/api/packs/3', () => HttpResponse.json({ error: 'No existe el pack 3' }, { status: 404 })));
+    const { usuario } = packsDelEstudio([unPack({ id: 3, nombre: 'Pack x8' })]);
+    const fila = await screen.findByRole('row', { name: /Pack x8/ });
+
+    await usuario.click(within(fila).getByRole('button', { name: 'Dejar de vender' }));
+
+    const aviso = await screen.findByRole('alert');
+    expect(screen.getAllByRole('alert').map((cada) => cada.textContent)).toEqual(['No existe el pack 3']);
+    expect(aviso.compareDocumentPosition(screen.getByRole('table'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 });

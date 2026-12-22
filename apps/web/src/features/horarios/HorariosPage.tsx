@@ -16,6 +16,7 @@ import {
   Pagina,
   Selector,
   Tabla,
+  salvoMientrasGuarda,
 } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
 import { DIAS_DE_LA_SEMANA, nombreDelDia } from '../../lib/formato.ts';
@@ -83,40 +84,34 @@ export function HorariosPage() {
         </div>
       ))}
 
-      <Dialogo
-        titulo={editando === 'nueva' ? 'Nueva clase' : 'Editar clase'}
-        abierto={editando !== null}
-        alCerrar={() => setEditando(null)}
-      >
-        {editando === 'nueva' && (
-          <HorarioForm
-            inicial={undefined}
-            alGuardar={async (datos) => {
-              await crear.mutateAsync(datos);
-              setEditando(null);
-            }}
-            alCancelar={() => setEditando(null)}
-          />
-        )}
-        {editando !== null && editando !== 'nueva' && (
-          <EditarHorarioForm horario={editando} alTerminar={() => setEditando(null)} />
-        )}
+      <Dialogo titulo="Nueva clase" abierto={editando === 'nueva'} alCerrar={() => setEditando(null)}>
+        <HorarioForm
+          inicial={undefined}
+          alGuardar={async (datos) => {
+            await crear.mutateAsync(datos);
+            setEditando(null);
+          }}
+          alCancelar={() => setEditando(null)}
+        />
       </Dialogo>
+      {editando !== null && editando !== 'nueva' && <EditarHorario horario={editando} alTerminar={() => setEditando(null)} />}
     </Pagina>
   );
 }
 
-function EditarHorarioForm({ horario, alTerminar }: { horario: Horario; alTerminar: () => void }) {
+function EditarHorario({ horario, alTerminar }: { horario: Horario; alTerminar: () => void }) {
   const actualizar = useActualizarHorario();
   return (
-    <HorarioForm
-      inicial={horario}
-      alGuardar={async (datos) => {
-        await actualizar.mutateAsync({ id: horario.id, datos });
-        alTerminar();
-      }}
-      alCancelar={alTerminar}
-    />
+    <Dialogo titulo="Editar clase" abierto alCerrar={salvoMientrasGuarda(actualizar.isPending, alTerminar)}>
+      <HorarioForm
+        inicial={horario}
+        alGuardar={async (datos) => {
+          await actualizar.mutateAsync({ id: horario.id, datos });
+          alTerminar();
+        }}
+        alCancelar={alTerminar}
+      />
+    </Dialogo>
   );
 }
 
@@ -192,7 +187,7 @@ function HorarioForm({
         </Campo>
       </div>
       <div className="flex justify-end gap-2">
-        <Boton variante="secundario" onClick={alCancelar}>
+        <Boton variante="secundario" disabled={isSubmitting} onClick={alCancelar}>
           Cancelar
         </Boton>
         <Boton type="submit" disabled={isSubmitting}>

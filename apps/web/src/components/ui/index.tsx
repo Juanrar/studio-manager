@@ -206,6 +206,10 @@ function useCierreConElFondo(alCerrar: () => void) {
   };
 }
 
+export function salvoMientrasGuarda(guardando: boolean, alCerrar: () => void) {
+  return guardando ? () => {} : alCerrar;
+}
+
 export function Dialogo({
   titulo,
   abierto,

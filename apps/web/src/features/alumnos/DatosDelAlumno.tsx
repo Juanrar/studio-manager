@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { edadEn, hoyEnEstudio, type FichaDeAlumno } from '@studio/shared';
-import { Boton, Dialogo, Icono, claseDeBoton } from '../../components/ui/index.tsx';
+import { Boton, Dialogo, Icono, claseDeBoton, salvoMientrasGuarda } from '../../components/ui/index.tsx';
 import { formatearFecha } from '../../lib/formato.ts';
 import { enlaceDeWhatsapp } from '../../lib/whatsapp.ts';
 import { AlumnoForm } from './AlumnoForm.tsx';
@@ -139,23 +139,23 @@ export function DatosDelAlumno({ datos }: { datos: FichaDeAlumno }) {
         </section>
       </div>
 
-      <Dialogo titulo="Editar alumno" abierto={editando} alCerrar={() => setEditando(false)}>
-        <EditarAlumnoForm datos={datos} alTerminar={() => setEditando(false)} />
-      </Dialogo>
+      {editando && <EditarAlumno datos={datos} alTerminar={() => setEditando(false)} />}
     </div>
   );
 }
 
-function EditarAlumnoForm({ datos, alTerminar }: { datos: FichaDeAlumno; alTerminar: () => void }) {
+function EditarAlumno({ datos, alTerminar }: { datos: FichaDeAlumno; alTerminar: () => void }) {
   const actualizar = useActualizarAlumno(datos.id);
   return (
-    <AlumnoForm
-      inicial={datos}
-      alGuardar={async (cambios) => {
-        await actualizar.mutateAsync(cambios);
-        alTerminar();
-      }}
-      alCancelar={alTerminar}
-    />
+    <Dialogo titulo="Editar alumno" abierto alCerrar={salvoMientrasGuarda(actualizar.isPending, alTerminar)}>
+      <AlumnoForm
+        inicial={datos}
+        alGuardar={async (cambios) => {
+          await actualizar.mutateAsync(cambios);
+          alTerminar();
+        }}
+        alCancelar={alTerminar}
+      />
+    </Dialogo>
   );
 }

@@ -35,6 +35,11 @@ Revisión de los demás diálogos (2026-12-21): solo Packs y Horarios comparten 
 - [x] Test: después de "Cancelar", Datos no muestra el error de un cambio que no se guardó.
 - [x] Test: con el diálogo abierto, el error aparece una sola vez.
 
+Pasos salidos de la revisión de la tarea 2 (2026-12-21). Ningún test cuidaba un guardado exitoso: si `alGuardar` dejaba de llamar a `alTerminar()` o se quitaba la invalidación, los tests pasaban. Además, "Guardar", "Cancelar", volver a abrir "Editar" y escribir perdía lo escrito: la respuesta del primer guardado llegaba y su `alTerminar()` cerraba el diálogo nuevo. Ahora, mientras guarda, el diálogo no se cierra: "Cancelar" queda deshabilitado y el fondo no cierra. El componente que tiene la mutación (`EditarAlumno`) dibuja su propio `Dialogo` y le pasa `alCerrar` a través de `salvoMientrasGuarda`, que pasó de `EditarClase.tsx` a `components/ui`. El formulario deshabilita "Cancelar" con `isSubmitting`, así que "Nuevo alumno" también lo deshabilita mientras guarda.
+
+- [x] Test: guardar cierra el diálogo y Datos muestra el dato nuevo.
+- [x] Test: mientras guarda, el diálogo no se cierra con "Cancelar" ni con el fondo.
+
 ### Tarea 3: el error de una edición queda arriba de la tabla en Packs y Horarios (L10)
 
 Hoy, en Packs, el error de una edición queda arriba de la tabla después de cancelar el diálogo, y con el diálogo abierto aparece dos veces (`PacksPage.tsx:45` y `:80`). Horarios tiene el mismo patrón: `actualizar` (`HorariosPage.tsx:30`) se usa para "Dar de baja" (`:75`) y para el diálogo (`:96`), y su error se muestra arriba de la tabla (`:49`).
@@ -43,6 +48,12 @@ Después del arreglo, cada diálogo usa su propia mutación, como en la tarea 2.
 
 - [x] Test: en Packs, después de cancelar el diálogo, el error no queda arriba de la tabla, y con el diálogo abierto aparece una sola vez.
 - [x] Test: en Horarios, lo mismo.
+
+Pasos salidos de la revisión de la tarea 3 (2026-12-21). Packs y Horarios tenían la misma carrera que "Editar alumno": "Editar", "Guardar" con el pedido pendiente, "Cancelar", "Nuevo pack" y escribir; la respuesta cerraba "Nuevo pack". Llevan el mismo arreglo: `EditarPack` y `EditarHorario` dibujan su `Dialogo` con `salvoMientrasGuarda`, y `PackForm` y `HorarioForm` deshabilitan "Cancelar" mientras guardan. El test va en Packs; Horarios usa el mismo patrón. Además, ningún test cuidaba el aviso de arriba de la tabla, que quedó para "Dejar de vender" y "Dar de baja".
+
+- [x] Test: en Packs, mientras guarda una edición, el diálogo no se cierra con "Cancelar" ni con el fondo.
+- [x] Test: en Packs, si "Dejar de vender" falla, el aviso aparece arriba de la tabla.
+- [x] Test: en Horarios, si "Dar de baja" falla, el aviso aparece arriba de la tabla.
 
 ### Tarea 4: Horarios muestra "Elegí un profesor" al editar (G3)
 
@@ -69,7 +80,12 @@ Después del arreglo, un número sin código de área no tiene enlace, y el bot�
 | `features/alumnos/test/ficha.test.tsx`, arrastre del fondo hacia adentro de la ventana | Que `Ventana` vuelva a mirar solo dónde baja el puntero |
 | `features/alumnos/test/ficha.test.tsx`, error después de cancelar | Volver a compartir la mutación entre el diálogo y la pestaña |
 | `features/alumnos/test/ficha.test.tsx`, error una sola vez | Mostrar el error también afuera del diálogo |
+| `features/alumnos/test/ficha.test.tsx`, guardar cierra el diálogo | Dejar de llamar a `alTerminar()` después de guardar, o quitar la invalidación de `useActualizarAlumno` |
+| `features/alumnos/test/ficha.test.tsx`, mientras guarda no se cierra | Habilitar "Cancelar" o el cierre con el fondo mientras el pedido está pendiente |
 | `features/packs/test/packs.test.tsx`, error después de cancelar | Lo mismo, en Packs |
+| `features/packs/test/packs.test.tsx`, mientras guarda no se cierra | Lo mismo que en "Editar alumno", en Packs |
+| `features/packs/test/packs.test.tsx`, "Dejar de vender" falla | Borrar el aviso de arriba de la tabla |
+| `features/horarios/test/horarios.test.tsx`, "Dar de baja" falla | Borrar el aviso de arriba de la tabla |
 | `features/horarios/test/horarios.test.tsx`, error después de cancelar | Lo mismo, en Horarios |
 | `features/horarios/test/horarios.test.tsx`, titular al editar | Asignar el profesor antes de que existan las opciones |
 | `lib/test/whatsapp.test.ts`, celular sin código de área | Volver a armar el enlace sin mirar el código de área |

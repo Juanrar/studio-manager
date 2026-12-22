@@ -242,6 +242,59 @@ describe('/alumnos/:id', () => {
       expect(within(dialogo).getByLabelText('DNI')).toHaveValue('38555666');
     });
 
+    it('guardar cierra el diálogo y Datos muestra el dato nuevo', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(2026, 4, 3, 12));
+      const ficha: Partial<FichaDeAlumno> = { ...DATOS };
+      servidor.use(
+        http.patch('/api/alumnos/10', async ({ request }) => {
+          const { dni } = (await request.json()) as { dni: string };
+          ficha.dni = dni;
+          return HttpResponse.json(unaFichaDeAlumno({ id: 10, ...ficha }));
+        }),
+      );
+      const { usuario, panel } = await abrirDatos(ficha);
+      await usuario.click(within(panel).getByRole('button', { name: 'Editar' }));
+      const dialogo = screen.getByRole('dialog', { name: 'Editar alumno' });
+      await usuario.clear(within(dialogo).getByLabelText('DNI'));
+      await usuario.type(within(dialogo).getByLabelText('DNI'), '40111222');
+
+      await usuario.click(within(dialogo).getByRole('button', { name: 'Guardar' }));
+
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Editar alumno' })).toBeNull());
+      expect(camposDe(panel)).toEqual([
+        ['DNI', '40111222'],
+        ['Nacimiento', '04/05/1998 · 27 años'],
+        ['Alta', '10/03/2025'],
+      ]);
+    });
+
+    it('mientras guarda, el diálogo no se cierra con "Cancelar" ni con el fondo', async () => {
+      let responder = () => {};
+      const respuesta = new Promise<void>((resolver) => {
+        responder = resolver;
+      });
+      servidor.use(
+        http.patch('/api/alumnos/10', async () => {
+          await respuesta;
+          return HttpResponse.json(unaFichaDeAlumno({ id: 10, ...DATOS }));
+        }),
+      );
+      const { usuario, panel } = await abrirDatos(DATOS);
+      await usuario.click(within(panel).getByRole('button', { name: 'Editar' }));
+      const dialogo = screen.getByRole('dialog', { name: 'Editar alumno' });
+
+      await usuario.click(within(dialogo).getByRole('button', { name: 'Guardar' }));
+
+      await waitFor(() => expect(within(dialogo).getByRole('button', { name: 'Cancelar' })).toBeDisabled());
+      await usuario.click(dialogo.parentElement!);
+      expect(screen.getByRole('dialog', { name: 'Editar alumno' })).toBe(dialogo);
+
+      responder();
+
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Editar alumno' })).toBeNull());
+    });
+
     async function guardarUnDniRepetido() {
       servidor.use(
         http.patch('/api/alumnos/10', () => HttpResponse.json({ error: 'Ya existe un alumno con ese DNI' }, { status: 422 })),
