@@ -36,7 +36,7 @@ export function FichaParaAnotar({
   alCobrar: (cobro: CobroElegido) => void;
 }) {
   const idNombre = useId();
-  const pago = alumno.pagoActual;
+  const pago = fechaConClasesNuevas !== null && !tieneClases(alumno) ? null : alumno.pagoActual;
   const puedeAnotar =
     fechaConClasesNuevas !== null || (fechaSinClases === null && tieneClases(alumno) && pago !== null);
   const motivoDelCobro =

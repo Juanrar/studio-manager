@@ -123,10 +123,15 @@ El arreglo elige los candidatos sin bloquear, como antes, y abre la transacción
 - [x] Test: la tarea elige a Juan, recepción le cobra un pack antes de que la tarea lo dé de baja, y Juan queda activo.
 - [x] Test: sin una compra en el medio, Juan sigue saliendo de baja.
 
+La revisión del último arreglo encontró que la ficha tomaba al alumno de la búsqueda recargada en cualquier estado: después de anotar bien, o cuando "Quitar" otra fila recargaba la búsqueda, la ficha pasaba sola de "Anotar" al cobro. Ahora la ficha usa al alumno recargado solo después del aviso de clases nuevas, como antes en los demás casos. Si después de ese aviso la búsqueda no trae el pack nuevo (la recarga falló o el alumno no aparece), la ficha ofrece "Anotar" sin mostrar el pack viejo, que contradecía el aviso; decide la API.
+
+- [x] Test (`features/agenda/test/clase.test.tsx`): después del aviso de clases nuevas, con la búsqueda sin el pack nuevo, la ficha ofrece "Anotar" sin el pack viejo. Salió de la revisión.
+
 ## Tests
 
 | Test | Qué cambio lo rompería |
 |---|---|
+| `apps/web/src/features/agenda/test/clase.test.tsx`, aviso de clases nuevas sin el pack nuevo en la búsqueda | Sacar `fechaConClasesNuevas !== null` de `puedeAnotar`, o mostrar el `pagoActual` viejo debajo del aviso |
 | `apps/api/src/lib/test/postgres.test.ts`, escape de `%` y `_` | Volver a escribir `\${caracter}` |
 | `apps/api/src/lib/test/postgres.test.ts`, comodines de ancho completo | Sacar `normalize('NFKC')`: `unaccent` vuelve comodín al `％` escrito |
 | `apps/api/src/lib/test/postgres.test.ts`, escape de `\` | Sacar la barra invertida de los caracteres que se escapan |

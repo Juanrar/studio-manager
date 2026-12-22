@@ -166,7 +166,7 @@ export function MostradorDeAsistencia({ clase }: { clase: Clase }) {
         </>
       ) : (
         <FichaParaAnotar
-          alumno={alumnoActualizado(elegido.alumno)}
+          alumno={elegido.fechaConClasesNuevas === null ? elegido.alumno : alumnoActualizado(elegido.alumno)}
           fechaSinClases={elegido.fechaSinClases}
           fechaConClasesNuevas={elegido.fechaConClasesNuevas}
           pendiente={registrar.isPending}

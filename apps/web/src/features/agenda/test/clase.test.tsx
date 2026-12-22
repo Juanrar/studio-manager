@@ -340,6 +340,57 @@ describe('/clases/:id', () => {
     expect(cuerpos).toEqual([{ alumnoId: 10, cobrar: { packId: 1, medio: 'efectivo' } }]);
   });
 
+  it('si después del aviso de clases nuevas la búsqueda no trae su pack nuevo, la ficha ofrece "Anotar" sin mostrar el pack viejo', async () => {
+    const cuerpos: RegistrarAsistenciaInput[] = [];
+    servidor.use(
+      http.post('/api/clases/50/asistencias', async ({ request }) => {
+        const cuerpo = (await request.json()) as RegistrarAsistenciaInput;
+        cuerpos.push(cuerpo);
+        if (cuerpo.cobrar === undefined) {
+          return HttpResponse.json(unaAsistenciaRegistrada({ pack: 'Pack x4' }), { status: 201 });
+        }
+        return HttpResponse.json(
+          {
+            error: 'Martina García ya tiene clases disponibles para el 2026-03-10. Anotá la asistencia sin cobrar',
+            codigo: YA_TIENE_CLASES_DISPONIBLES,
+          },
+          { status: 422 },
+        );
+      }),
+    );
+    const { usuario } = claseDeHipHop([]);
+    servidor.use(
+      http.get('/api/alumnos', () =>
+        HttpResponse.json(
+          unListadoDeAlumnos([
+            unAlumnoEnListado({
+              estadoPack: 'vigente',
+              pagoActual: { pack: 'Clase suelta', cantidadClases: 1, clasesRestantes: 0, venceEl: '2026-04-09' },
+            }),
+          ]),
+        ),
+      ),
+    );
+    const panel = await panelParaAnotar();
+
+    await buscarYElegirAMartina(usuario);
+    const cobro = await within(panel).findByRole('form', { name: 'Cobrar y anotar' });
+    await usuario.click(await within(cobro).findByRole('button', { name: 'Cobrar $1.500 y anotar' }));
+
+    const ficha = within(panel).getByRole('region', { name: 'Martina García' });
+    expect(await within(ficha).findByRole('status')).toHaveTextContent(
+      /^Ya tiene clases disponibles para el martes, 10 de marzo\. No hace falta cobrar\.$/,
+    );
+    expect(within(ficha).queryByText('Clase suelta')).toBeNull();
+    expect(within(panel).queryByRole('form', { name: 'Cobrar y anotar' })).toBeNull();
+    expect(textosDeLosBotones(ficha)).toEqual(['Elegir otro alumno', 'Anotar']);
+
+    await usuario.click(within(ficha).getByRole('button', { name: 'Anotar' }));
+
+    expect(await within(panel).findByRole('status')).toHaveTextContent(/^Se anotó a Martina García$/);
+    expect(cuerpos).toEqual([{ alumnoId: 10, cobrar: { packId: 1, medio: 'efectivo' } }, { alumnoId: 10 }]);
+  });
+
   it('si Martina pasó a tener clases mientras se le cobraba, la ficha cambia el cobro por su pack nuevo y "Anotar" la anota sin cobrar', async () => {
     const cuerpos: RegistrarAsistenciaInput[] = [];
     let compro = false;
