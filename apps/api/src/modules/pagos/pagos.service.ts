@@ -130,8 +130,12 @@ export async function resumenDePacks(alumnoIds: number[], hoy: FechaDia): Promis
 
 export type ComprasDelAlumno = { ultimaCompra: FechaDia; tienePackSinVencer: boolean };
 
-export async function comprasDeAlumnos(alumnoIds: number[], hoy: FechaDia): Promise<Map<number, ComprasDelAlumno>> {
-  const filas = await repo.listarComprasDeAlumnos(db, alumnoIds, hoy);
+export async function comprasDeAlumnos(
+  ej: Ejecutor,
+  alumnoIds: number[],
+  hoy: FechaDia,
+): Promise<Map<number, ComprasDelAlumno>> {
+  const filas = await repo.listarComprasDeAlumnos(ej, alumnoIds, hoy);
   return new Map(
     filas.map((fila) => [
       fila.alumnoId,
@@ -151,6 +155,10 @@ export async function elegirPagoParaAsistencia(
     if (usadas < cantidadClases) return { id, monto, cantidadClases };
   }
   return null;
+}
+
+export async function tienePagoConClasesPara(ej: Ejecutor, alumnoId: number, fecha: FechaDia): Promise<boolean> {
+  return repo.hayValidoConClasesLibres(ej, alumnoId, fecha);
 }
 
 function primeroElQueVenceAntes(a: repo.PagoValido, b: repo.PagoValido): number {

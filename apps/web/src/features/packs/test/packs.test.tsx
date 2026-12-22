@@ -51,6 +51,21 @@ describe('/packs', () => {
     expect(cuerpos).toEqual([]);
   });
 
+  it('una cantidad de clases o un precio fuera de tope marcan su campo y no llaman a la API', async () => {
+    const { cuerpos, usuario } = packsDelEstudio([]);
+
+    await usuario.click(await screen.findByRole('button', { name: 'Nuevo pack' }));
+    const dialogo = screen.getByRole('dialog', { name: 'Nuevo pack' });
+    await usuario.type(within(dialogo).getByLabelText('Nombre'), 'Pack enorme');
+    await usuario.type(within(dialogo).getByLabelText('Cantidad de clases'), '1001');
+    await usuario.type(within(dialogo).getByLabelText('Precio'), '1000000001');
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Guardar' }));
+
+    expect(await within(dialogo).findByText('El pack puede tener hasta 1000 clases')).toBeInTheDocument();
+    expect(within(dialogo).getByText('El precio puede ser de hasta $1.000.000.000')).toBeInTheDocument();
+    expect(cuerpos).toEqual([]);
+  });
+
   it('el error de una edición aparece una sola vez y no queda arriba de la tabla después de cancelar', async () => {
     servidor.use(http.patch('/api/packs/3', () => HttpResponse.json({ error: 'No existe el pack 3' }, { status: 404 })));
     const { usuario } = packsDelEstudio([unPack({ id: 3, nombre: 'Pack x8' })]);

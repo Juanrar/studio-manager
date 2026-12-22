@@ -5,14 +5,14 @@ import { Avatar, Aviso, Boton, Entrada, Icono, Insignia, enfoque } from '../../c
 import { ErrorDeApi, mensajeDeError } from '../../lib/api.ts';
 import { useDemorado } from '../../lib/useDemorado.ts';
 import { useAlumnos } from '../alumnos/api.ts';
-import { useAsistencias, useRegistrarAsistencia } from './api.ts';
+import { useAsistencias, useRegistrarAsistencia, yaTieneClasesDisponibles } from './api.ts';
 import { AvisoDeAnotado, type Anotado } from './AvisoDeAnotado.tsx';
 import { tieneClases, textoDelEstado } from './estadoParaAnotar.ts';
 import { FichaParaAnotar, type CobroElegido } from './FichaParaAnotar.tsx';
 
 const MAXIMO_DE_RESULTADOS = 5;
 
-type Elegido = { alumno: AlumnoEnListado; fechaSinClases: string | null };
+type Elegido = { alumno: AlumnoEnListado; fechaSinClases: string | null; fechaConClasesNuevas: string | null };
 
 function esSinClasesDisponibles(error: unknown): boolean {
   return error instanceof ErrorDeApi && error.codigo === SIN_CLASES_DISPONIBLES;
@@ -49,7 +49,12 @@ export function MostradorDeAsistencia({ clase }: { clase: Clase }) {
     buscando && !resultados.isPlaceholderData && asistencias.isSuccess ? resultados.data?.items : undefined;
   const mostrados = encontrados?.slice(0, MAXIMO_DE_RESULTADOS);
   const errorDeBusqueda = buscando && resultados.isError ? resultados.error : null;
-  const error = registrar.isError && !esSinClasesDisponibles(registrar.error) ? registrar.error : null;
+  const error =
+    registrar.isError && !esSinClasesDisponibles(registrar.error) && !yaTieneClasesDisponibles(registrar.error)
+      ? registrar.error
+      : null;
+  const alumnoActualizado = (alumno: AlumnoEnListado) =>
+    resultados.data?.items.find((encontrado) => encontrado.id === alumno.id) ?? alumno;
   const estaEnLaClase = (alumno: AlumnoEnListado) =>
     asistencias.data?.some((asistencia) => asistencia.alumno.id === alumno.id) ?? false;
 
@@ -73,7 +78,7 @@ export function MostradorDeAsistencia({ clase }: { clase: Clase }) {
 
   const elegir = (alumno: AlumnoEnListado) => {
     limpiarError();
-    setElegido({ alumno, fechaSinClases: null });
+    setElegido({ alumno, fechaSinClases: null, fechaConClasesNuevas: null });
   };
 
   const elegirOtro = () => {
@@ -90,7 +95,9 @@ export function MostradorDeAsistencia({ clase }: { clase: Clase }) {
           volverAlBuscador('');
         },
         onError: (errorDeAnotar) => {
-          if (esSinClasesDisponibles(errorDeAnotar)) setElegido({ alumno, fechaSinClases: clase.fecha });
+          if (esSinClasesDisponibles(errorDeAnotar)) {
+            setElegido({ alumno, fechaSinClases: clase.fecha, fechaConClasesNuevas: null });
+          }
         },
       },
     );
@@ -103,6 +110,11 @@ export function MostradorDeAsistencia({ clase }: { clase: Clase }) {
         onSuccess: (asistencia) => {
           setHecho(anotadoDe(asistencia, true, (hecho?.numero ?? 0) + 1));
           volverAlBuscador('');
+        },
+        onError: (errorDelCobro) => {
+          if (yaTieneClasesDisponibles(errorDelCobro)) {
+            setElegido({ alumno, fechaSinClases: null, fechaConClasesNuevas: clase.fecha });
+          }
         },
       },
     );
@@ -154,8 +166,9 @@ export function MostradorDeAsistencia({ clase }: { clase: Clase }) {
         </>
       ) : (
         <FichaParaAnotar
-          alumno={elegido.alumno}
+          alumno={elegido.fechaConClasesNuevas === null ? elegido.alumno : alumnoActualizado(elegido.alumno)}
           fechaSinClases={elegido.fechaSinClases}
+          fechaConClasesNuevas={elegido.fechaConClasesNuevas}
           pendiente={registrar.isPending}
           alVolver={elegirOtro}
           alAnotar={() => anotar(elegido.alumno)}

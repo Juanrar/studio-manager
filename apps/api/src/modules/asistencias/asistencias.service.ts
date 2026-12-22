@@ -1,5 +1,6 @@
 import {
   SIN_CLASES_DISPONIBLES,
+  YA_TIENE_CLASES_DISPONIBLES,
   type Asistencia,
   type AsistenciaParaRecepcion,
   type AsistenciaRegistrada,
@@ -13,10 +14,15 @@ import { dividirEnPartes } from '../../lib/dinero.ts';
 import { NoEncontradoError, ReglaDeNegocioError } from '../../lib/errores.ts';
 import type { FechaDia } from '../../lib/fechas.ts';
 import { esViolacionUnica } from '../../lib/postgres.ts';
-import { obtenerAlumno } from '../alumnos/alumnos.service.ts';
+import { bloquearAlumno, obtenerAlumno } from '../alumnos/alumnos.service.ts';
 import { bloquearClase } from '../clases/clases.service.ts';
 import { verificarMesAbierto } from '../liquidaciones/liquidaciones.service.ts';
-import { elegirPagoParaAsistencia, registrarPagoEn, vencimientoDeUnaCompra } from '../pagos/pagos.service.ts';
+import {
+  elegirPagoParaAsistencia,
+  registrarPagoEn,
+  tienePagoConClasesPara,
+  vencimientoDeUnaCompra,
+} from '../pagos/pagos.service.ts';
 import { porcentajeVigente } from '../profesores/profesores.service.ts';
 import * as repo from './asistencias.repository.ts';
 
@@ -63,6 +69,13 @@ export async function registrarAsistencia(
       const venceEl = vencimientoDeUnaCompra(hoy);
       if (clase.fecha > venceEl) {
         throw new ReglaDeNegocioError(`La clase es el ${clase.fecha} y el pack vencería el ${venceEl}`);
+      }
+      await bloquearAlumno(tx, alumno.id);
+      if (await tienePagoConClasesPara(tx, alumno.id, clase.fecha)) {
+        throw new ReglaDeNegocioError(
+          `${nombreCompleto} ya tiene clases disponibles para el ${clase.fecha}. Anotá la asistencia sin cobrar`,
+          YA_TIENE_CLASES_DISPONIBLES,
+        );
       }
       pago = await registrarPagoEn(tx, { alumnoId: alumno.id, ...datos.cobrar }, usuarioId, ahora, hoy);
       cobro = { monto: pago.monto, medio: datos.cobrar.medio };

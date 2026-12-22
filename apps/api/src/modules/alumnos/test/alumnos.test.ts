@@ -109,6 +109,19 @@ describe('GET /api/alumnos', () => {
     expect(porDni.items.map((a: { apellido: string }) => a.apellido)).toEqual(['Pérez']);
   });
 
+  it('busca el _ y el % como texto, sin usarlos de comodín', async () => {
+    await crear({ nombre: 'Ana_Paula', apellido: 'Gómez' });
+    await crear({ nombre: 'AnaXPaula', apellido: 'Gómez' });
+    await crear({ nombre: 'Promo', apellido: '50% Becada' });
+    await crear({ nombre: 'Promo', apellido: '500 Becada' });
+
+    const conGuionBajo = await listar('q=Ana_Paula');
+    const conPorcentaje = await listar(`q=${encodeURIComponent('50%')}`);
+
+    expect(conGuionBajo.items.map((a: { nombre: string }) => a.nombre)).toEqual(['Ana_Paula']);
+    expect(conPorcentaje.items.map((a: { apellido: string }) => a.apellido)).toEqual(['50% Becada']);
+  });
+
   it('no lista a los dados de baja salvo que se pida con incluirInactivos', async () => {
     await crear({ nombre: 'Activa', apellido: 'Alvarez' });
     const baja = (await crear({ nombre: 'Baja', apellido: 'Benitez' })).json();
@@ -140,6 +153,22 @@ describe('GET /api/alumnos', () => {
       porPagina: 2,
       vigentes: 0,
       hoy: HOY,
+    });
+  });
+
+  it('un id o una página fuera de tope responden 400 con el campo', async () => {
+    const idEnorme = await app.inject({ method: 'GET', url: '/api/alumnos/99999999999999999999', headers: { cookie } });
+    const paginaEnorme = await app.inject({ method: 'GET', url: '/api/alumnos?pagina=100001', headers: { cookie } });
+
+    expect(idEnorme.statusCode).toBe(400);
+    expect(idEnorme.json()).toEqual({
+      error: 'Datos inválidos',
+      detalles: [{ campo: 'id', mensaje: 'El id va de 1 a 9007199254740991' }],
+    });
+    expect(paginaEnorme.statusCode).toBe(400);
+    expect(paginaEnorme.json()).toEqual({
+      error: 'Datos inválidos',
+      detalles: [{ campo: 'pagina', mensaje: 'La página va de 1 a 100000' }],
     });
   });
 

@@ -51,10 +51,12 @@ El orden es horario, clases, profesor y después pagos o asistencias. Una operac
 
 Los pagos de los anotados en `actualizarClase` y `actualizarHorario`, el orden por `pago.id`, y las filas de `extenderVencimiento`, `registrarPago` y `anularPago`, se agregaron en [reglas de pagos y asistencias](reglas-de-pagos-y-asistencias.md) (2026-12-21).
 
+La segunda frase de `registrarAsistencia` y la fila de `darDeBajaPorNoComprar` se agregaron en [validaciones y carreras de la API](validaciones-y-carreras-de-la-api.md) (2026-12-22). La baja no agrega un ciclo: las demás operaciones bloquean un solo alumno, y la baja, con sus alumnos bloqueados, no espera pagos ni asistencias. El cobro en el acto tampoco: bloquea al alumno en el mismo punto del orden que antes, y la consulta nueva no bloquea.
+
 | Operación | Qué bloquea, en orden | ¿Mira si el mes está abierto? |
 |---|---|---|
 | `cerrarLiquidacion` | profesor `for update` | Sí, y lo cierra |
-| `registrarAsistencia` | clase `for update`, profesor `for key share`, pagos del alumno `for update` ordenados por id, y el alumno si se cobra en el acto | Sí |
+| `registrarAsistencia` | clase `for update`, profesor `for key share`, pagos del alumno `for update` ordenados por id, y el alumno `for update` si se cobra en el acto. Con el alumno bloqueado, vuelve a mirar sin bloquear si hay un pago con clases libres antes de cobrar | Sí |
 | `borrarAsistencia` | clase `for update`, profesor `for key share`, la asistencia al borrarla | Sí |
 | `actualizarClase`, cambio de profesor | clase `for update`, profesor anterior y después el nuevo `for key share`, asistencias de la clase | Sí, el de los dos |
 | `actualizarClase`, cambio de fecha | clase `for update`, profesor `for key share`, pagos de los anotados `for share` si la clase va hacia adelante, asistencias de la clase | No hace falta: solo toca clases de hoy en adelante |
@@ -63,6 +65,7 @@ Los pagos de los anotados en `actualizarClase` y `actualizarHorario`, el orden p
 | `extenderVencimiento` | pago `for update` | No hace falta: no toca asistencias |
 | `registrarPago` | alumno `for update`, y después inserta el pago | No hace falta: no toca asistencias |
 | `anularPago` | pago `for update`, y el alumno `for update` si el pago lo reactivó | No hace falta: rechaza un pago con asistencias |
+| `darDeBajaPorNoComprar` | los alumnos candidatos `for update` en una sola consulta ordenada por id, y después vuelve a leer sus compras sin bloquear | No hace falta: no toca asistencias |
 | `agregarPorcentaje` | profesor `for update`, asistencias desde `vigenteDesde` | No hace falta: rige desde hoy o después |
 | `crearHorario` con `claseId` | profesor `for key share` (lo toma la clave foránea al insertar el horario), clase `for update` | No hace falta: no cambia quién da la clase ni su fecha, y no toca asistencias |
 

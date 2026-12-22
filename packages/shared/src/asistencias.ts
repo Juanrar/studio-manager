@@ -1,7 +1,6 @@
 import { z } from 'zod';
+import { idSchema } from './comun.ts';
 import { MEDIOS_PAGO, type MedioPago } from './constantes.ts';
-
-const idSchema = z.number().int().positive();
 
 export const registrarAsistenciaSchema = z.object({
   alumnoId: idSchema,
@@ -14,6 +13,8 @@ export const registrarAsistenciaSchema = z.object({
 });
 
 export const SIN_CLASES_DISPONIBLES = 'SIN_CLASES_DISPONIBLES';
+
+export const YA_TIENE_CLASES_DISPONIBLES = 'YA_TIENE_CLASES_DISPONIBLES';
 
 export type RegistrarAsistenciaInput = z.infer<typeof registrarAsistenciaSchema>;
 

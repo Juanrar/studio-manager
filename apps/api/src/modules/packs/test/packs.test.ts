@@ -68,6 +68,37 @@ describe('/api/packs', () => {
     ]);
   });
 
+  it('responde 400 con el campo si la cantidad de clases o el precio pasan el tope, y acepta los topes justos', async () => {
+    const muchasClases = await crearPack(cookieAdmin, { nombre: 'Pack enorme', cantidadClases: 1001, precio: 9600 });
+    const precioAlto = await crearPack(cookieAdmin, { nombre: 'Pack caro', cantidadClases: 8, precio: 1_000_000_001 });
+    const precioGigante = await crearPack(cookieAdmin, { nombre: 'Pack gigante', cantidadClases: 8, precio: 1e19 });
+    const enElTope = await crearPack(cookieAdmin, { nombre: 'Pack tope', cantidadClases: 1000, precio: 1_000_000_000 });
+
+    expect(muchasClases.statusCode).toBe(400);
+    expect(muchasClases.json()).toEqual({
+      error: 'Datos inválidos',
+      detalles: [{ campo: 'cantidadClases', mensaje: 'El pack puede tener hasta 1000 clases' }],
+    });
+    expect(precioAlto.statusCode).toBe(400);
+    expect(precioAlto.json()).toEqual({
+      error: 'Datos inválidos',
+      detalles: [{ campo: 'precio', mensaje: 'El precio puede ser de hasta $1.000.000.000' }],
+    });
+    expect(precioGigante.statusCode).toBe(400);
+    expect(precioGigante.json()).toEqual({
+      error: 'Datos inválidos',
+      detalles: [{ campo: 'precio', mensaje: 'El precio puede ser de hasta $1.000.000.000' }],
+    });
+    expect(enElTope.statusCode).toBe(201);
+    expect(enElTope.json()).toEqual({
+      id: expect.any(Number),
+      nombre: 'Pack tope',
+      cantidadClases: 1000,
+      precio: 1_000_000_000,
+      activo: true,
+    });
+  });
+
   it('lista solo los packs activos salvo que se pida incluirInactivos', async () => {
     await crearPack(cookieAdmin, { nombre: 'Clase suelta', cantidadClases: 1, precio: 1500 });
     const viejo = (await crearPack(cookieAdmin, { nombre: 'Pack x12', cantidadClases: 12, precio: 13000 })).json();

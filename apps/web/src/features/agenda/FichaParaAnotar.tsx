@@ -21,6 +21,7 @@ const estiloBotonGrande = 'h-10 w-full justify-center text-base';
 export function FichaParaAnotar({
   alumno,
   fechaSinClases,
+  fechaConClasesNuevas,
   pendiente,
   alVolver,
   alAnotar,
@@ -28,14 +29,16 @@ export function FichaParaAnotar({
 }: {
   alumno: AlumnoEnListado;
   fechaSinClases: string | null;
+  fechaConClasesNuevas: string | null;
   pendiente: boolean;
   alVolver: () => void;
   alAnotar: () => void;
   alCobrar: (cobro: CobroElegido) => void;
 }) {
   const idNombre = useId();
-  const pago = alumno.pagoActual;
-  const puedeAnotar = fechaSinClases === null && tieneClases(alumno) && pago !== null;
+  const pago = fechaConClasesNuevas !== null && !tieneClases(alumno) ? null : alumno.pagoActual;
+  const puedeAnotar =
+    fechaConClasesNuevas !== null || (fechaSinClases === null && tieneClases(alumno) && pago !== null);
   const motivoDelCobro =
     fechaSinClases === null
       ? detalleSinClases(alumno)
@@ -59,6 +62,11 @@ export function FichaParaAnotar({
           </button>
         </div>
       </div>
+      {fechaConClasesNuevas !== null && (
+        <Aviso tipo="exito">
+          Ya tiene clases disponibles para el {formatearFechaLarga(fechaConClasesNuevas)}. No hace falta cobrar.
+        </Aviso>
+      )}
       {puedeAnotar ? (
         <PackParaAnotar pago={pago} pendiente={pendiente} alAnotar={alAnotar} />
       ) : (
@@ -68,18 +76,28 @@ export function FichaParaAnotar({
   );
 }
 
-function PackParaAnotar({ pago, pendiente, alAnotar }: { pago: PagoActual; pendiente: boolean; alAnotar: () => void }) {
+function PackParaAnotar({
+  pago,
+  pendiente,
+  alAnotar,
+}: {
+  pago: PagoActual | null;
+  pendiente: boolean;
+  alAnotar: () => void;
+}) {
   return (
     <>
-      <div className="flex flex-col gap-1.5 rounded-md border border-borde p-3">
-        <div className="flex items-center justify-between gap-2">
-          <span className="font-medium">{pago.pack}</span>
-          <span className="text-tenue">
-            <ClasesRestantes pago={pago} />
-          </span>
+      {pago !== null && (
+        <div className="flex flex-col gap-1.5 rounded-md border border-borde p-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-medium">{pago.pack}</span>
+            <span className="text-tenue">
+              <ClasesRestantes pago={pago} />
+            </span>
+          </div>
+          <span className="text-apagado">Vence el {formatearFecha(pago.venceEl)}</span>
         </div>
-        <span className="text-apagado">Vence el {formatearFecha(pago.venceEl)}</span>
-      </div>
+      )}
       <Boton className={estiloBotonGrande} disabled={pendiente} onClick={alAnotar}>
         Anotar
       </Boton>

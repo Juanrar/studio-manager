@@ -34,8 +34,7 @@ export async function crearProfesorEn(ej: Ejecutor, datos: CrearProfesorInput, h
       aliasCbu: personales.aliasCbu ?? null,
     });
   } catch (error) {
-    if (esViolacionUnica(error, 'profesor_dni_unique')) throw new ReglaDeNegocioError('Ya existe un profesor con ese DNI');
-    throw error;
+    throw traducirDniRepetido(error);
   }
   await repo.insertarPorcentaje(ej, { profesorId: id, porcentajeBp, vigenteDesde: hoy });
   return id;
@@ -57,9 +56,20 @@ export async function actualizarProfesor(
   datos: ActualizarProfesorInput,
   hoy: FechaDia,
 ): Promise<Profesor> {
-  const existe = await repo.actualizar(db, id, sinIndefinidos(datos));
+  let existe: boolean;
+  try {
+    existe = await repo.actualizar(db, id, sinIndefinidos(datos));
+  } catch (error) {
+    throw traducirDniRepetido(error);
+  }
   if (!existe) throw new NoEncontradoError(`No existe el profesor ${id}`);
   return obtenerProfesor(id, hoy);
+}
+
+function traducirDniRepetido(error: unknown): unknown {
+  return esViolacionUnica(error, 'profesor_dni_unique')
+    ? new ReglaDeNegocioError('Ya existe un profesor con ese DNI')
+    : error;
 }
 
 export async function obtenerProfesor(id: number, hoy: FechaDia): Promise<Profesor> {

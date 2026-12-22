@@ -40,6 +40,10 @@ export async function bloquear(ej: Ejecutor, id: number): Promise<{ activo: bool
   return fila ?? null;
 }
 
+export async function bloquearVarios(ej: Ejecutor, ids: number[]): Promise<void> {
+  await ej.select({ id: alumno.id }).from(alumno).where(inArray(alumno.id, ids)).orderBy(alumno.id).for('update');
+}
+
 export async function registrarCambiosDeEstado(ej: Ejecutor, cambios: NuevoCambioEstadoAlumno[]): Promise<void> {
   if (cambios.length === 0) return;
   await ej.insert(cambioEstadoAlumno).values(cambios);
@@ -62,12 +66,13 @@ export async function listarCambiosDeEstado(
 
 export async function listarActivosParaBaja(
   ej: Ejecutor,
+  entre?: number[],
 ): Promise<{ id: number; creadoEn: Date; reactivadoEn: Date | null }[]> {
   return ej
     .select({ id: alumno.id, creadoEn: alumno.creadoEn, reactivadoEn: max(cambioEstadoAlumno.registradoEn) })
     .from(alumno)
     .leftJoin(cambioEstadoAlumno, and(eq(cambioEstadoAlumno.alumnoId, alumno.id), eq(cambioEstadoAlumno.activo, true)))
-    .where(eq(alumno.activo, true))
+    .where(and(eq(alumno.activo, true), entre === undefined ? undefined : inArray(alumno.id, entre)))
     .groupBy(alumno.id)
     .orderBy(alumno.id);
 }

@@ -10,9 +10,27 @@ export type Listado<T> = {
   porPagina: number;
 };
 
+const ID_MAXIMO = Number.MAX_SAFE_INTEGER;
+const MENSAJE_DE_ID_FUERA_DE_RANGO = `El id va de 1 a ${ID_MAXIMO}`;
+
+const conTopeDeId = (numero: z.ZodNumber) =>
+  numero.int().min(1, MENSAJE_DE_ID_FUERA_DE_RANGO).max(ID_MAXIMO, MENSAJE_DE_ID_FUERA_DE_RANGO);
+
+export const idSchema = conTopeDeId(z.number());
+
+export const idEnTextoSchema = conTopeDeId(z.coerce.number());
+
+const PAGINA_MAXIMA = 100_000;
+const MENSAJE_DE_PAGINA_FUERA_DE_RANGO = `La página va de 1 a ${PAGINA_MAXIMA}`;
+
 export const listadoQuerySchema = z.object({
   q: z.string().trim().optional(),
-  pagina: z.coerce.number().int().min(1).default(1),
+  pagina: z.coerce
+    .number()
+    .int()
+    .min(1, MENSAJE_DE_PAGINA_FUERA_DE_RANGO)
+    .max(PAGINA_MAXIMA, MENSAJE_DE_PAGINA_FUERA_DE_RANGO)
+    .default(1),
   porPagina: z.coerce.number().int().min(1).max(100).default(20),
   incluirInactivos: z
     .enum(['true', 'false'])
@@ -67,7 +85,10 @@ export const dniOpcional = z
 
 export const nombreSchema = z.string().trim().min(1, 'Es obligatorio');
 
+export const PRECIO_MAXIMO = 1_000_000_000;
+
 export const precioSchema = z
   .number({ invalid_type_error: 'El precio tiene que ser un número' })
   .int('El precio es en pesos enteros, sin centavos')
-  .min(0, 'El precio no puede ser negativo');
+  .min(0, 'El precio no puede ser negativo')
+  .max(PRECIO_MAXIMO, 'El precio puede ser de hasta $1.000.000.000');

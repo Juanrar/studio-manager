@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { MENSAJE_DE_ANIO_FUERA_DE_RANGO, tieneFormatoConAnioFueraDeRango, type PersonaResumen } from './comun.ts';
+import {
+  MENSAJE_DE_ANIO_FUERA_DE_RANGO,
+  idEnTextoSchema,
+  idSchema,
+  tieneFormatoConAnioFueraDeRango,
+  type PersonaResumen,
+} from './comun.ts';
 import type { MedioPago } from './constantes.ts';
 
 const FORMATO_DE_PERIODO = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -13,11 +19,11 @@ export const periodoQuerySchema = z.object({ periodo: periodoSchema });
 
 export const detalleLiquidacionQuerySchema = z.object({
   periodo: periodoSchema,
-  profesorId: z.coerce.number().int().positive(),
+  profesorId: idEnTextoSchema,
 });
 
 export const cerrarLiquidacionSchema = z.object({
-  profesorId: z.number().int().positive(),
+  profesorId: idSchema,
   periodo: periodoSchema,
   monto: z.number().int().nonnegative(),
 });
