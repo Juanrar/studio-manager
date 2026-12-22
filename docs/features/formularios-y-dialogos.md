@@ -73,6 +73,8 @@ Corrección del plan (2026-12-21): decía "como con un teléfono vacío", pero s
 
 - [x] Test: los cuatro números de arriba dan `null`, y "11 15 5555-0000" y "11 5555-0000" siguen dando `https://wa.me/5491155550000`.
 
+La revisión de la tarea 5 encontró que ningún caso válido del test empezaba con 2: sacar el 2 o el `^` de la regla dejaba pasar el test. Se sumaron "0221 15 555-0000" y "221 555-0000" (La Plata), y "0800 222 3333" entre los que no tienen enlace.
+
 ## Tests
 
 | Test | Qué cambio lo rompería |
