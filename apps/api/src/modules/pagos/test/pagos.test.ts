@@ -13,7 +13,7 @@ import {
 } from '../../../../test/app.ts';
 import { esperarConsultasBloqueadas } from '../../../../test/bloqueos.ts';
 import { db } from '../../../db/client.ts';
-import { alumno, asistencia, cambioEstadoAlumno, pago } from '../../../db/schema.ts';
+import { alumno, asistencia, cambioEstadoAlumno, pack, pago } from '../../../db/schema.ts';
 import { levantarBaseDeTest, type BaseDeTest } from '../../../../test/db.ts';
 import {
   crearAlumnoDeTest,
@@ -29,6 +29,7 @@ let base: BaseDeTest;
 let app: FastifyInstance;
 let cookieAdmin: string;
 let cookieRecepcion: string;
+let admin: UsuarioPublico;
 let recepcion: UsuarioPublico;
 let martina: Alumno;
 let packX8: Pack;
@@ -44,7 +45,7 @@ afterAll(async () => {
 beforeEach(async () => {
   await base.limpiar();
   app = await crearAppDeTest();
-  await crearUsuarioDeTest(ADMIN);
+  admin = await crearUsuarioDeTest(ADMIN);
   recepcion = await crearUsuarioDeTest(RECEPCION);
   cookieAdmin = await loguear(app, ADMIN.email, ADMIN.password);
   cookieRecepcion = await loguear(app, RECEPCION.email, RECEPCION.password);
@@ -370,5 +371,103 @@ describe('POST /api/pagos/:id/anular', () => {
     expect(primera.json()).toMatchObject({ anulado: true, motivoAnulacion: 'Se cargó dos veces' });
     expect(segunda.statusCode).toBe(422);
     expect(segunda.json()).toEqual({ error: 'El pago ya está anulado' });
+  });
+});
+
+describe('anular el pago que reactivó a Lucía', () => {
+  const DIA_DE_LA_BAJA = new Date('2026-03-01T15:00:00Z');
+  const DIA_DE_LA_ANULACION = new Date('2026-03-11T15:00:00Z');
+  let lucia: Alumno;
+  let appDeLaAnulacion: FastifyInstance;
+  let cookieDeLaAnulacion: string;
+
+  beforeEach(async () => {
+    lucia = await crearAlumnoDeTest({ nombre: 'Lucía', apellido: 'Paz' }, new Date('2026-01-05T15:00:00Z'));
+    await actualizarAlumno(lucia.id, { activo: false }, recepcion.id, DIA_DE_LA_BAJA);
+    appDeLaAnulacion = await crearAppDeTest({ reloj: relojFijo(DIA_DE_LA_ANULACION) });
+    cookieDeLaAnulacion = await loguear(appDeLaAnulacion, ADMIN.email, ADMIN.password);
+  });
+
+  afterEach(async () => {
+    await appDeLaAnulacion.close();
+  });
+
+  async function comprar(alumnoId: number): Promise<number> {
+    const respuesta = await registrarPago({ alumnoId, packId: packX8.id, medio: 'efectivo' });
+    expect(respuesta.statusCode).toBe(201);
+    return respuesta.json().id;
+  }
+
+  function anular(pagoId: number) {
+    return appDeLaAnulacion.inject({
+      method: 'POST',
+      url: `/api/pagos/${pagoId}/anular`,
+      payload: { motivo: 'Se cargó a la alumna equivocada' },
+      headers: { cookie: cookieDeLaAnulacion },
+    });
+  }
+
+  async function estadoDe(alumnoId: number) {
+    const [fila] = await base.db.select({ activo: alumno.activo }).from(alumno).where(eq(alumno.id, alumnoId));
+    const cambios = await base.db
+      .select({ activo: cambioEstadoAlumno.activo, registradoPor: cambioEstadoAlumno.registradoPor, registradoEn: cambioEstadoAlumno.registradoEn })
+      .from(cambioEstadoAlumno)
+      .where(eq(cambioEstadoAlumno.alumnoId, alumnoId))
+      .orderBy(cambioEstadoAlumno.id);
+    return { activo: fila!.activo, cambios };
+  }
+
+  const bajaYReactivacion = () => [
+    { activo: false, registradoPor: recepcion.id, registradoEn: DIA_DE_LA_BAJA },
+    { activo: true, registradoPor: recepcion.id, registradoEn: AHORA },
+  ];
+
+  it('la deja inactiva, con el cambio de estado a nombre de quien anuló', async () => {
+    const pagoId = await comprar(lucia.id);
+
+    const respuesta = await anular(pagoId);
+
+    expect(respuesta.statusCode).toBe(200);
+    expect(await estadoDe(lucia.id)).toEqual({
+      activo: false,
+      cambios: [...bajaYReactivacion(), { activo: false, registradoPor: admin.id, registradoEn: DIA_DE_LA_ANULACION }],
+    });
+  });
+
+  it('si después compró otro pack, anular el primero la deja activa', async () => {
+    const primero = await comprar(lucia.id);
+    await comprar(lucia.id);
+
+    const respuesta = await anular(primero);
+
+    expect(respuesta.statusCode).toBe(200);
+    expect(await estadoDe(lucia.id)).toEqual({ activo: true, cambios: bajaYReactivacion() });
+  });
+
+  it('anular un pago de Martina, que ya estaba activa, no cambia su estado', async () => {
+    const pagoId = await comprar(martina.id);
+
+    const respuesta = await anular(pagoId);
+
+    expect(respuesta.statusCode).toBe(200);
+    expect(await estadoDe(martina.id)).toEqual({ activo: true, cambios: [] });
+  });
+
+  it('anular el primero mientras compra otro pack la deja activa', async () => {
+    const primero = await comprar(lucia.id);
+    let segundo: ReturnType<typeof registrarPago> | undefined;
+    let anulado: ReturnType<typeof anular> | undefined;
+
+    await db.transaction(async (test) => {
+      await test.select({ id: pack.id }).from(pack).where(eq(pack.id, packX8.id)).for('update');
+      segundo = registrarPago({ alumnoId: lucia.id, packId: packX8.id, medio: 'efectivo' });
+      await esperarConsultasBloqueadas(1);
+      anulado = anular(primero);
+      await Promise.race([anulado, esperarConsultasBloqueadas(2)]);
+    });
+
+    expect((await segundo!).statusCode).toBe(201);
+    expect((await anulado!).statusCode).toBe(200);
+    expect(await estadoDe(lucia.id)).toEqual({ activo: true, cambios: bajaYReactivacion() });
   });
 });

@@ -146,6 +146,7 @@ export const pago = pgTable(
       .references(() => usuario.id),
     anuladoEn: instante(),
     motivoAnulacion: text(),
+    reactivoAlAlumno: boolean().notNull().default(false),
   },
   (t) => [
     index('pago_alumno_idx').on(t.alumnoId, t.venceEl),

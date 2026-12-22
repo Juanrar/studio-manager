@@ -4,7 +4,7 @@ import { db, type Ejecutor } from '../../db/client.ts';
 import { dividirEnPartes } from '../../lib/dinero.ts';
 import { NoEncontradoError, ReglaDeNegocioError } from '../../lib/errores.ts';
 import { hoyEnEstudio, rangoDelPeriodo, sumarUnMes, type FechaDia, type Periodo } from '../../lib/fechas.ts';
-import { obtenerAlumno, reactivarPorCompra } from '../alumnos/alumnos.service.ts';
+import { bloquearAlumno, desactivarAlumnoBloqueado, obtenerAlumno, reactivarPorCompra } from '../alumnos/alumnos.service.ts';
 import { obtenerPack } from '../packs/packs.service.ts';
 import { estadoDelPack } from './estado-del-pack.ts';
 import * as repo from './pagos.repository.ts';
@@ -30,6 +30,7 @@ export async function registrarPagoEn(
   const pack = await obtenerPack(datos.packId);
   if (!pack.activo) throw new ReglaDeNegocioError(`El pack ${pack.nombre} ya no se vende`);
 
+  const reactivoAlAlumno = await reactivarPorCompra(ej, alumno.id, usuarioId, ahora);
   const id = await repo.insertar(ej, {
     alumnoId: alumno.id,
     packId: pack.id,
@@ -39,8 +40,8 @@ export async function registrarPagoEn(
     fecha: ahora,
     venceEl: vencimientoDeUnaCompra(hoy),
     registradoPor: usuarioId,
+    reactivoAlAlumno,
   });
-  await reactivarPorCompra(ej, alumno.id, usuarioId, ahora);
   return { id, monto: pack.precio, cantidadClases: pack.cantidadClases };
 }
 
@@ -48,7 +49,13 @@ export function vencimientoDeUnaCompra(hoy: FechaDia): FechaDia {
   return sumarUnMes(hoy);
 }
 
-export async function anularPago(id: number, motivo: string, ahora: Date, hoy: FechaDia): Promise<Pago> {
+export async function anularPago(
+  id: number,
+  motivo: string,
+  usuarioId: number,
+  ahora: Date,
+  hoy: FechaDia,
+): Promise<Pago> {
   await db.transaction(async (tx) => {
     const pago = await repo.bloquear(tx, id);
     if (pago === null) throw new NoEncontradoError(`No existe el pago ${id}`);
@@ -57,8 +64,21 @@ export async function anularPago(id: number, motivo: string, ahora: Date, hoy: F
       throw new ReglaDeNegocioError('El pago tiene asistencias registradas. Borralas antes de anularlo');
     }
     await repo.actualizar(tx, id, { anuladoEn: ahora, motivoAnulacion: motivo });
+    if (pago.reactivoAlAlumno) await deshacerLaReactivacion(tx, pago, usuarioId, ahora);
   });
   return obtenerPago(id, hoy);
+}
+
+async function deshacerLaReactivacion(
+  tx: Ejecutor,
+  pago: repo.PagoBloqueado,
+  usuarioId: number,
+  ahora: Date,
+): Promise<void> {
+  const alumno = await bloquearAlumno(tx, pago.alumnoId);
+  if (!alumno.activo) return;
+  if (await repo.hayOtroSinAnularDesde(tx, pago)) return;
+  await desactivarAlumnoBloqueado(tx, pago.alumnoId, usuarioId, ahora);
 }
 
 export async function extenderVencimiento(id: number, venceEl: FechaDia, hoy: FechaDia): Promise<Pago> {

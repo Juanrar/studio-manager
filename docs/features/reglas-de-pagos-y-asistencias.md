@@ -65,9 +65,19 @@ Hoy `reactivarPorCompra` (`apps/api/src/modules/alumnos/alumnos.service.ts:51-56
 
 Después del arreglo, el pago guarda si reactivó al alumno (columna nueva, con su migración). Anular ese pago pasa al alumno a inactivo y registra el cambio de estado a nombre de quien anuló, salvo que el alumno tenga otro pago sin anular posterior a la reactivación.
 
-- [ ] Test: Lucía, dada de baja el 1 de marzo, compra el 10 y queda activa. Anular ese pago la deja inactiva, con el cambio de estado registrado.
-- [ ] Test: si después compró otro pack, anular el primero la deja activa.
-- [ ] Test: anular un pago que no reactivó a nadie no cambia el estado.
+- [x] Test: Lucía, dada de baja el 1 de marzo, compra el 10 y queda activa. Anular ese pago la deja inactiva, con el cambio de estado registrado.
+- [x] Test: si después compró otro pack, anular el primero la deja activa.
+- [x] Test: anular un pago que no reactivó a nadie no cambia el estado.
+
+Cómo quedó. La columna es `pago.reactivo_al_alumno` (`boolean not null default false`), de la migración `0006_pago_reactivo_al_alumno`. La migración marca también los pagos viejos que reactivaron: los que tienen un cambio de estado a activo del mismo alumno, en el mismo instante y del mismo usuario, porque `reactivarPorCompra` registra el cambio con el `ahora` y el usuario del pago. Se comprobó en una base descartable con un pago que coincide, uno de otro día, uno sin cambio y uno con el cambio de otro usuario: solo el primero quedó en `true`.
+
+`registrarPagoEn` llama a `reactivarPorCompra` antes de insertar el pago, para guardar en la misma fila si reactivó. Ahora bloquea al alumno antes de insertar el pago y no después. El `insert` no bloquea pagos existentes, así que el orden de los bloqueos no cambia.
+
+`anularPago` recibe ahora el usuario que anula. Con el pago bloqueado y anulado, si el pago reactivó al alumno, bloquea al alumno (`bloquearAlumno` de `alumnos.service.ts`). Si sigue activo y no tiene otro pago sin anular con `fecha` igual o posterior a la del pago anulado, lo pasa a inactivo y registra el cambio a nombre de quien anuló (`desactivarAlumnoBloqueado`). Si ya estaba inactivo, por una baja manual o automática, no registra nada.
+
+La búsqueda del otro pago va después de bloquear al alumno. Así, si otra compra tiene al alumno bloqueado, la anulación la espera y, al seguir, ve el pago nuevo. El cuarto test no estaba en el plan y fija ese orden: la compra se frena en la clave foránea del pack después de bloquear al alumno, y la anulación espera al alumno. Se comprobó que falla (Lucía queda inactiva) si se busca el otro pago antes de bloquear al alumno. El tercer test se comprobó contra la mutación que deshace la reactivación al anular cualquier pago.
+
+- [x] Test: anular el primero mientras compra otro pack la deja activa.
 
 ## Tests
 
@@ -88,6 +98,7 @@ Después del arreglo, el pago guarda si reactivó al alumno (columna nueva, con 
 | `modules/pagos/test/pagos.test.ts`, anular el pago que reactivó | No deshacer la reactivación |
 | `modules/pagos/test/pagos.test.ts`, otra compra después | Deshacerla aunque haya otra compra |
 | `modules/pagos/test/pagos.test.ts`, pago que no reactivó | Dar de baja al anular cualquier pago |
+| `modules/pagos/test/pagos.test.ts`, anular el primero mientras compra otro pack | Buscar el otro pago antes de bloquear al alumno |
 
 ## Verificación final
 

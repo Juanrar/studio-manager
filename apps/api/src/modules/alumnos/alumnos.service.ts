@@ -48,11 +48,23 @@ export async function actualizarAlumno(
   });
 }
 
-export async function reactivarPorCompra(ej: Ejecutor, id: number, usuarioId: number, ahora: Date): Promise<void> {
+export async function reactivarPorCompra(ej: Ejecutor, id: number, usuarioId: number, ahora: Date): Promise<boolean> {
   const antes = await repo.bloquear(ej, id);
-  if (antes === null || antes.activo) return;
+  if (antes === null || antes.activo) return false;
   await repo.actualizar(ej, id, { activo: true });
   await repo.registrarCambiosDeEstado(ej, [{ alumnoId: id, activo: true, registradoPor: usuarioId, registradoEn: ahora }]);
+  return true;
+}
+
+export async function bloquearAlumno(ej: Ejecutor, id: number): Promise<{ activo: boolean }> {
+  const bloqueado = await repo.bloquear(ej, id);
+  if (bloqueado === null) throw new NoEncontradoError(`No existe el alumno ${id}`);
+  return bloqueado;
+}
+
+export async function desactivarAlumnoBloqueado(ej: Ejecutor, id: number, usuarioId: number, ahora: Date): Promise<void> {
+  await repo.actualizar(ej, id, { activo: false });
+  await repo.registrarCambiosDeEstado(ej, [{ alumnoId: id, activo: false, registradoPor: usuarioId, registradoEn: ahora }]);
 }
 
 export async function obtenerAlumno(id: number): Promise<Alumno> {

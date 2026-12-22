@@ -127,7 +127,7 @@ describe('POST /api/clases/:id/asistencias', () => {
     await pagar(claseSuelta);
     await registrar((await otraClaseDelMartes()).id, { alumnoId: martina.id });
     const anulado = await pagar(packX4);
-    await anularPago(anulado.id, 'Error de carga', AHORA, MARTES);
+    await anularPago(anulado.id, 'Error de carga', recepcion.id, AHORA, MARTES);
 
     const respuesta = await registrar(clase.id, { alumnoId: martina.id });
 

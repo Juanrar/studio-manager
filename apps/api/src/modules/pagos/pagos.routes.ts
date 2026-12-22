@@ -36,7 +36,7 @@ export async function rutasPagos(app: FastifyInstance): Promise<void> {
   app.post('/api/pagos/:id/anular', { preHandler: requerirRol('recepcion') }, async (request) => {
     const { id } = idParamSchema.parse(request.params);
     const { motivo } = anularPagoSchema.parse(request.body);
-    return anularPago(id, motivo, app.reloj(), app.hoy());
+    return anularPago(id, motivo, request.usuario!.id, app.reloj(), app.hoy());
   });
 
   app.patch('/api/pagos/:id/vencimiento', { preHandler: requerirRol('admin') }, async (request) => {
