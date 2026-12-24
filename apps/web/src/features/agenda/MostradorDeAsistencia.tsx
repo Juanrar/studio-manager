@@ -190,10 +190,10 @@ type PropsDelResultado = {
 function ResultadoParaAnotar(props: PropsDelResultado) {
   const { alumno, enLaClase, pendiente, alElegir } = props;
   const id = useId();
-  const colorDelEstado = tieneClases(alumno) ? 'text-apagado' : 'text-amber-300';
+  const colorDelEstado = tieneClases(alumno) ? 'text-apagado' : 'text-amber-800';
 
   return (
-    <li className={`flex items-center gap-2 rounded-md px-2 py-1.5 ${enLaClase ? '' : 'hover:bg-resalte'}`}>
+    <li className={`flex items-center gap-2 rounded-md px-2 py-1.5 ${enLaClase ? '' : 'hover:bg-elevado'}`}>
       <button
         type="button"
         disabled={enLaClase || pendiente}

@@ -185,7 +185,7 @@ function Indicador({ nombre, valor, detalle }: { nombre: string; valor: string; 
     <div role="group" aria-label={nombre} className="rounded-md border border-borde p-3">
       <p className="text-apagado">{nombre}</p>
       <p className="text-2xl font-semibold">{valor}</p>
-      {detalle !== undefined && <p className="text-xs text-amber-300">{detalle}</p>}
+      {detalle !== undefined && <p className="text-xs text-amber-800">{detalle}</p>}
     </div>
   );
 }

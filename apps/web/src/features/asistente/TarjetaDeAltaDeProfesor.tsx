@@ -89,7 +89,7 @@ export function TarjetaDeAltaDeProfesor({
       {darDeAlta.isError && <Aviso>{mensajeDeError(darDeAlta.error)}</Aviso>}
       {creada !== undefined ? (
         <div className="flex items-center gap-3">
-          <span className="font-medium text-green-400">Creado</span>
+          <span className="font-medium text-green-800">Creado</span>
           <Link to={creada.enlace} className={claseDeBoton('secundario')}>
             Ver ficha
           </Link>

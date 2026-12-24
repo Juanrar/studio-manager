@@ -1,5 +1,5 @@
 import { enfoque, Icono, type NombreIcono } from '../../components/ui/index.tsx';
-import { ACENTO_CLARO, DEGRADE } from './estilo.ts';
+import { ACENTO_OSCURO, DEGRADE } from './estilo.ts';
 
 type Sugerencia = { icono: NombreIcono; titulo: string; frase: string; soloAdmin: boolean };
 
@@ -31,14 +31,14 @@ export function Saludo({ nombre }: { nombre: string }) {
     <div className="flex flex-col items-center gap-3 text-center">
       <span
         className="grid size-11 place-items-center rounded-2xl text-white"
-        style={{ ...DEGRADE, boxShadow: '0 10px 36px -8px color-mix(in oklab, var(--color-acento) 75%, transparent)' }}
+        style={{ ...DEGRADE, boxShadow: '0 10px 36px -8px color-mix(in oklab, var(--color-acento) 45%, transparent)' }}
       >
         <Icono nombre="destellos" className="size-5" />
       </span>
       <p className="mt-1 text-base text-tenue">Hola, {nombre}</p>
       <h2
         className="bg-clip-text pb-1 text-[32px] leading-tight font-semibold tracking-tight text-transparent"
-        style={{ backgroundImage: `linear-gradient(90deg, var(--color-texto) 30%, ${ACENTO_CLARO})` }}
+        style={{ backgroundImage: `linear-gradient(90deg, var(--color-texto) 30%, ${ACENTO_OSCURO})` }}
       >
         ¿Por dónde empezamos?
       </h2>

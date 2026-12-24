@@ -22,7 +22,7 @@ function duracion(inicio: string, fin: string): string {
 
 function ErrorDeLaFila({ children }: { children: ReactNode }) {
   return (
-    <p role="alert" className="px-2 pt-1 text-red-400">
+    <p role="alert" className="px-2 pt-1 text-red-700">
       {children}
     </p>
   );

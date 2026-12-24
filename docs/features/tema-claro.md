@@ -52,12 +52,12 @@ Los colores, el contraste y la distribución no se prueban en jsdom. Se miran co
 
 ### Tarea 1: paleta clara y colores de estado
 
-- [ ] Cambiar en `liquidar.test.tsx` y `tablero.test.tsx` la clase esperada a `text-amber-800` y `text-red-700`; ver que fallan.
-- [ ] Valores nuevos en `index.css`, con `color-scheme: light` y el comentario del bloque al día.
-- [ ] Pasar a tonos legibles los colores fijos: insignias, `Aviso`, botón `peligro`, errores de formulario, avisos de la agenda y de la grilla, `FichaParaAnotar`, `EditarClase`, `DatosDelAlumno`, liquidaciones y las tarjetas del asistente.
-- [ ] En la grilla, el texto de las clases se mezcla con negro y no con blanco, y el anillo de la clase elegida se ve sobre blanco. Lo mismo con `ACENTO_CLARO` del asistente. El texto sobre `bg-green-500` (hoy `text-fondo`) tiene que cumplir el contraste.
-- [ ] Fondos de diálogos y ventanas en `bg-black/25` y sombras más suaves que `shadow-black/60`.
-- [ ] Capturas de todas las rutas del mapa, sin textos ilegibles. Los tests pasan.
+- [x] Cambiar en `liquidar.test.tsx` y `tablero.test.tsx` la clase esperada a `text-amber-800` y `text-red-700`; ver que fallan.
+- [x] Valores nuevos en `index.css`, con `color-scheme: light` y el comentario del bloque al día.
+- [x] Pasar a tonos legibles los colores fijos: insignias, `Aviso`, botón `peligro`, errores de formulario, avisos de la agenda y de la grilla, `FichaParaAnotar`, `EditarClase`, `DatosDelAlumno`, liquidaciones y las tarjetas del asistente.
+- [x] En la grilla, el texto de las clases se mezcla con negro y no con blanco, y el anillo de la clase elegida se ve sobre blanco. Lo mismo con `ACENTO_CLARO` del asistente. El texto sobre `bg-green-500` (hoy `text-fondo`) tiene que cumplir el contraste.
+- [x] Fondos de diálogos y ventanas en `bg-black/25` y sombras más suaves que `shadow-black/60`.
+- [x] Capturas de todas las rutas del mapa, sin textos ilegibles. Los tests pasan.
 
 ### Tarea 2: barra lateral y componentes compartidos
 

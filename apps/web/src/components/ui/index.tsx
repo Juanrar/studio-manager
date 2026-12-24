@@ -21,9 +21,9 @@ export { BuscadorDeOpciones } from './BuscadorDeOpciones.tsx';
 type VarianteBoton = 'primario' | 'secundario' | 'peligro';
 
 const estilosBoton: Record<VarianteBoton, string> = {
-  primario: 'bg-acento text-white hover:bg-acento/85',
+  primario: 'bg-acento text-white hover:brightness-90',
   secundario: 'border border-borde-fuerte bg-panel text-tenue hover:bg-resalte hover:text-texto',
-  peligro: 'border border-red-500/30 bg-red-500/15 text-red-300 hover:bg-red-500/25',
+  peligro: 'border border-red-500/30 bg-red-500/15 text-red-800 hover:bg-red-500/25',
 };
 
 export const enfoque = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acento';
@@ -79,7 +79,7 @@ export function Campo({
         {etiqueta}
       </label>
       {children(id)}
-      {error !== undefined && <p className="text-red-400">{error}</p>}
+      {error !== undefined && <p className="text-red-700">{error}</p>}
     </div>
   );
 }
@@ -122,7 +122,7 @@ export function Casilla({
 
 export function Aviso({ tipo = 'error', children }: { tipo?: 'error' | 'exito'; children: ReactNode }) {
   const estilo =
-    tipo === 'error' ? 'border-red-500/30 bg-red-500/10 text-red-300' : 'border-green-500/30 bg-green-500/10 text-green-300';
+    tipo === 'error' ? 'border-red-500/30 bg-red-500/10 text-red-800' : 'border-green-500/30 bg-green-500/10 text-green-800';
   return (
     <div role={tipo === 'error' ? 'alert' : 'status'} className={`rounded-md border px-3 py-2 ${estilo}`}>
       {children}
@@ -225,12 +225,12 @@ export function Dialogo({
   const cierreConElFondo = useCierreConElFondo(alCerrar);
   if (!abierto) return null;
   return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/60 p-4" {...cierreConElFondo}>
+    <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/25 p-4" {...cierreConElFondo}>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby={idTitulo}
-        className="w-full max-w-lg rounded-lg border border-borde-fuerte bg-panel p-5 shadow-2xl shadow-black/60"
+        className="w-full max-w-lg rounded-lg border border-borde-fuerte bg-panel p-5 shadow-2xl shadow-black/20"
         onClick={(evento) => evento.stopPropagation()}
       >
         <h2 id={idTitulo} className="mb-4 text-base font-semibold">
@@ -301,12 +301,12 @@ export function Ventana({
   const cierreConElFondo = useCierreConElFondo(alCerrar);
 
   return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/60 p-6" {...cierreConElFondo}>
+    <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/25 p-6" {...cierreConElFondo}>
       <div
         role="dialog"
         aria-modal="true"
         aria-label={etiqueta}
-        className="flex max-h-full w-full max-w-5xl flex-col rounded-lg border border-borde-fuerte bg-panel shadow-2xl shadow-black/60"
+        className="flex max-h-full w-full max-w-5xl flex-col rounded-lg border border-borde-fuerte bg-panel shadow-2xl shadow-black/20"
       >
         <div className="flex items-start gap-4 px-6 pt-5 pb-4">
           <div className="min-w-0 flex-1">{encabezado}</div>
@@ -382,12 +382,12 @@ export function Cargando() {
 export type TonoInsignia = 'gris' | 'verde' | 'rojo' | 'ambar' | 'azul' | 'violeta';
 
 const estilosInsignia: Record<TonoInsignia, string> = {
-  gris: 'bg-neutral-500/20 text-neutral-300',
-  verde: 'bg-green-500/15 text-green-300',
-  rojo: 'bg-red-500/15 text-red-300',
-  ambar: 'bg-amber-500/15 text-amber-300',
-  azul: 'bg-blue-500/15 text-blue-300',
-  violeta: 'bg-violet-500/15 text-violet-300',
+  gris: 'bg-neutral-500/20 text-neutral-700',
+  verde: 'bg-green-500/15 text-green-800',
+  rojo: 'bg-red-500/15 text-red-800',
+  ambar: 'bg-amber-500/15 text-amber-800',
+  azul: 'bg-blue-500/15 text-blue-800',
+  violeta: 'bg-violet-500/15 text-violet-800',
 };
 
 export function Insignia({ children, tono = 'gris' }: { children: ReactNode; tono?: TonoInsignia }) {

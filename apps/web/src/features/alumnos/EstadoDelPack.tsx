@@ -21,7 +21,7 @@ export function ClasesRestantes({ pago }: { pago: PagoActual }) {
     <span className="flex items-center gap-2">
       <span aria-hidden="true" className="h-1.5 w-16 overflow-hidden rounded-full bg-resalte">
         <span
-          className={`block h-full rounded-full ${pago.clasesRestantes <= 1 ? 'bg-amber-400' : 'bg-acento'}`}
+          className={`block h-full rounded-full ${pago.clasesRestantes <= 1 ? 'bg-serie-ambar' : 'bg-acento'}`}
           style={{ width: `${porcentaje}%` }}
         />
       </span>

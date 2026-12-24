@@ -85,7 +85,7 @@ function LineaDeAhora({ referencia }: { referencia: RefObject<HTMLLIElement | nu
   return (
     <li ref={referencia} className="flex items-center gap-3 py-2">
       <Insignia tono="verde">Ahora</Insignia>
-      <span aria-hidden="true" className="h-0.5 flex-1 bg-green-500" />
+      <span aria-hidden="true" className="h-0.5 flex-1 bg-green-700" />
     </li>
   );
 }
@@ -95,7 +95,7 @@ function RenglonDeGrupo({ grupo, hora }: { grupo: GrupoDeClases; hora: string | 
   const terminado = hora !== null && grupo.horaFin <= hora;
   return (
     <li
-      className={`flex gap-4 py-3 ${activo ? '-mx-3 rounded-lg bg-elevado px-3' : 'border-b border-borde last:border-b-0'} ${terminado ? 'opacity-40' : ''}`}
+      className={`flex gap-4 py-3 ${activo ? '-mx-3 rounded-lg bg-elevado px-3' : 'border-b border-borde last:border-b-0'} ${terminado ? 'text-apagado grayscale' : ''}`}
     >
       <div className="w-14 flex-none">
         <p className="text-[15px] font-semibold tabular-nums">{grupo.horaInicio}</p>

@@ -41,12 +41,12 @@ export function VistaDelMes({
                 aria-label={`${nombreDelDia(diaSemanaIso(fecha))} ${numero}, ${cantidad(delDia.length)}`}
                 onClick={() => alElegirDia(fecha)}
                 className={`flex min-w-0 flex-col gap-0.5 overflow-hidden border-r border-b border-borde p-1.5 text-left hover:bg-elevado ${
-                  fecha.slice(0, 7) === mes ? '' : 'opacity-40'
+                  fecha.slice(0, 7) === mes ? '' : 'bg-fondo'
                 }`}
               >
                 <span
                   className={`mb-0.5 grid h-5 min-w-5 place-items-center self-start rounded-full px-1 text-xs ${
-                    fecha === hoy ? 'bg-green-500 font-semibold text-fondo' : 'text-tenue'
+                    fecha === hoy ? 'bg-green-700 font-semibold text-white' : 'text-tenue'
                   }`}
                 >
                   {numero}
@@ -57,8 +57,8 @@ export function VistaDelMes({
                     return (
                       <li
                         key={clase.id}
-                        className={`flex items-center gap-1.5 truncate text-[11px] ${clase.estado === 'cancelada' ? 'line-through opacity-60' : ''}`}
-                        style={{ color: `color-mix(in oklab, ${color} 62%, white)` }}
+                        className={`flex items-center gap-1.5 truncate text-[11px] ${clase.estado === 'cancelada' ? 'line-through grayscale' : ''}`}
+                        style={{ color: `color-mix(in oklab, ${color} 55%, black)` }}
                       >
                         <span aria-hidden="true" className="size-1.5 flex-none rounded-full" style={{ backgroundColor: color }} />
                         <span className="text-apagado tabular-nums">{clase.horaInicio}</span> <span className="truncate">{clase.estilo}</span>

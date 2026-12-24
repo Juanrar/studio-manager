@@ -8,8 +8,8 @@ const VISIBLE_TRAS_EL_MOUSE_MS = 1500;
 const SALIDA_MS = 300;
 
 const TONOS = {
-  cobrado: 'border-green-500/30 bg-green-500/10 text-green-300',
-  sinCobrar: 'border-amber-500/30 bg-amber-500/10 text-amber-300',
+  cobrado: 'border-green-500/30 bg-green-500/10 text-green-800',
+  sinCobrar: 'border-amber-500/30 bg-amber-500/10 text-amber-800',
 };
 
 export function AvisoDeAnotado({ anotado, alTerminar }: { anotado: Anotado; alTerminar: () => void }) {

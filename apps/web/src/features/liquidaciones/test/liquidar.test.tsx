@@ -425,7 +425,7 @@ describe('solapa Liquidar', () => {
     await (await panelCargado()).findByRole('heading', { name: 'Iaru Speroni' });
     expect(pasos()).toEqual(['Abierta: hecho', 'Cerrada: actual', 'Pagada: pendiente']);
     expect(dato('Sueldo')).toBe('Sueldo$3.600Calculado hoy: $4.000');
-    expect(panel().getByText('Calculado hoy: $4.000')).toHaveClass('text-amber-300');
+    expect(panel().getByText('Calculado hoy: $4.000')).toHaveClass('text-amber-800');
     expect(panel().queryByRole('button', { name: 'Cerrar liquidación' })).not.toBeInTheDocument();
 
     await usuario.click(panel().getByRole('button', { name: 'Marcar como pagada' }));

@@ -92,12 +92,12 @@ export function Layout({ usuario, children }: { usuario: UsuarioPublico; childre
         <Marca />
       </header>
       {menu.abierto && (
-        <div aria-hidden="true" className="fixed inset-0 z-30 bg-black/60 md:hidden" onClick={menu.cerrar} />
+        <div aria-hidden="true" className="fixed inset-0 z-30 bg-black/25 md:hidden" onClick={menu.cerrar} />
       )}
       <aside
         id={idMenu}
         className={`fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] flex-col gap-1 overflow-y-auto border-r border-borde-fuerte bg-fondo p-2 transition-[translate,visibility] duration-200 md:visible md:static md:z-auto md:w-56 md:max-w-none md:translate-x-0 md:overflow-visible md:border-r-0 md:pt-3 md:transition-none ${
-          menu.abierto ? 'visible translate-x-0 shadow-2xl shadow-black/60' : 'invisible -translate-x-full'
+          menu.abierto ? 'visible translate-x-0 shadow-2xl shadow-black/20' : 'invisible -translate-x-full'
         }`}
       >
         <div className="flex items-center justify-between">

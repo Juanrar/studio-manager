@@ -368,7 +368,7 @@ export function GrillaPage() {
                   ir({ vista: opcion.id, fecha: fechaValida(parametros.get('fecha')) });
                 }}
                 className={`h-7 rounded-md px-3.5 font-medium ${
-                  vista === opcion.id ? 'bg-resalte text-texto shadow-sm shadow-black/40' : 'text-apagado hover:text-texto'
+                  vista === opcion.id ? 'bg-resalte text-texto shadow-sm shadow-black/15' : 'text-apagado hover:text-texto'
                 }`}
               >
                 {opcion.texto}
@@ -386,7 +386,7 @@ export function GrillaPage() {
               aria-label={volver}
               title={volver}
               onClick={() => ir({})}
-              className="flex h-8 items-center gap-1.5 rounded-md bg-acento-fondo px-2.5 font-medium text-acento hover:brightness-125 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acento"
+              className="flex h-8 items-center gap-1.5 rounded-md bg-acento/8 px-2.5 font-medium text-acento hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acento"
             >
               <Icono nombre="historial" />
               <span className="hidden xl:inline">{volver}</span>

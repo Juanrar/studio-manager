@@ -80,7 +80,7 @@ export function ListaDeProfesores({
                 >
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{apellidoYNombre(fila)}</span>
-                    <span className="text-xs text-apagado">{formatearPesos(sueldoDe(fila))}</span>
+                    <span className="text-xs text-tenue">{formatearPesos(sueldoDe(fila))}</span>
                   </span>
                   {datoDe(fila)}
                 </button>

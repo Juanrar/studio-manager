@@ -2,7 +2,7 @@
 
 /*
   Colores y tipografía de la app. Se usan como clases de Tailwind: bg-panel, text-tenue, border-borde.
-  Por ahora la app es solo oscura; color-scheme oscurece también los controles nativos (fechas, selects, scroll).
+  La app es solo clara; color-scheme aclara también los controles nativos (fechas, selects, scroll).
 */
 @theme {
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
@@ -10,23 +10,24 @@
   --text-sm: 0.8125rem;
   --text-sm--line-height: 1.25rem;
 
-  --color-fondo: #141414; /* página y barra lateral */
-  --color-panel: #1b1b1b; /* tarjeta de contenido, ventana de la ficha y diálogos */
-  --color-elevado: #222222; /* entradas y filas al pasar el mouse */
-  --color-resalte: #2c2c2c; /* opción activa del menú y botones al pasar el mouse */
-  --color-borde: #262626; /* líneas entre celdas */
-  --color-borde-fuerte: #333333; /* bordes de tarjetas, botones y entradas */
-  --color-texto: #ebebeb;
-  --color-tenue: #b3b3b3; /* texto secundario */
-  --color-apagado: #818181; /* etiquetas, encabezados de columna y ayudas */
-  --color-acento: #4a86f7;
-  --color-acento-fondo: #172a4d; /* fila elegida */
-  --color-serie-verde: oklch(72.3% 0.219 149.579); /* porciones de gráficos */
-  --color-serie-ambar: oklch(76.9% 0.188 70.08);
+  --color-fondo: #f5f5f7; /* página */
+  --color-lateral: #ebebee; /* barra lateral */
+  --color-panel: #ffffff; /* superficies, ventana de la ficha y diálogos */
+  --color-elevado: #f2f2f5; /* entradas, bloques destacados y filas al pasar el mouse */
+  --color-resalte: #e4e4e8; /* opción elegida, botones al pasar el mouse y fondo de un medidor */
+  --color-borde: #ececef; /* líneas entre filas y celdas */
+  --color-borde-fuerte: #d5d5da; /* bordes de tarjetas, botones y entradas */
+  --color-texto: #1d1d1f;
+  --color-tenue: #5f5f65; /* texto secundario; el único gris legible sobre resalte */
+  --color-apagado: #6a6a70; /* etiquetas, encabezados de columna y ayudas */
+  --color-acento: #0a66e0;
+  --color-acento-fondo: #e1ecfd; /* fila elegida */
+  --color-serie-verde: #2b9a5c; /* porciones de gráficos */
+  --color-serie-ambar: #e09100; /* porciones de gráficos y medidores */
 }
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
   accent-color: var(--color-acento);
 }
 

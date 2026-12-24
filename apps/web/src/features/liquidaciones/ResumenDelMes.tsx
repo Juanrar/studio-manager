@@ -107,7 +107,7 @@ function Indicador({
   return (
     <div role="group" aria-label={nombre} className="rounded-md border border-borde p-3">
       <p className="text-apagado">{nombre}</p>
-      <p className={`text-2xl font-semibold ${negativo ? 'text-red-400' : ''}`}>{valor}</p>
+      <p className={`text-2xl font-semibold ${negativo ? 'text-red-700' : ''}`}>{valor}</p>
       {detalle !== undefined && <p className="text-tenue">{detalle}</p>}
       <p className="text-xs text-apagado">
         <span className="font-medium text-tenue">{variacion(actual, anterior)}</span> contra el mes anterior
@@ -186,7 +186,7 @@ function Ranking({ profesores }: { profesores: FilaDelRanking[] }) {
               <Celda>{variacion(fila.asistencias, fila.asistenciasMesAnterior)}</Celda>
               <Celda>
                 {formatearPesos(sueldoDe(fila))}
-                {textoCalculadoHoy !== null && <span className="block text-xs text-amber-300">{textoCalculadoHoy}</span>}
+                {textoCalculadoHoy !== null && <span className="block text-xs text-amber-800">{textoCalculadoHoy}</span>}
               </Celda>
             </tr>
           );
@@ -197,9 +197,9 @@ function Ranking({ profesores }: { profesores: FilaDelRanking[] }) {
 }
 
 const PUNTOS_DE_ESTADO = {
-  verde: 'bg-green-500',
-  ambar: 'bg-amber-500',
-  rojo: 'bg-red-500',
+  verde: 'bg-green-600',
+  ambar: 'bg-amber-600',
+  rojo: 'bg-red-600',
   neutro: 'bg-apagado',
 } as const;
 

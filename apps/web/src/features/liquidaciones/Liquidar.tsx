@@ -91,7 +91,7 @@ function LiquidacionDelProfesor({ fila, periodo }: { fila: FilaDelRanking; perio
       {pagar.isError && <Aviso>{mensajeDeError(pagar.error)}</Aviso>}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Dato nombre="Sueldo" valor={formatearPesos(sueldo)} grande>
-          {textoCalculadoHoy !== null && <p className="text-xs text-amber-300">{textoCalculadoHoy}</p>}
+          {textoCalculadoHoy !== null && <p className="text-xs text-amber-800">{textoCalculadoHoy}</p>}
         </Dato>
         <Dato nombre="Clases dictadas" valor={ficha.data === undefined ? SIN_DATO : String(ficha.data.clasesDictadas)} />
         <Dato nombre="Porcentaje" valor={porcentajeBp === null ? SIN_DATO : formatearPorcentaje(porcentajeBp)} />

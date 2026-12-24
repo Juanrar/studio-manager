@@ -92,7 +92,7 @@ function Resplandor({ visible }: { visible: boolean }) {
         className="mt-[8%] h-80 w-[640px] max-w-full rounded-full blur-3xl"
         style={{
           background:
-            'radial-gradient(closest-side, color-mix(in oklab, var(--color-acento) 38%, transparent), transparent)',
+            'radial-gradient(closest-side, color-mix(in oklab, var(--color-acento) 12%, transparent), transparent)',
         }}
       />
     </div>

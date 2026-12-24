@@ -49,7 +49,7 @@ export function TarjetaDePropuesta({
       {mutacion.isError && <Aviso>{mensajeDeError(mutacion.error)}</Aviso>}
       {creada !== undefined ? (
         <div className="flex items-center gap-3">
-          <span className="font-medium text-green-400">Creada</span>
+          <span className="font-medium text-green-800">Creada</span>
           <Link to={creada.enlace} className={claseDeBoton('secundario')}>
             Ver en la grilla
           </Link>

@@ -9,7 +9,7 @@ import type { Fantasma } from './useArrastre.ts';
 
 const SANGRIA = 10;
 
-const colorDeTexto = (color: string) => `color-mix(in oklab, ${color} 62%, white)`;
+const colorDeTexto = (color: string) => `color-mix(in oklab, ${color} 55%, black)`;
 const colorDeFondo = (color: string) => `color-mix(in oklab, ${color} 17%, var(--color-panel))`;
 
 export function nombreDeLaClase(clase: Clase): string {
@@ -181,10 +181,10 @@ function ClaseEnLaGrilla({
   const arrastrable = !soloLectura && editable && !cancelada;
   const resaltaAlPasar = !soloLectura || enlace !== undefined;
   const clasesDeEstilo = `absolute overflow-hidden rounded py-1 pr-1.5 pl-2.5 text-xs leading-snug ${
-    cancelada ? 'line-through opacity-50 hover:opacity-80' : resaltaAlPasar ? 'hover:brightness-125' : ''
+    cancelada ? 'line-through grayscale hover:grayscale-0' : resaltaAlPasar ? 'hover:brightness-95' : ''
   } ${arrastrable ? 'cursor-grab touch-none active:cursor-grabbing' : !soloLectura && editable ? 'cursor-pointer' : ''} ${
     enlace === undefined ? '' : 'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-acento'
-  } ${atenuada ? 'opacity-30' : ''} ${elegida ? 'ring-1 ring-white/50' : ''}`;
+  } ${atenuada ? 'opacity-30' : ''} ${elegida ? 'outline-2 outline-acento' : ''}`;
   const estilo = {
     top: (inicio - inicioDelRango) * PX_POR_MINUTO + 1,
     height: alto,
@@ -198,7 +198,7 @@ function ClaseEnLaGrilla({
   const contenido = (
     <>
       {clase.tieneCambios && !cancelada && (
-        <span title="Cambio solo de esta semana" className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-amber-400" />
+        <span title="Cambio solo de esta semana" className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-amber-600" />
       )}
       <p className="truncate font-medium">{clase.estilo}</p>
       {alto >= 34 && (
@@ -207,7 +207,7 @@ function ClaseEnLaGrilla({
           {ancha && ` · ${clase.nivel ?? ''} · ${profesor}`}
         </p>
       )}
-      {!ancha && alto >= 64 && <p className="truncate opacity-70">{profesor}</p>}
+      {!ancha && alto >= 64 && <p className="truncate opacity-80">{profesor}</p>}
       {arrastrable && alEstirar && <div onPointerDown={alEstirar} className="absolute inset-x-0 bottom-0 h-2 cursor-ns-resize" />}
     </>
   );
@@ -239,8 +239,8 @@ function LineaDeAhora() {
   if (minutos < INICIO_GRILLA || minutos > FIN_GRILLA) return null;
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 z-40" style={{ top: (minutos - INICIO_GRILLA) * PX_POR_MINUTO }}>
-      <span className="absolute -top-[3.5px] -left-1 size-2 rounded-full bg-green-500" />
-      <div className="h-px bg-green-500" />
+      <span className="absolute -top-[3.5px] -left-1 size-2 rounded-full bg-green-700" />
+      <div className="h-px bg-green-700" />
     </div>
   );
 }
@@ -251,7 +251,7 @@ function EtiquetaDeAhora() {
   return (
     <span
       aria-hidden="true"
-      className="absolute right-1 z-10 -translate-y-1/2 rounded bg-green-500 px-1 text-[11px] font-semibold text-fondo tabular-nums"
+      className="absolute right-1 z-10 -translate-y-1/2 rounded bg-green-700 px-1 text-[11px] font-semibold text-white tabular-nums"
       style={{ top: (minutos - INICIO_GRILLA) * PX_POR_MINUTO }}
     >
       {aHora(minutos)}
