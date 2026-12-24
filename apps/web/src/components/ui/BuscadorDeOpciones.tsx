@@ -105,7 +105,7 @@ export function BuscadorDeOpciones({ opciones, valor, textoDelValor, alElegir, e
         onFocus={alEnfocar}
         onChange={alEscribir}
         onKeyDown={alTeclear}
-        className="w-full rounded-md border border-borde-fuerte bg-elevado py-1.5 pl-8 pr-2.5 text-texto placeholder:text-apagado focus:border-acento focus:outline-none focus:ring-1 focus:ring-acento"
+        className="w-full rounded-lg border border-borde-fuerte bg-panel py-1.5 pl-8 pr-2.5 text-texto placeholder:text-apagado focus:border-acento focus:outline-none focus:ring-1 focus:ring-acento"
       />
       {abierta && (
         <ul

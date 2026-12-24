@@ -1,7 +1,7 @@
 import type { PointerEvent, RefObject } from 'react';
 import { Link } from 'react-router';
 import { diaSemanaIso, horaEnEstudio, type Clase } from '@studio/shared';
-import { colorDeNombre } from '../../components/ui/index.tsx';
+import { colorDeNombre, superficie } from '../../components/ui/index.tsx';
 import { abreviaturaDelDia, nombreDelDia } from '../../lib/formato.ts';
 import { acomodarEnCascada, type Lugar } from './cascada.ts';
 import { FIN_GRILLA, INICIO_GRILLA, PX_POR_MINUTO, aHora, aMinutos } from './minutos.ts';
@@ -52,7 +52,7 @@ export function VistaDeSemana({ fechas, clases, hoy, interacciones, incrustada, 
   const horasConEtiqueta = horas.filter((minutos) => ahora === null || Math.abs(minutos - ahora) >= 15);
 
   return (
-    <div className={incrustada ? 'flex flex-col' : '-m-4 flex h-[calc(100%+2rem)] flex-col'}>
+    <div className={`isolate flex flex-col ${incrustada ? '' : `${superficie} h-full overflow-hidden`}`}>
       <div className="grid flex-none grid-cols-[64px_minmax(0,1fr)] border-b border-borde">
         <div />
         <div className="grid" style={columnas}>
@@ -63,7 +63,7 @@ export function VistaDeSemana({ fechas, clases, hoy, interacciones, incrustada, 
               className={`py-2.5 text-center ${fecha === hoy ? 'font-semibold text-texto' : 'text-apagado'}`}
             >
               {ancha ? nombreDelDia(diaSemanaIso(fecha)) : abreviaturaDelDia(diaSemanaIso(fecha))}
-              <span className="ml-1.5">{Number(fecha.slice(8))}</span>
+              <span className={ancha ? 'ml-1.5' : 'block sm:ml-1.5 sm:inline'}>{Number(fecha.slice(8))}</span>
             </div>
           ))}
         </div>
@@ -181,19 +181,24 @@ function ClaseEnLaGrilla({
   const arrastrable = !soloLectura && editable && !cancelada;
   const resaltaAlPasar = !soloLectura || enlace !== undefined;
   const clasesDeEstilo = `absolute overflow-hidden rounded py-1 pr-1.5 pl-2.5 text-xs leading-snug ${
-    cancelada ? 'line-through grayscale hover:grayscale-0' : resaltaAlPasar ? 'hover:brightness-95' : ''
-  } ${arrastrable ? 'cursor-grab touch-none active:cursor-grabbing' : !soloLectura && editable ? 'cursor-pointer' : ''} ${
+    cancelada ? 'border border-dashed border-borde-fuerte line-through' : ''
+  } ${resaltaAlPasar ? 'hover:brightness-95' : ''} ${arrastrable ? 'cursor-grab touch-none active:cursor-grabbing' : !soloLectura && editable ? 'cursor-pointer' : ''} ${
     enlace === undefined ? '' : 'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-acento'
   } ${atenuada ? 'opacity-30' : ''} ${elegida ? 'outline-2 outline-acento' : ''}`;
+  const sombras = [
+    ...(cancelada ? [] : [`inset 3px 0 0 ${color}`]),
+    ...(lugar.sangria > 0 ? ['0 0 0 1px var(--color-panel)'] : []),
+  ];
+  const atenuado = cancelada ? '' : 'opacity-80';
   const estilo = {
     top: (inicio - inicioDelRango) * PX_POR_MINUTO + 1,
     height: alto,
     left: `calc(${corrimiento}px + (100% - ${corrimiento}px) * ${lugar.carril / lugar.carriles} + 2px)`,
     width: `calc((100% - ${corrimiento}px) / ${lugar.carriles} - 4px)`,
     zIndex: lugar.sangria + 1,
-    backgroundColor: colorDeFondo(color),
-    color: colorDeTexto(color),
-    boxShadow: `inset 3px 0 0 ${color}${lugar.sangria > 0 ? ', 0 0 0 1px var(--color-panel)' : ''}`,
+    backgroundColor: cancelada ? 'var(--color-panel)' : colorDeFondo(color),
+    color: cancelada ? 'var(--color-tenue)' : colorDeTexto(color),
+    boxShadow: sombras.join(', '),
   };
   const contenido = (
     <>
@@ -202,12 +207,12 @@ function ClaseEnLaGrilla({
       )}
       <p className="truncate font-medium">{clase.estilo}</p>
       {alto >= 34 && (
-        <p className="truncate tabular-nums opacity-80">
+        <p className={`truncate tabular-nums ${atenuado}`}>
           {clase.horaInicio} - {clase.horaFin}
           {ancha && ` · ${clase.nivel ?? ''} · ${profesor}`}
         </p>
       )}
-      {!ancha && alto >= 64 && <p className="truncate opacity-80">{profesor}</p>}
+      {!ancha && alto >= 64 && <p className={`truncate ${atenuado}`}>{profesor}</p>}
       {arrastrable && alEstirar && <div onPointerDown={alEstirar} className="absolute inset-x-0 bottom-0 h-2 cursor-ns-resize" />}
     </>
   );

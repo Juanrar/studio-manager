@@ -11,6 +11,7 @@ import {
   Insignia,
   Pagina,
   Pestanas,
+  superficie,
   type NombreIcono,
   type Pestana,
 } from '../../components/ui/index.tsx';
@@ -54,8 +55,8 @@ function Ficha({ profesor }: { profesor: Profesor }) {
 
   return (
     <Pagina titulo={nombre} volverA={VOLVER}>
-      <div className="-m-4">
-        <div className="flex items-center gap-3.5 px-6 pt-5 pb-3">
+      <div className="-mx-4 md:-mx-6">
+        <div className="flex items-center gap-3.5 px-4 pt-1 pb-3 md:px-6">
           <Avatar nombre={profesor.nombre} grande />
           <div className="min-w-0">
             <h2 className="truncate text-lg font-semibold">{nombre}</h2>
@@ -77,7 +78,7 @@ function Ficha({ profesor }: { profesor: Profesor }) {
           {pestana === 'horario' && <HorarioDelProfesor profesorId={profesor.id} />}
           {pestana === 'datos' && <Datos profesor={profesor} />}
           {pestana === 'porcentajes' && (
-            <div className="max-w-xl p-4">
+            <div className={`${superficie} mx-4 mt-4 max-w-xl p-4 md:mx-6`}>
               <HistorialDePorcentajes profesorId={profesor.id} />
             </div>
           )}
@@ -99,7 +100,7 @@ function Datos({ profesor }: { profesor: Profesor }) {
   ];
 
   return (
-    <div className="flex flex-col gap-3 p-4">
+    <div className="flex flex-col gap-3 px-4 pt-4 md:px-6">
       <div className="flex justify-end gap-2">
         <Boton variante="secundario" onClick={() => setEditando(true)}>
           Editar
@@ -115,7 +116,7 @@ function Datos({ profesor }: { profesor: Profesor }) {
 
       {actualizar.isError && <Aviso>{mensajeDeError(actualizar.error)}</Aviso>}
 
-      <dl>
+      <dl className={`${superficie} p-2`}>
         {campos.map(([icono, etiqueta, valor]) => (
           <div
             key={etiqueta}

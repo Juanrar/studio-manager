@@ -3,30 +3,30 @@ import { NavLink, useNavigate } from 'react-router';
 import type { Rol, UsuarioPublico } from '@studio/shared';
 import { useLogout } from '../features/auth/api.ts';
 import { NOMBRES_ROL } from '../lib/formato.ts';
-import { BotonIcono, Icono, type NombreIcono } from './ui/index.tsx';
+import { BotonIcono, Icono, enfoque, type NombreIcono } from './ui/index.tsx';
 
-type Opcion = { ruta: string; texto: string; icono: NombreIcono };
+type Opcion = { ruta: string; texto: string; icono: NombreIcono; color: string };
 
 const SECCIONES: { titulo: string; rol: Rol; opciones: Opcion[] }[] = [
   {
     titulo: 'Recepción',
     rol: 'recepcion',
     opciones: [
-      { ruta: '/agenda', texto: 'Agenda', icono: 'agenda' },
-      { ruta: '/grilla', texto: 'Grilla', icono: 'grilla' },
-      { ruta: '/alumnos', texto: 'Alumnos', icono: 'alumnos' },
-      { ruta: '/asistente', texto: 'Asistente', icono: 'asistente' },
+      { ruta: '/agenda', texto: 'Agenda', icono: 'agenda', color: '#e5484d' },
+      { ruta: '/grilla', texto: 'Grilla', icono: 'grilla', color: '#8e4ec6' },
+      { ruta: '/alumnos', texto: 'Alumnos', icono: 'alumnos', color: '#0a7cff' },
+      { ruta: '/asistente', texto: 'Asistente', icono: 'asistente', color: '#12a594' },
     ],
   },
   {
     titulo: 'Administración',
     rol: 'admin',
     opciones: [
-      { ruta: '/packs', texto: 'Packs', icono: 'packs' },
-      { ruta: '/profesores', texto: 'Profesores', icono: 'profesores' },
-      { ruta: '/horarios', texto: 'Horarios', icono: 'horarios' },
-      { ruta: '/usuarios', texto: 'Usuarios', icono: 'usuarios' },
-      { ruta: '/liquidaciones', texto: 'Liquidaciones', icono: 'liquidaciones' },
+      { ruta: '/packs', texto: 'Packs', icono: 'packs', color: '#f76b15' },
+      { ruta: '/profesores', texto: 'Profesores', icono: 'profesores', color: '#3e63dd' },
+      { ruta: '/horarios', texto: 'Horarios', icono: 'horarios', color: '#6e6e73' },
+      { ruta: '/usuarios', texto: 'Usuarios', icono: 'usuarios', color: '#6e6e73' },
+      { ruta: '/liquidaciones', texto: 'Liquidaciones', icono: 'liquidaciones', color: '#2b9a5c' },
     ],
   },
 ];
@@ -96,7 +96,7 @@ export function Layout({ usuario, children }: { usuario: UsuarioPublico; childre
       )}
       <aside
         id={idMenu}
-        className={`fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] flex-col gap-1 overflow-y-auto border-r border-borde-fuerte bg-fondo p-2 transition-[translate,visibility] duration-200 md:visible md:static md:z-auto md:w-56 md:max-w-none md:translate-x-0 md:overflow-visible md:border-r-0 md:pt-3 md:transition-none ${
+        className={`fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] flex-col gap-1 overflow-y-auto bg-lateral px-2.5 py-3 transition-[translate,visibility] duration-200 motion-reduce:transition-none md:visible md:static md:z-auto md:w-58 md:flex-none md:translate-x-0 md:pt-4 md:transition-none ${
           menu.abierto ? 'visible translate-x-0 shadow-2xl shadow-black/20' : 'invisible -translate-x-full'
         }`}
       >
@@ -113,24 +113,30 @@ export function Layout({ usuario, children }: { usuario: UsuarioPublico; childre
         <nav aria-label="Menú" className="flex flex-col gap-0.5">
           {secciones.map((seccion) => (
             <div key={seccion.titulo} className="contents">
-              <p className="px-2 pt-4 pb-1 text-xs font-semibold text-apagado">{seccion.titulo}</p>
+              <p className="px-2 pt-4 pb-1 text-[11px] font-semibold text-apagado">{seccion.titulo}</p>
               {seccion.opciones.map((opcion) => (
                 <NavLink
                   key={opcion.ruta}
                   to={opcion.ruta}
                   onClick={menu.cerrar}
                   className={({ isActive }) =>
-                    `flex h-10 items-center gap-3 rounded-md px-2 font-medium md:h-7 md:gap-2 ${isActive ? 'bg-resalte text-texto' : 'text-tenue hover:bg-elevado hover:text-texto'}`
+                    `flex h-11 flex-none items-center gap-2.5 rounded-[7px] px-2 md:h-8 ${enfoque} ${isActive ? 'bg-acento font-medium text-white' : 'hover:bg-black/5 active:bg-black/8'}`
                   }
                 >
-                  <Icono nombre={opcion.icono} />
+                  <span
+                    aria-hidden="true"
+                    className="grid size-[21px] flex-none place-items-center rounded-md text-white"
+                    style={{ backgroundColor: opcion.color }}
+                  >
+                    <Icono nombre={opcion.icono} className="size-3.5" />
+                  </span>
                   {opcion.texto}
                 </NavLink>
               ))}
             </div>
           ))}
         </nav>
-        <div className="mt-auto flex items-center gap-2 border-t border-borde px-2 pt-2">
+        <div className="mt-auto flex items-center gap-2 pt-3 pl-2">
           <div className="min-w-0 flex-1">
             <p className="truncate font-medium">{usuario.nombre}</p>
             <p className="text-xs text-apagado">{NOMBRES_ROL[usuario.rol]}</p>
@@ -142,7 +148,7 @@ export function Layout({ usuario, children }: { usuario: UsuarioPublico; childre
           />
         </div>
       </aside>
-      <main className="relative m-2 mt-0 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg border border-borde-fuerte bg-panel md:m-3 md:ml-0">
+      <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         {children}
       </main>
     </div>

@@ -11,6 +11,7 @@ import {
   Insignia,
   Pagina,
   colorDeNombre,
+  superficie,
 } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
 import { fechaValida } from '../../lib/direccion.ts';
@@ -56,7 +57,7 @@ export function AgendaPage() {
         <p className="text-apagado">No hay clases este día.</p>
       )}
       {agenda.data && agenda.data.items.length > 0 && (
-        <ol aria-label="Clases del día">
+        <ol aria-label="Clases del día" className={`${superficie} px-4 py-1`}>
           {renglonesDelDia(agruparPorHora(agenda.data.items), hora, lineaDeAhora)}
         </ol>
       )}

@@ -194,7 +194,7 @@ export function SelectorDeHora({ valor, alCambiar, etiqueta, id }: Props) {
       <div
         ref={raiz}
         onBlur={alPerderElFoco}
-        className={`inline-flex items-center overflow-hidden rounded-md border bg-elevado focus-within:border-acento focus-within:ring-1 focus-within:ring-acento ${malEscrita ? 'border-red-600' : 'border-borde-fuerte'}`}
+        className={`inline-flex items-center overflow-hidden rounded-lg border bg-panel focus-within:border-acento focus-within:ring-1 focus-within:ring-acento ${malEscrita ? 'border-red-600' : 'border-borde-fuerte'}`}
       >
         <input
           ref={entrada}

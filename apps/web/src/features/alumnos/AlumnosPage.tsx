@@ -22,16 +22,7 @@ import { AlumnoForm } from './AlumnoForm.tsx';
 import { useAlumnos, useCrearAlumno } from './api.ts';
 import { ClasesRestantes, EstadoDelAlumno } from './EstadoDelPack.tsx';
 
-const COLUMNAS = [
-  { texto: 'Alumno', icono: 'persona' },
-  { texto: 'Estado', icono: 'progreso' },
-  { texto: 'Pack', icono: 'packs' },
-  { texto: 'Clases restantes', icono: 'pila' },
-  { texto: 'Vence', icono: 'calendario' },
-  { texto: 'Teléfono', icono: 'telefono' },
-  { texto: 'DNI', icono: 'documento' },
-  { texto: 'Última clase', icono: 'historial' },
-] as const;
+const COLUMNAS = ['Alumno', 'Estado', 'Pack', 'Clases restantes', 'Vence', 'Teléfono', 'DNI', 'Última clase'];
 
 export function AlumnosPage() {
   const [texto, setTexto] = useState('');

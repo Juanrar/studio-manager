@@ -19,10 +19,10 @@ Pedido del estudio, 2026-12-24. Se probaron tres variantes de la pantalla de Alu
 | `fondo` | `#f5f5f7` | página |
 | `lateral` | `#ebebee` | barra lateral |
 | `panel` | `#ffffff` | superficies, diálogos |
-| `elevado` | `#f2f2f5` | fila o tarjeta al pasar el mouse, bloque destacado |
-| `resalte` | `#e4e4e8` | opción elegida, botón al pasar el mouse, fondo de un medidor |
+| `elevado` | `#f2f2f5` | fila al pasar el mouse, bloque destacado dentro de una superficie |
+| `resalte` | `#e4e4e8` | opción elegida, botón secundario, fondo de un medidor |
 | `borde` | `#ececef` | línea entre filas |
-| `borde-fuerte` | `#d5d5da` | borde de entradas |
+| `borde-fuerte` | `#d5d5da` | borde de entradas, línea de las solapas, menús flotantes |
 | `texto` | `#1d1d1f` | |
 | `tenue` | `#5f5f65` | texto secundario |
 | `apagado` | `#6a6a70` | etiquetas y ayudas |
@@ -34,7 +34,7 @@ Pedido del estudio, 2026-12-24. Se probaron tres variantes de la pantalla de Alu
 ## Restricciones
 
 - No cambia ningún texto, ruta, rol ni pedido a la API.
-- Todo texto tiene contraste de 4,5:1 o más sobre su fondo. Los textos de estado usan los tonos 700 u 800 de Tailwind (`text-green-800`, `text-red-700`, `text-amber-800`), no los 200 a 400 del tema oscuro.
+- Todo texto tiene contraste de 4,5:1 o más sobre su fondo. Los textos de estado usan los tonos 700 u 800 de Tailwind (`text-green-800`, `text-red-700`, `text-amber-800`), no los 200 a 400 del tema oscuro. La excepción es la inicial del avatar: es decorativa (`aria-hidden`) y lleva el nombre al lado.
 - Una animación nueva dura menos de 300 ms, usa solo `transform` y `opacity`, y con `prefers-reduced-motion` queda sin movimiento.
 - El prototipo no se commitea y se borra al cerrar la feature.
 
@@ -43,7 +43,7 @@ Pedido del estudio, 2026-12-24. Se probaron tres variantes de la pantalla de Alu
 | Test | Qué lo rompe |
 |---|---|
 | `liquidar.test.tsx`: "Calculado hoy" se ve en ámbar | Que el aviso pierda el color de estado o vuelva al tono del tema oscuro |
-| `tablero.test.tsx`: un indicador negativo se ve en rojo | Que un resultado negativo se vea igual que uno positivo |
+| `tablero.test.tsx`: un indicador negativo se ve en rojo y uno positivo no | Que un resultado negativo se vea igual que uno positivo |
 | `alumnos.test.tsx`: "Mostrar dados de baja" es un interruptor que suma a los dados de baja | Que el control pierda el rol `switch` o deje de cambiar el pedido |
 
 Los colores, el contraste y la distribución no se prueban en jsdom. Se miran con `pnpm mirar`.
@@ -61,13 +61,22 @@ Los colores, el contraste y la distribución no se prueban en jsdom. Se miran co
 
 ### Tarea 2: barra lateral y componentes compartidos
 
-- [ ] Barra lateral como en Clara: fondo `lateral`, sin borde, cada opción con su ícono blanco en un cuadrado de color de 21px, y la elegida en `acento` con texto blanco. En el teléfono sigue como panel deslizable.
-- [ ] `Layout`: el contenido va directo sobre `fondo`, sin la tarjeta con borde que hoy lo rodea.
-- [ ] `Pagina`: título de 22px en negrita, sin línea debajo. El encabezado puede ocupar dos renglones en pantallas angostas. Un degradado corto de `fondo` a transparente separa el encabezado del contenido que scrollea.
-- [ ] `Tabla`: superficie blanca con esquinas de 12px, sin líneas verticales, una línea fina entre filas, filas de 44px y encabezados de 12px sin ícono. `columnas` pasa a ser una lista de textos y se actualizan los lugares que mandaban un ícono.
-- [ ] Las tarjetas que hoy llevan solo borde (`Panel`, indicadores, listas, horario del profesor, agenda y grilla) pasan a superficie blanca donde estén apoyadas sobre `fondo`. Dentro de una superficie blanca o un diálogo no se suma otra.
-- [ ] `Boton`: el secundario es gris (`resalte`) sin borde. Los botones se achican a 0,97 mientras se aprietan. `Dialogo` y `Ventana` tienen esquinas de 14px y entran en 200 ms con `opacity` y `transform`.
-- [ ] Capturas de todas las rutas del mapa en 1280 y de `/agenda`, `/alumnos` y `/grilla` en 390. Los tests pasan.
+- [x] Barra lateral como en Clara: fondo `lateral`, sin borde, cada opción con su ícono blanco en un cuadrado de color de 21px, y la elegida en `acento` con texto blanco. En el teléfono sigue como panel deslizable.
+- [x] `Layout`: el contenido va directo sobre `fondo`, sin la tarjeta con borde que hoy lo rodea.
+- [x] `Pagina`: título de 22px en negrita, sin línea debajo. El encabezado puede ocupar dos renglones en pantallas angostas. Un degradado corto de `fondo` a transparente separa el encabezado del contenido que scrollea.
+- [x] `Tabla`: superficie blanca con esquinas de 12px, sin líneas verticales, una línea fina entre filas, filas de 44px y encabezados de 12px sin ícono. `columnas` pasa a ser una lista de textos y se actualizan los lugares que mandaban un ícono.
+- [x] Las tarjetas que hoy llevan solo borde (`Panel`, indicadores, listas, horario del profesor, agenda y grilla) pasan a superficie blanca donde estén apoyadas sobre `fondo`. Dentro de una superficie blanca o un diálogo no se suma otra.
+- [x] `Boton`: el secundario es gris (`resalte`) sin borde. Los botones se achican a 0,97 mientras se aprietan. `Dialogo` y `Ventana` tienen esquinas de 14px y entran en 200 ms con `opacity` y `transform`.
+- [x] Capturas de todas las rutas del mapa en 1280 y de `/agenda`, `/alumnos` y `/grilla` en 390. Los tests pasan.
+
+Decisiones al hacerla:
+
+- La superficie blanca es la constante `superficie` de `components/ui`, con la sombra `--shadow-superficie` de `index.css`.
+- `Tabla` lleva `incrustada` y `Panel` lleva `incrustado` cuando ya están dentro de algo blanco: sin sombra ni fondo, con una línea que los separa. Los indicadores de adentro usan `elevado`.
+- `anchos` sube el ancho mínimo de la tabla de 768 a 896 px, porque los botones de 28px no entraban en la última columna.
+- El fondo de las entradas es `panel` y no `elevado`: `elevado` casi no se distingue de `fondo`.
+- La línea de `Pestanas` usa `borde-fuerte`, porque `borde` no se ve sobre `fondo`.
+- En la grilla, el botón para volver al presente va sobre `panel`: `acento` sobre un fondo celeste no llega a 4,5:1.
 
 ### Tarea 3: pantalla de Alumnos
 

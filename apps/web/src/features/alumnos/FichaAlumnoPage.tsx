@@ -76,7 +76,7 @@ function Ficha({ datos, alCerrar }: { datos: FichaDeAlumno; alCerrar: () => void
               {pestana === 'actividad' && <Actividad alumnoId={datos.id} />}
               {pestana === 'datos' && <DatosDelAlumno datos={datos} />}
               {pestana === 'pagos' && (
-                <div className="p-4">
+                <div className="px-6 py-4">
                   <PagosDelAlumno alumnoId={datos.id} />
                 </div>
               )}

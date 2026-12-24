@@ -19,15 +19,7 @@ import { abreviaturaDelDia, formatearPorcentaje } from '../../lib/formato.ts';
 import { useProfesoresConClases } from './api.ts';
 import { NuevoProfesorForm } from './ProfesorForm.tsx';
 
-const COLUMNAS = [
-  { texto: 'Profesor', icono: 'persona' },
-  { texto: 'Porcentaje', icono: 'porcentaje' },
-  { texto: 'Clases por semana', icono: 'pila' },
-  { texto: 'Días', icono: 'calendario' },
-  { texto: 'Teléfono', icono: 'telefono' },
-  { texto: 'Alias o CBU', icono: 'billetera' },
-  { texto: 'Estado', icono: 'progreso' },
-] as const;
+const COLUMNAS = ['Profesor', 'Porcentaje', 'Clases por semana', 'Días', 'Teléfono', 'Alias o CBU', 'Estado'];
 
 function sinTildes(texto: string): string {
   return texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();

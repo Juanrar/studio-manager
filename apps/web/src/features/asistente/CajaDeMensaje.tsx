@@ -32,7 +32,7 @@ export function CajaDeMensaje({
         background: `linear-gradient(135deg, var(--color-acento), var(--color-borde-fuerte) 45%, var(--color-borde-fuerte) 70%, ${ACENTO_OSCURO})`,
       }}
     >
-      <div className="rounded-[11px] bg-elevado">
+      <div className="rounded-[11px] bg-panel">
         <textarea
           ref={campo}
           aria-label="Mensaje para el asistente"

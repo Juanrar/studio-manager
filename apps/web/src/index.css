@@ -13,10 +13,10 @@
   --color-fondo: #f5f5f7; /* página */
   --color-lateral: #ebebee; /* barra lateral */
   --color-panel: #ffffff; /* superficies, ventana de la ficha y diálogos */
-  --color-elevado: #f2f2f5; /* entradas, bloques destacados y filas al pasar el mouse */
-  --color-resalte: #e4e4e8; /* opción elegida, botones al pasar el mouse y fondo de un medidor */
+  --color-elevado: #f2f2f5; /* bloques destacados y filas al pasar el mouse */
+  --color-resalte: #e4e4e8; /* opción elegida, botón secundario y fondo de un medidor */
   --color-borde: #ececef; /* líneas entre filas y celdas */
-  --color-borde-fuerte: #d5d5da; /* bordes de tarjetas, botones y entradas */
+  --color-borde-fuerte: #d5d5da; /* bordes de entradas, solapas y menús flotantes */
   --color-texto: #1d1d1f;
   --color-tenue: #5f5f65; /* texto secundario; el único gris legible sobre resalte */
   --color-apagado: #6a6a70; /* etiquetas, encabezados de columna y ayudas */
@@ -24,6 +24,8 @@
   --color-acento-fondo: #e1ecfd; /* fila elegida */
   --color-serie-verde: #2b9a5c; /* porciones de gráficos */
   --color-serie-ambar: #e09100; /* porciones de gráficos y medidores */
+
+  --shadow-superficie: 0 1px 2px rgb(0 0 0 / 0.04);
 }
 
 :root {
@@ -33,6 +35,20 @@
 
 body {
   @apply bg-fondo font-sans text-sm text-texto antialiased;
+}
+
+@keyframes dialogo-entrar {
+  from { opacity: 0; transform: scale(0.97); }
+}
+
+.dialogo-entrando {
+  animation: dialogo-entrar 200ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialogo-entrando {
+    animation: none;
+  }
 }
 
 @keyframes grafico-crecer {

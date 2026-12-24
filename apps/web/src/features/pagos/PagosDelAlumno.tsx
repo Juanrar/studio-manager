@@ -30,16 +30,7 @@ function EstadoDelPago({ pago }: { pago: Pago }) {
   return <Insignia tono="verde">Vigente</Insignia>;
 }
 
-const COLUMNAS = [
-  { texto: 'Pack', icono: 'packs' },
-  { texto: 'Compra', icono: 'calendario' },
-  { texto: 'Vence', icono: 'calendarioVence' },
-  { texto: 'Clases', icono: 'pila' },
-  { texto: 'Monto', icono: 'pesos' },
-  { texto: 'Medio', icono: 'billetera' },
-  { texto: 'Estado', icono: 'progreso' },
-  '',
-] as const;
+const COLUMNAS = ['Pack', 'Compra', 'Vence', 'Clases', 'Monto', 'Medio', 'Estado', ''];
 
 export function RegistrarPago({ alumnoId }: { alumnoId: number }) {
   const [registrando, setRegistrando] = useState(false);
@@ -63,7 +54,7 @@ export function PagosDelAlumno({ alumnoId }: { alumnoId: number }) {
       {pagos.isError && <Aviso>{mensajeDeError(pagos.error)}</Aviso>}
       {pagos.data && pagos.data.length === 0 && <p className="text-apagado">Todavía no tiene pagos.</p>}
       {pagos.data && pagos.data.length > 0 && (
-        <Tabla columnas={COLUMNAS}>
+        <Tabla incrustada columnas={COLUMNAS}>
           {pagos.data.map((pago) => (
             <tr key={pago.id}>
               <Celda>{pago.pack.nombre}</Celda>

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { crearProfesorSchema, hoyEnEstudio, type AltaDeProfesorInput } from '@studio/shared';
-import { Avatar, Aviso, Boton, Campo, Entrada, claseDeBoton } from '../../components/ui/index.tsx';
+import { Avatar, Aviso, Boton, Campo, Entrada, claseDeBoton, superficie } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
 import { formatearPorcentaje } from '../../lib/formato.ts';
 import { VistaDeSemana } from '../grilla/VistaDeSemana.tsx';
@@ -60,7 +60,7 @@ export function TarjetaDeAltaDeProfesor({
     <div
       role="group"
       aria-label="Propuesta del asistente"
-      className="flex w-full flex-col gap-3 self-start rounded-lg border border-borde bg-panel px-3 py-2"
+      className={`${superficie} flex w-full flex-col gap-3 self-start px-4 py-3`}
     >
       <div className="flex items-center gap-2">
         <Avatar nombre={nombre} />

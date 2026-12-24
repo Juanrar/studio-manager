@@ -1,6 +1,6 @@
 import type { PropuestaDelAsistente } from '@studio/shared';
 import { Link } from 'react-router';
-import { Aviso, Boton, claseDeBoton } from '../../components/ui/index.tsx';
+import { Aviso, Boton, claseDeBoton, superficie } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
 import { formatearFechaLarga, nombreDelDia } from '../../lib/formato.ts';
 import { useCrearClaseUnica, useCrearHorario } from '../grilla/api.ts';
@@ -39,7 +39,7 @@ export function TarjetaDePropuesta({
     <div
       role="group"
       aria-label="Propuesta del asistente"
-      className="flex max-w-[85%] flex-col gap-2 self-start rounded-lg border border-borde bg-panel px-3 py-2"
+      className={`${superficie} flex max-w-[85%] flex-col gap-2 self-start px-4 py-3`}
     >
       <p className="text-tenue">{propuesta.tipo === 'claseUnica' ? 'Clase única' : 'Todas las semanas'}</p>
       <p className="font-medium">{datos.estilo}</p>

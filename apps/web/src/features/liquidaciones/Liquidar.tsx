@@ -157,13 +157,13 @@ function Pasos({ estado }: { estado: EstadoDeLiquidacion }) {
             aria-current={esActual ? 'step' : undefined}
             className="flex items-center gap-2"
           >
-            {indice > 0 && <span aria-hidden="true" className={`h-px w-6 ${indice <= actual ? 'bg-acento' : 'bg-borde'}`} />}
+            {indice > 0 && <span aria-hidden="true" className={`h-px w-6 ${indice <= actual ? 'bg-acento' : 'bg-borde-fuerte'}`} />}
             <span
               className={`flex items-center gap-1.5 ${esActual ? 'font-semibold text-texto' : hecho ? 'text-tenue' : 'text-apagado'}`}
             >
               <span
                 aria-hidden="true"
-                className={`grid size-5 flex-none place-items-center rounded-full text-[11px] leading-none tabular-nums ${hecho ? 'bg-acento text-white' : esActual ? 'ring-2 ring-acento ring-inset' : 'ring-1 ring-borde ring-inset'}`}
+                className={`grid size-5 flex-none place-items-center rounded-full text-[11px] leading-none tabular-nums ${hecho ? 'bg-acento text-white' : esActual ? 'ring-2 ring-acento ring-inset' : 'ring-1 ring-borde-fuerte ring-inset'}`}
               >
                 {hecho ? <Icono nombre="tilde" className="size-3" /> : indice + 1}
               </span>

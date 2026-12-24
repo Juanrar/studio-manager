@@ -26,6 +26,13 @@ En el teléfono el menú está cerrado detrás del botón "Abrir menú" y lleva 
 
 Con Tailwind 4, una clase que se pasa a `Boton` gana sobre las de `claseDeBoton` solo si Tailwind la escribe después en el CSS. El orden dentro de `className` no importa. `h-10` le gana a `h-8` y `h-7` no: con `className="h-7"` el botón queda en 32 px. jsdom no aplica las clases, así que un test no lo ve: se mira en Chromium.
 
+## Superficies, capas y animaciones
+
+- Una tarjeta apoyada sobre `fondo` usa `superficie` de `components/ui`. Dentro de algo blanco van `<Tabla incrustada>` y `<Panel incrustado>`.
+- `VistaDeSemana` tiene `isolate`: sus `z-index` (clases, línea "Ahora") se comparan solo entre ellos. Sin eso, la línea se dibuja encima del editor flotante y del menú del teléfono.
+- `.dialogo-entrando` no lleva `both` ni `forwards`. Una animación de `transform` que queda aplicada cambia la referencia de los `fixed` de adentro, por ejemplo un `Dialogo` abierto desde una `Ventana`.
+- En el cuerpo de `Pagina`, `sticky top-0` ya respeta el relleno: Chromium descuenta el `padding` del contenedor con scroll. Con `top-3` el elemento queda corrido.
+
 ## Pantalla de la clase
 
 - El panel "Anotar en {estilo}" de `/clases/:id` es un `<aside>`, igual que el menú lateral de `Layout`. Un test lo busca como `complementary` por su nombre: `getByRole('complementary', { name: 'Anotar en Hip-Hop' })`.
