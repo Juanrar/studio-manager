@@ -241,12 +241,14 @@ export function Pagina({
   titulo,
   volverA,
   acciones,
+  controles,
   barra,
   children,
 }: {
   titulo: ReactNode;
   volverA?: { ruta: string; texto: string };
   acciones?: ReactNode;
+  controles?: ReactNode;
   barra?: ReactNode;
   children: ReactNode;
 }) {
@@ -261,6 +263,7 @@ export function Pagina({
         )}
         <h1 className="min-w-0 flex-1 basis-44 text-[22px] leading-tight font-bold tracking-[-0.018em]">{titulo}</h1>
         {hayAlgo(acciones) && <div className="ml-auto flex flex-wrap items-center gap-2">{acciones}</div>}
+        {controles}
       </header>
       {hayAlgo(barra) && (
         <div className="flex min-h-8 flex-none flex-wrap items-center gap-x-4 gap-y-2 px-4 pb-1 md:px-6">

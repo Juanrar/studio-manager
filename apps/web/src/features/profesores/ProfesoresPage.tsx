@@ -13,6 +13,7 @@ import {
   Interruptor,
   PaginaDeListado,
   Tabla,
+  superficie,
 } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
 import { abreviaturaDelDia, formatearPorcentaje } from '../../lib/formato.ts';
@@ -70,12 +71,15 @@ export function ProfesoresPage() {
       {profesores.isError && <Aviso>{mensajeDeError(profesores.error)}</Aviso>}
       {visibles && (
         <>
-          <Tabla columnas={COLUMNAS}>
-            {visibles.map((profesor) => (
-              <FilaDeProfesor key={profesor.id} profesor={profesor} />
-            ))}
-          </Tabla>
-          {visibles.length === 0 && <p className="mt-3 text-apagado">No hay profesores que coincidan con la búsqueda.</p>}
+          {visibles.length === 0 ? (
+            <p className={`px-4 py-12 text-center text-tenue ${superficie}`}>No hay profesores que coincidan con la búsqueda.</p>
+          ) : (
+            <Tabla columnas={COLUMNAS}>
+              {visibles.map((profesor) => (
+                <FilaDeProfesor key={profesor.id} profesor={profesor} />
+              ))}
+            </Tabla>
+          )}
           <p className="mt-3 text-apagado">
             {visibles.length} profesores · {visibles.filter((profesor) => profesor.activo).length} activos
           </p>

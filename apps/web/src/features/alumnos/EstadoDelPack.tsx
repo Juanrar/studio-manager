@@ -1,4 +1,5 @@
 import type { EstadoPack, PagoActual } from '@studio/shared';
+
 const ESTADOS_PACK: Record<EstadoPack, { texto: string; punto: string }> = {
   vigente: { texto: 'Vigente', punto: 'bg-serie-verde' },
   por_vencer: { texto: 'Por vencer', punto: 'bg-serie-ambar' },

@@ -46,6 +46,7 @@ Pedido del estudio, 2026-12-24. Se probaron tres variantes de la pantalla de Alu
 | `tablero.test.tsx`: un indicador negativo se ve en rojo y uno positivo no | Que un resultado negativo se vea igual que uno positivo |
 | `alumnos.test.tsx`: "Mostrar dados de baja" es un interruptor que suma a los dados de baja | Que el control pierda el rol `switch` o deje de cambiar el pedido |
 | `alumnos.test.tsx`: Tab recorre el encabezado en el orden en que se ve, en pantalla ancha y angosta | Que el encabezado se reordene solo con CSS y el foco salte de un lado a otro |
+| `alumnos.test.tsx`: al cambiar el ancho, el buscador conserva el foco y lo escrito | Que los controles cambien de padre o pierdan su `key`: React crea otro buscador y se pierden teclas |
 
 Los colores, el contraste y la distribución no se prueban en jsdom. Se miran con `pnpm mirar`.
 
@@ -91,12 +92,13 @@ Decisiones al hacerla:
 
 Decisiones al hacerla:
 
-- `PaginaDeListado` de `components/ui` arma el encabezado de Alumnos y Profesores. Con menos de 1100 px, "Nuevo alumno" queda junto al título y el buscador y el interruptor pasan a la `barra`. Cambia el orden en el DOM y no solo en el CSS, para que Tab siga el orden que se ve. Entre 1024 y 1100 px los controles no entran en una fila.
+- `PaginaDeListado` de `components/ui` arma el encabezado de Alumnos y Profesores. Con menos de 1100 px, "Nuevo alumno" queda junto al título, y debajo van el buscador y el interruptor. Los tres van en `controles` de `Pagina`, siempre con el mismo padre y la misma `key`, para que el foco no se pierda al cambiar el ancho. Cambia el orden en el DOM y no solo en el CSS, para que Tab siga el orden que se ve. Entre 1024 y 1100 px los controles no entran en una fila.
 - El texto de ayuda y la lupa del buscador usan `tenue`: `apagado` sobre `resalte` no llega a 4,5:1. El foco es un anillo entero de `acento`, no el celeste del prototipo, que casi no se distingue del fondo.
 - El color del interruptor cambia sin transición. Solo se anima el círculo, con `transform`.
+- El nombre se corta a los 128 px y no a los 184 del prototipo. Con 184, un teléfono con prefijo (`+54 9 11 5555-0404`), "Dado de baja", "16 de 16", "Clase suelta" y dos fechas con año no entran en los 985 px que deja la barra de scroll a 1280.
 - El `title` va en el texto del nombre y no en el enlace. El enlace ocupa toda la fila, y ahí el nombre aparecería al pasar por cualquier celda.
 - Un teléfono o un DNI vacío no tapa el enlace: tocar la raya abre la ficha.
-- Sin resultados, el aviso ocupa el lugar de la tabla, como en el prototipo.
+- Sin resultados, el aviso ocupa el lugar de la tabla, como en el prototipo. Profesores hace lo mismo.
 - El medidor nuevo también se ve en la ficha del alumno y al anotar en una clase, porque es el mismo componente.
 
 ## Verificación

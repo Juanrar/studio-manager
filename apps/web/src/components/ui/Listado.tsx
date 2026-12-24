@@ -19,33 +19,15 @@ export function PaginaDeListado({
   children: ReactNode;
 }) {
   const angosta = useMedia(NO_ENTRA_EN_UNA_FILA);
-  if (angosta) {
-    return (
-      <Pagina
-        titulo={titulo}
-        acciones={acciones}
-        barra={
-          <>
-            <div className="w-full">{buscador}</div>
-            {interruptor}
-          </>
-        }
-      >
-        {children}
-      </Pagina>
-    );
-  }
+  const controles = [
+    <div key="interruptor">{interruptor}</div>,
+    <div key="buscador" className={angosta ? 'w-full' : 'w-[270px]'}>
+      {buscador}
+    </div>,
+    <div key="acciones">{acciones}</div>,
+  ];
   return (
-    <Pagina
-      titulo={titulo}
-      acciones={
-        <div className="flex items-center gap-4">
-          {interruptor}
-          <div className="w-[270px]">{buscador}</div>
-          {acciones}
-        </div>
-      }
-    >
+    <Pagina titulo={titulo} controles={angosta ? controles.toReversed() : controles}>
       {children}
     </Pagina>
   );
@@ -101,7 +83,7 @@ export function EnlaceDeFila({ a, texto }: { a: string; texto: string }) {
       to={a}
       className="font-medium after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-acento"
     >
-      <span title={texto} className="relative z-1 block max-w-46 truncate">
+      <span title={texto} className="relative z-1 block max-w-32 truncate">
         {texto}
       </span>
     </Link>

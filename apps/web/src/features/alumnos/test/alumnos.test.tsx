@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import type { AlumnoEnListado } from '@studio/shared';
@@ -125,6 +125,21 @@ describe('/alumnos', () => {
       await usuario.tab();
       expect(document.activeElement).toHaveAccessibleName(nombre);
     }
+  });
+
+  it('si la pantalla cambia de ancho mientras se busca, el buscador conserva el foco y lo escrito', async () => {
+    conSesion(RECEPCION);
+    servidor.use(http.get('/api/alumnos', () => HttpResponse.json(unListadoDeAlumnos([]))));
+    const { usuario } = renderizarEn('/alumnos');
+    await usuario.type(await screen.findByRole('searchbox', { name: 'Buscar alumno' }), 'gar');
+
+    act(() => simularPantallaAngosta(true));
+    await usuario.keyboard('cia');
+    act(() => simularPantallaAngosta(false));
+    await usuario.keyboard(' m');
+
+    expect(screen.getByRole('searchbox', { name: 'Buscar alumno' })).toHaveFocus();
+    expect(screen.getByRole('searchbox', { name: 'Buscar alumno' })).toHaveValue('garcia m');
   });
 
   it('abrir un alumno muestra su ficha en una ventana sin perder la búsqueda, y cerrarla vuelve a la lista', async () => {

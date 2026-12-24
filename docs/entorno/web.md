@@ -47,7 +47,7 @@ Con Tailwind 4, una clase que se pasa a `Boton` gana sobre las de `claseDeBoton`
 
 En Alumnos, `EnlaceDeFila` se estira con `::after` sobre toda la fila (`FilaConEnlace`). Lo que tiene que quedar por encima, como `Copiable`, lleva `relative z-1`. La fila lleva `isolate`: sin eso, esos textos se dibujan encima del degradado de `Pagina` al hacer scroll.
 
-`PaginaDeListado` cambia el orden del encabezado con `useMedia`. jsdom no tiene `matchMedia`: `test/setup.ts` simula una pantalla ancha y `simularPantallaAngosta(true)` de `test/pantalla.ts`, antes de renderizar, una angosta.
+`PaginaDeListado` cambia el orden del encabezado con `useMedia`. Al reordenar elementos con `key` dentro del mismo padre, React devuelve el foco y la selección; si cambian de padre, los crea de nuevo y se pierden. jsdom no tiene `matchMedia`: `test/setup.ts` simula una pantalla ancha y `simularPantallaAngosta(true)` de `test/pantalla.ts`, una angosta. Con la pantalla ya dibujada va dentro de `act`.
 
 ## Ficha del alumno
 
