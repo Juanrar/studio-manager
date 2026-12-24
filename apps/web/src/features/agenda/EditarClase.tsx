@@ -166,7 +166,7 @@ export function EditarClase({ clase }: { clase: Clase }) {
           role="menu"
           aria-label="Editar clase"
           onKeyDown={moverEntreItems}
-          className="absolute top-full right-0 z-10 mt-1 w-60 rounded-md border border-borde-fuerte bg-panel p-1 shadow-2xl shadow-black/60"
+          className="absolute top-full right-0 z-10 mt-1 w-60 rounded-md border border-borde-fuerte bg-panel p-1 shadow-2xl shadow-black/20"
         >
           {admiteSuplencia(clase) && (
             <>
@@ -318,7 +318,7 @@ function ConfirmarCambioDeProfesor({
             {clase.estilo}, {formatearFechaLarga(clase.fecha)}, {clase.horaInicio}
           </dd>
           <dt className="text-apagado">Hoy figura</dt>
-          <dd className="line-through decoration-red-400/70">{nombreDe(clase.profesor)}</dd>
+          <dd className="line-through decoration-red-700/70">{nombreDe(clase.profesor)}</dd>
           <dt className="text-apagado">Pasa a dar</dt>
           <dd className="font-semibold">{nombreDe(elegido)}</dd>
         </dl>
@@ -379,7 +379,7 @@ function ItemDeMenu({
   alElegir: () => void;
   children: ReactNode;
 }) {
-  const colores = peligro ? 'text-red-300 hover:bg-red-500/15' : 'text-tenue hover:bg-resalte hover:text-texto';
+  const colores = peligro ? 'text-red-700 hover:bg-red-500/15' : 'text-tenue hover:bg-resalte hover:text-texto';
   return (
     <button
       type="button"

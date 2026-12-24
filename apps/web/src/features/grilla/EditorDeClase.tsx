@@ -114,7 +114,7 @@ export function EditorDeClase({
         {!nueva && (
           <button
             type="button"
-            className="text-xs text-red-300 hover:underline"
+            className="text-xs text-red-700 hover:underline"
             onMouseDown={(evento) => evento.preventDefault()}
             onClick={alQuitar}
           >

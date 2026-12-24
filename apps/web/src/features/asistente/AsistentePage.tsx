@@ -68,7 +68,7 @@ export function AsistentePage() {
               <ListaDeMensajes mensajes={mensajes} esperando={esperando} alCrearse={conversacion.marcarCreada} />
             </div>
           )}
-          <div className={vacia ? 'flex flex-col gap-6' : 'sticky bottom-0 flex flex-col gap-2 bg-panel pt-3'}>
+          <div className={vacia ? 'flex flex-col gap-6' : 'sticky -bottom-6 -mb-6 flex flex-col gap-2 bg-fondo pt-3 pb-6'}>
             {!vacia && aviso}
             {caja(vacia)}
             {vacia && aviso}
@@ -92,7 +92,7 @@ function Resplandor({ visible }: { visible: boolean }) {
         className="mt-[8%] h-80 w-[640px] max-w-full rounded-full blur-3xl"
         style={{
           background:
-            'radial-gradient(closest-side, color-mix(in oklab, var(--color-acento) 38%, transparent), transparent)',
+            'radial-gradient(closest-side, color-mix(in oklab, var(--color-acento) 12%, transparent), transparent)',
         }}
       />
     </div>

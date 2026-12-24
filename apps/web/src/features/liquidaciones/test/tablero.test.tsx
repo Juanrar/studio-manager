@@ -134,8 +134,9 @@ describe('/liquidaciones', () => {
     marzo();
 
     await screen.findByRole('group', { name: 'Le queda al estudio' });
-    expect(indicador('Le queda al estudio').getByText('-$250')).toHaveClass('text-red-400');
+    expect(indicador('Le queda al estudio').getByText('-$250')).toHaveClass('text-red-700');
     expect(indicador('Le queda al estudio').getByText('+87%')).toBeInTheDocument();
+    expect(indicador('Ingresos cobrados').getByText('$6.700')).not.toHaveClass('text-red-700');
   });
 
   it('muestra los ingresos en una dona con una porción por medio y la lista de medios debajo', async () => {

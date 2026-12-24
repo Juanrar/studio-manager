@@ -1,5 +1,5 @@
 import { diaSemanaIso, sumarDias, type Clase } from '@studio/shared';
-import { colorDeNombre } from '../../components/ui/index.tsx';
+import { colorDeNombre, superficie } from '../../components/ui/index.tsx';
 import { abreviaturaDelDia, nombreDelDia } from '../../lib/formato.ts';
 
 const POR_DIA = 4;
@@ -20,7 +20,7 @@ export function VistaDelMes({
   alElegirDia: (fecha: string) => void;
 }) {
   return (
-    <div className="-m-4 flex h-[calc(100%+2rem)] flex-col">
+    <div className={`${superficie} flex min-h-full flex-col overflow-hidden`}>
       <div className="grid flex-none grid-cols-7 border-b border-borde">
         {[1, 2, 3, 4, 5, 6, 7].map((dia) => (
           <div key={dia} aria-hidden="true" className="py-2 text-center text-apagado">
@@ -28,25 +28,27 @@ export function VistaDelMes({
           </div>
         ))}
       </div>
-      <div className="grid min-h-0 flex-1 grid-cols-7" style={{ gridTemplateRows: `repeat(${semanas.length}, minmax(112px, 1fr))` }}>
+      <div className="grid flex-1 grid-cols-7" style={{ gridTemplateRows: `repeat(${semanas.length}, minmax(112px, 1fr))` }}>
         {semanas.flatMap((lunes) =>
           [0, 1, 2, 3, 4, 5, 6].map((desplazamiento) => {
             const fecha = sumarDias(lunes, desplazamiento);
             const delDia = clases.filter((clase) => clase.fecha === fecha);
             const numero = Number(fecha.slice(8));
+            const esDelMes = fecha.slice(0, 7) === mes;
+            const gris = esDelMes ? 'text-apagado' : 'text-tenue';
             return (
               <button
                 key={fecha}
                 type="button"
                 aria-label={`${nombreDelDia(diaSemanaIso(fecha))} ${numero}, ${cantidad(delDia.length)}`}
                 onClick={() => alElegirDia(fecha)}
-                className={`flex min-w-0 flex-col gap-0.5 overflow-hidden border-r border-b border-borde p-1.5 text-left hover:bg-elevado ${
-                  fecha.slice(0, 7) === mes ? '' : 'opacity-40'
-                }`}
+                className={`flex min-w-0 flex-col gap-0.5 overflow-hidden border-borde p-1.5 text-left ${desplazamiento < 6 ? 'border-r' : ''} ${
+                  lunes === semanas.at(-1) ? '' : 'border-b'
+                } ${esDelMes ? 'hover:bg-elevado' : 'bg-fondo hover:bg-resalte'}`}
               >
                 <span
                   className={`mb-0.5 grid h-5 min-w-5 place-items-center self-start rounded-full px-1 text-xs ${
-                    fecha === hoy ? 'bg-green-500 font-semibold text-fondo' : 'text-tenue'
+                    fecha === hoy ? 'bg-green-700 font-semibold text-white' : 'text-tenue'
                   }`}
                 >
                   {numero}
@@ -54,18 +56,23 @@ export function VistaDelMes({
                 <ul className="flex min-w-0 flex-col gap-0.5">
                   {delDia.slice(0, POR_DIA).map((clase) => {
                     const color = colorDeNombre(clase.estilo);
+                    const cancelada = clase.estado === 'cancelada';
                     return (
                       <li
                         key={clase.id}
-                        className={`flex items-center gap-1.5 truncate text-[11px] ${clase.estado === 'cancelada' ? 'line-through opacity-60' : ''}`}
-                        style={{ color: `color-mix(in oklab, ${color} 62%, white)` }}
+                        className={`flex items-center gap-1.5 truncate text-[11px] ${cancelada ? `line-through ${gris}` : ''}`}
+                        style={cancelada ? undefined : { color: `color-mix(in oklab, ${color} 55%, black)` }}
                       >
-                        <span aria-hidden="true" className="size-1.5 flex-none rounded-full" style={{ backgroundColor: color }} />
-                        <span className="text-apagado tabular-nums">{clase.horaInicio}</span> <span className="truncate">{clase.estilo}</span>
+                        <span
+                          aria-hidden="true"
+                          className={`size-1.5 flex-none rounded-full ${cancelada ? 'border border-current' : ''}`}
+                          style={cancelada ? undefined : { backgroundColor: color }}
+                        />
+                        <span className={`${gris} tabular-nums`}>{clase.horaInicio}</span> <span className="truncate">{clase.estilo}</span>
                       </li>
                     );
                   })}
-                  {delDia.length > POR_DIA && <li className="pl-3 text-[11px] text-apagado">{delDia.length - POR_DIA} más</li>}
+                  {delDia.length > POR_DIA && <li className={`pl-3 text-[11px] ${gris}`}>{delDia.length - POR_DIA} más</li>}
                 </ul>
               </button>
             );

@@ -134,7 +134,7 @@ function CobroParaAnotar({
         if (pack !== undefined) alCobrar({ packId: pack.id, medio });
       }}
     >
-      <p className="rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-amber-200">{motivo}</p>
+      <p className="rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-amber-800">{motivo}</p>
       {packs.isPending && <Cargando />}
       {packs.isError && <Aviso>{mensajeDeError(packs.error)}</Aviso>}
       {packs.data?.length === 0 && <p className="text-apagado">No hay packs a la venta.</p>}

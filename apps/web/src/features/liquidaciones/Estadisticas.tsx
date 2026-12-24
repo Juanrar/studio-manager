@@ -95,15 +95,15 @@ function Contenido({ ficha }: { ficha: TableroDelProfesor }) {
         <Indicador nombre="Suplencias dadas" valor={String(ficha.suplenciasDadas)} />
         <Indicador nombre="Suplencias recibidas" valor={String(ficha.suplenciasRecibidas)} />
       </div>
-      <Panel id="titulo-sueldo-mensual" titulo="Sueldo de los últimos 6 meses">
+      <Panel incrustado id="titulo-sueldo-mensual" titulo="Sueldo de los últimos 6 meses">
         <Barras
           etiqueta="Sueldo por mes"
           textoBarra={formatearPesos}
           datos={ficha.sueldoPorMes.map((mes) => ({ etiqueta: formatearMes(mes.periodo), barra: mes.monto }))}
         />
       </Panel>
-      <Panel id="titulo-por-horario" titulo="Por horario">
-        <Tabla columnas={['Horario', 'Clases dictadas', 'Asistentes por clase', 'Monto']}>
+      <Panel incrustado id="titulo-por-horario" titulo="Por horario">
+        <Tabla incrustada columnas={['Horario', 'Clases dictadas', 'Asistentes por clase', 'Monto']}>
           {ficha.porHorario.map((fila) => (
             <tr key={claveDeFila(fila)}>
               <Celda>{nombreDelHorario(fila)}</Celda>
@@ -114,7 +114,7 @@ function Contenido({ ficha }: { ficha: TableroDelProfesor }) {
           ))}
         </Tabla>
       </Panel>
-      <Panel id="titulo-clases" titulo="Clases del mes">
+      <Panel incrustado id="titulo-clases" titulo="Clases del mes">
         {ficha.clases.length === 0 && <p className="text-apagado">No dio clases con asistentes este mes.</p>}
         {ficha.clases.length > 0 && <ClasesConDetalle clases={ficha.clases} />}
       </Panel>
@@ -135,7 +135,7 @@ function ClasesConDetalle({ clases }: { clases: TableroDelProfesor['clases'] }) 
   }
 
   return (
-    <Tabla columnas={['Fecha', 'Clase', 'Asistentes', 'Monto', '']}>
+    <Tabla incrustada columnas={['Fecha', 'Clase', 'Asistentes', 'Monto', '']}>
       {clases.map((clase) => {
         const abierta = abiertas.has(clase.claseId);
         return (
@@ -153,7 +153,7 @@ function ClasesConDetalle({ clases }: { clases: TableroDelProfesor['clases'] }) 
             </tr>
             {abierta && (
               <tr>
-                <td colSpan={5} className="border-b border-borde bg-elevado px-6 py-3">
+                <td colSpan={5} className="border-b border-borde bg-elevado px-6 py-3 [&_tbody>tr:hover]:bg-resalte! [&_td]:border-borde-fuerte">
                   <TablaDeAlumnos alumnos={clase.alumnos} />
                 </td>
               </tr>
@@ -167,7 +167,7 @@ function ClasesConDetalle({ clases }: { clases: TableroDelProfesor['clases'] }) 
 
 function TablaDeAlumnos({ alumnos }: { alumnos: AlumnoDeLaClase[] }) {
   return (
-    <Tabla columnas={['Alumno', 'Pack', 'Valor de la clase', 'Parte del profesor']}>
+    <Tabla incrustada columnas={['Alumno', 'Pack', 'Valor de la clase', 'Parte del profesor']}>
       {alumnos.map((alumno) => (
         <tr key={alumno.alumnoId}>
           <Celda>{`${alumno.nombre} ${alumno.apellido}`}</Celda>
@@ -182,10 +182,10 @@ function TablaDeAlumnos({ alumnos }: { alumnos: AlumnoDeLaClase[] }) {
 
 function Indicador({ nombre, valor, detalle }: { nombre: string; valor: string; detalle?: string | undefined }) {
   return (
-    <div role="group" aria-label={nombre} className="rounded-md border border-borde p-3">
+    <div role="group" aria-label={nombre} className="rounded-lg bg-elevado p-3">
       <p className="text-apagado">{nombre}</p>
       <p className="text-2xl font-semibold">{valor}</p>
-      {detalle !== undefined && <p className="text-xs text-amber-300">{detalle}</p>}
+      {detalle !== undefined && <p className="text-xs text-amber-800">{detalle}</p>}
     </div>
   );
 }

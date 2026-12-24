@@ -354,10 +354,10 @@ export function GrillaPage() {
 
   return (
     <Pagina
-      titulo={<span className="text-lg font-bold">{formatearMes(periodo.mes)}</span>}
+      titulo={formatearMes(periodo.mes)}
       acciones={
         <>
-          <div className="absolute left-1/2 flex -translate-x-1/2 rounded-lg bg-elevado p-0.5">
+          <div className="flex rounded-lg bg-resalte p-0.5 xl:absolute xl:left-1/2 xl:-translate-x-1/2">
             {VISTAS.map((opcion) => (
               <button
                 key={opcion.id}
@@ -367,8 +367,8 @@ export function GrillaPage() {
                   setEditor(null);
                   ir({ vista: opcion.id, fecha: fechaValida(parametros.get('fecha')) });
                 }}
-                className={`h-7 rounded-md px-3.5 font-medium ${
-                  vista === opcion.id ? 'bg-resalte text-texto shadow-sm shadow-black/40' : 'text-apagado hover:text-texto'
+                className={`h-7 rounded-md px-2 font-medium sm:px-3.5 ${
+                  vista === opcion.id ? 'bg-panel text-texto shadow-sm shadow-black/15' : 'text-tenue hover:text-texto'
                 }`}
               >
                 {opcion.texto}
@@ -386,15 +386,15 @@ export function GrillaPage() {
               aria-label={volver}
               title={volver}
               onClick={() => ir({})}
-              className="flex h-8 items-center gap-1.5 rounded-md bg-acento-fondo px-2.5 font-medium text-acento hover:brightness-125 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acento"
+              className="flex h-8 items-center gap-1.5 rounded-lg bg-panel px-2 font-medium text-acento shadow-superficie hover:bg-elevado xl:px-2.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acento"
             >
               <Icono nombre="historial" />
               <span className="hidden xl:inline">{volver}</span>
             </button>
           )}
-          <div className="flex items-center rounded-lg border border-borde-fuerte">
+          <div className="flex items-center rounded-lg bg-panel shadow-superficie">
             <BotonIcono icono="anterior" etiqueta={`${periodo.etiqueta} anterior`} onClick={() => ir({ fecha: periodo.anterior })} />
-            <span className="w-32 text-center font-medium tabular-nums">{periodo.rango}</span>
+            <span className="w-24 text-center font-medium whitespace-nowrap sm:w-32 tabular-nums">{periodo.rango}</span>
             <BotonIcono
               icono="siguiente"
               etiqueta={`${periodo.etiqueta} siguiente`}

@@ -22,9 +22,18 @@ Un `<input type="search">` tiene rol `searchbox`, no `textbox`. El buscador de "
 
 En el teléfono el menú está cerrado detrás del botón "Abrir menú" y lleva `invisible`. jsdom no aplica las clases de Tailwind, así que un test encuentra los links de `navigation` "Menú" sin abrirlo. El e2e corre en escritorio, donde el menú está siempre a la vista.
 
+Al abrir, el panel anima solo `translate`. Si `visibility` también está en la transición, el botón "Cerrar menú" sigue oculto cuando se le pide el foco y no lo recibe. jsdom no lo ve: se prueba en Chromium.
+
 ## Clases de Tailwind en `Boton`
 
 Con Tailwind 4, una clase que se pasa a `Boton` gana sobre las de `claseDeBoton` solo si Tailwind la escribe después en el CSS. El orden dentro de `className` no importa. `h-10` le gana a `h-8` y `h-7` no: con `className="h-7"` el botón queda en 32 px. jsdom no aplica las clases, así que un test no lo ve: se mira en Chromium.
+
+## Superficies, capas y animaciones
+
+- Una tarjeta apoyada sobre `fondo` usa `superficie` de `components/ui`. Dentro de algo blanco van `<Tabla incrustada>` y `<Panel incrustado>`.
+- `VistaDeSemana` tiene `isolate`: sus `z-index` (clases, línea "Ahora") se comparan solo entre ellos. Sin eso, la línea se dibuja encima del editor flotante y del menú del teléfono.
+- `.dialogo-entrando` no lleva `both` ni `forwards`. Una animación de `transform` que queda aplicada cambia la referencia de los `fixed` de adentro, por ejemplo un `Dialogo` abierto desde una `Ventana`.
+- En el cuerpo de `Pagina`, `sticky top-0` ya respeta el relleno: Chromium descuenta el `padding` del contenedor con scroll. Con `top-3` el elemento queda corrido.
 
 ## Pantalla de la clase
 
@@ -35,6 +44,10 @@ Con Tailwind 4, una clase que se pasa a `Boton` gana sobre las de `claseDeBoton`
 ## Tablas y listados
 
 `celdasDe(fila)` de `apps/web/test/tabla.ts` devuelve el texto de cada celda sin lo que es `aria-hidden` (la inicial del avatar). El listado de alumnos se simula con `unListadoDeAlumnos` y `unAlumnoEnListado` de `test/datos.ts`.
+
+En Alumnos, `EnlaceDeFila` se estira con `::after` sobre toda la fila (`FilaConEnlace`). Lo que tiene que quedar por encima, como `Copiable`, lleva `relative z-1`. La fila lleva `isolate`: sin eso, esos textos se dibujan encima del degradado de `Pagina` al hacer scroll.
+
+`PaginaDeListado` cambia el orden del encabezado con `useMedia`. Al reordenar elementos con `key` dentro del mismo padre, React devuelve el foco y la selección; si cambian de padre, los crea de nuevo y se pierden. jsdom no tiene `matchMedia`: `test/setup.ts` simula una pantalla ancha y `simularPantallaAngosta(true)` de `test/pantalla.ts`, una angosta. Con la pantalla ya dibujada va dentro de `act`.
 
 ## Ficha del alumno
 

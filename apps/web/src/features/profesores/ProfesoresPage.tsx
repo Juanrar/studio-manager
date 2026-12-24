@@ -5,29 +5,22 @@ import {
   Aviso,
   Avatar,
   Boton,
+  Buscador,
   Cargando,
-  Casilla,
   Celda,
   Dialogo,
-  Entrada,
   Insignia,
-  Pagina,
+  Interruptor,
+  PaginaDeListado,
   Tabla,
+  superficie,
 } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
 import { abreviaturaDelDia, formatearPorcentaje } from '../../lib/formato.ts';
 import { useProfesoresConClases } from './api.ts';
 import { NuevoProfesorForm } from './ProfesorForm.tsx';
 
-const COLUMNAS = [
-  { texto: 'Profesor', icono: 'persona' },
-  { texto: 'Porcentaje', icono: 'porcentaje' },
-  { texto: 'Clases por semana', icono: 'pila' },
-  { texto: 'Días', icono: 'calendario' },
-  { texto: 'Teléfono', icono: 'telefono' },
-  { texto: 'Alias o CBU', icono: 'billetera' },
-  { texto: 'Estado', icono: 'progreso' },
-] as const;
+const COLUMNAS = ['Profesor', 'Porcentaje', 'Clases por semana', 'Días', 'Teléfono', 'Alias o CBU', 'Estado'];
 
 function sinTildes(texto: string): string {
   return texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -51,37 +44,42 @@ export function ProfesoresPage() {
   const visibles = profesores.data?.filter((profesor) => coincide(profesor, texto));
 
   return (
-    <Pagina
+    <PaginaDeListado
       titulo="Profesores"
-      acciones={<Boton onClick={() => setCreando(true)}>Nuevo profesor</Boton>}
-      barra={
-        <>
-          <Entrada
-            type="search"
-            aria-label="Buscar profesor"
-            placeholder="Buscar por nombre, apellido o DNI"
-            className="max-w-xs"
-            value={texto}
-            onChange={(evento) => setTexto(evento.target.value)}
-          />
-          <Casilla
-            etiqueta="Mostrar dados de baja"
-            checked={incluirInactivos}
-            onChange={(evento) => setIncluirInactivos(evento.target.checked)}
-          />
-        </>
+      interruptor={
+        <Interruptor
+          etiqueta="Mostrar dados de baja"
+          checked={incluirInactivos}
+          onChange={(evento) => setIncluirInactivos(evento.target.checked)}
+        />
+      }
+      buscador={
+        <Buscador
+          etiqueta="Buscar profesor"
+          placeholder="Buscar por nombre, apellido o DNI"
+          value={texto}
+          onChange={(evento) => setTexto(evento.target.value)}
+        />
+      }
+      acciones={
+        <Boton className="max-md:h-10" onClick={() => setCreando(true)}>
+          Nuevo profesor
+        </Boton>
       }
     >
       {profesores.isPending && <Cargando />}
       {profesores.isError && <Aviso>{mensajeDeError(profesores.error)}</Aviso>}
       {visibles && (
         <>
-          <Tabla columnas={COLUMNAS}>
-            {visibles.map((profesor) => (
-              <FilaDeProfesor key={profesor.id} profesor={profesor} />
-            ))}
-          </Tabla>
-          {visibles.length === 0 && <p className="mt-3 text-apagado">No hay profesores que coincidan con la búsqueda.</p>}
+          {visibles.length === 0 ? (
+            <p className={`px-4 py-12 text-center text-tenue ${superficie}`}>No hay profesores que coincidan con la búsqueda.</p>
+          ) : (
+            <Tabla columnas={COLUMNAS}>
+              {visibles.map((profesor) => (
+                <FilaDeProfesor key={profesor.id} profesor={profesor} />
+              ))}
+            </Tabla>
+          )}
           <p className="mt-3 text-apagado">
             {visibles.length} profesores · {visibles.filter((profesor) => profesor.activo).length} activos
           </p>
@@ -91,7 +89,7 @@ export function ProfesoresPage() {
       <Dialogo titulo="Nuevo profesor" abierto={creando} alCerrar={() => setCreando(false)}>
         <NuevoProfesorForm alTerminar={() => setCreando(false)} />
       </Dialogo>
-    </Pagina>
+    </PaginaDeListado>
   );
 }
 

@@ -65,7 +65,7 @@ function GraficoPorMes({
               <span className="mt-1 flex w-full max-w-7 flex-col justify-end" style={{ height: ALTO_DEL_GRAFICO }}>
                 {mes.vencidas > 0 && (
                   <span
-                    className="mb-px rounded-t-sm bg-amber-400/60"
+                    className="mb-px rounded-t-sm bg-serie-ambar"
                     style={{ height: (mes.vencidas / maximo) * ALTO_DEL_GRAFICO }}
                   />
                 )}
@@ -89,7 +89,7 @@ function GraficoPorMes({
           <span className="size-2 rounded-sm bg-acento" /> Clases tomadas
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="size-2 rounded-sm bg-amber-400/60" /> Vencidas sin usar
+          <span className="size-2 rounded-sm bg-serie-ambar" /> Vencidas sin usar
         </span>
       </div>
     </div>

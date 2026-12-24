@@ -27,12 +27,12 @@ export function AvisoDeCambio({
     return () => clearTimeout(reloj);
   }, [id, alCerrar]);
 
-  const accion = 'rounded px-2 py-1 font-medium hover:bg-resalte disabled:pointer-events-none disabled:opacity-40';
+  const accion = 'rounded px-2 py-1 font-medium hover:bg-elevado disabled:pointer-events-none disabled:opacity-40';
   return (
     <div
       role={aviso.tipo === 'error' ? 'alert' : 'status'}
-      className={`pointer-events-auto flex items-center gap-3 rounded-lg border py-2 pr-2 pl-3 shadow-2xl shadow-black/60 ${
-        aviso.tipo === 'error' ? 'border-red-500/30 bg-red-950 text-red-200' : 'border-borde-fuerte bg-elevado'
+      className={`pointer-events-auto flex items-center gap-3 rounded-lg border py-2 pr-2 pl-3 shadow-2xl shadow-black/20 ${
+        aviso.tipo === 'error' ? 'border-red-500/30 bg-red-50 text-red-800' : 'border-borde-fuerte bg-panel'
       }`}
     >
       <span>{aviso.texto}</span>

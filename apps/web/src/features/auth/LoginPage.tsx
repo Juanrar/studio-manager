@@ -23,7 +23,7 @@ export function LoginPage() {
     <main className="flex min-h-screen items-center justify-center p-4">
       <form
         onSubmit={enviar}
-        className="flex w-full max-w-sm flex-col gap-4 rounded-lg border border-borde-fuerte bg-panel p-6 shadow-2xl shadow-black/60"
+        className="flex w-full max-w-sm flex-col gap-4 rounded-[14px] bg-panel p-6 shadow-2xl shadow-black/20"
         noValidate
       >
         <p className="flex items-center gap-2 font-semibold text-tenue">

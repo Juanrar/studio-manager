@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import type { FilaDelRanking } from '@studio/shared';
-import { Entrada, Icono } from '../../components/ui/index.tsx';
+import { Entrada, Icono, superficie } from '../../components/ui/index.tsx';
 import { formatearPesos } from '../../lib/formato.ts';
 import { sueldoDe } from './sueldo.ts';
 
@@ -67,7 +67,7 @@ export function ListaDeProfesores({
             {profesores.length === 0 ? 'No hay profesores en este mes.' : 'Ningún profesor con ese nombre.'}
           </p>
         )}
-        <ul aria-label="Profesores" className="flex flex-col overflow-hidden rounded-md border border-borde empty:hidden">
+        <ul aria-label="Profesores" className={`${superficie} flex flex-col overflow-hidden empty:hidden`}>
           {filtrados.map((fila) => {
             const activo = fila.profesor.id === elegido;
             return (
@@ -80,7 +80,7 @@ export function ListaDeProfesores({
                 >
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{apellidoYNombre(fila)}</span>
-                    <span className="text-xs text-apagado">{formatearPesos(sueldoDe(fila))}</span>
+                    <span className="text-xs text-tenue">{formatearPesos(sueldoDe(fila))}</span>
                   </span>
                   {datoDe(fila)}
                 </button>
@@ -89,7 +89,7 @@ export function ListaDeProfesores({
           })}
         </ul>
       </div>
-      <section aria-label="Profesor elegido" className="min-w-0 rounded-md border border-borde p-4">
+      <section aria-label="Profesor elegido" className={`${superficie} min-w-0 p-4`}>
         {elegido === null ? <p className="text-apagado">{sinElegido}</p> : children}
       </section>
     </div>

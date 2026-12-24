@@ -54,7 +54,7 @@ function Ficha({ datos, alCerrar }: { datos: FichaDeAlumno; alCerrar: () => void
       <Avatar nombre={datos.nombre} grande />
       <div className="min-w-0 flex-1">
         <h2 className="truncate text-lg font-semibold">{nombre}</h2>
-        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+        <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
           <EstadoDelAlumno activo={datos.activo} estadoPack={datos.estadoPack} />
           {datos.pagoActual !== null && <Insignia tono="violeta">{datos.pagoActual.pack}</Insignia>}
           <span className="text-xs text-apagado">En el estudio desde {formatearFecha(datos.alta)}</span>
@@ -76,7 +76,7 @@ function Ficha({ datos, alCerrar }: { datos: FichaDeAlumno; alCerrar: () => void
               {pestana === 'actividad' && <Actividad alumnoId={datos.id} />}
               {pestana === 'datos' && <DatosDelAlumno datos={datos} />}
               {pestana === 'pagos' && (
-                <div className="p-4">
+                <div className="px-6 py-4">
                   <PagosDelAlumno alumnoId={datos.id} />
                 </div>
               )}

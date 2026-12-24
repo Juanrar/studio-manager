@@ -17,19 +17,22 @@ export { Flotante, type Ancla } from './Flotante.tsx';
 export { SelectorDeHora } from './SelectorDeHora.tsx';
 export { Barras, BarrasConLinea, Dona, type PorcionDeDona } from './Graficos.tsx';
 export { BuscadorDeOpciones } from './BuscadorDeOpciones.tsx';
+export { Buscador, Copiable, EnlaceDeFila, FilaConEnlace, Interruptor, PaginaDeListado } from './Listado.tsx';
 
 type VarianteBoton = 'primario' | 'secundario' | 'peligro';
 
 const estilosBoton: Record<VarianteBoton, string> = {
-  primario: 'bg-acento text-white hover:bg-acento/85',
-  secundario: 'border border-borde-fuerte bg-panel text-tenue hover:bg-resalte hover:text-texto',
-  peligro: 'border border-red-500/30 bg-red-500/15 text-red-300 hover:bg-red-500/25',
+  primario: 'bg-acento text-white hover:brightness-90',
+  secundario: 'bg-resalte text-texto hover:brightness-95',
+  peligro: 'border border-red-500/30 bg-red-500/15 text-red-800 hover:bg-red-500/25',
 };
+
+export const superficie = 'rounded-xl bg-panel shadow-superficie';
 
 export const enfoque = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acento';
 
 export function claseDeBoton(variante: VarianteBoton = 'primario') {
-  return `inline-flex h-8 items-center gap-1.5 rounded-md px-3 font-medium whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50 ${enfoque} ${estilosBoton[variante]}`;
+  return `inline-flex h-8 items-center gap-1.5 rounded-lg px-3 font-medium whitespace-nowrap transition-[scale,filter,background-color] duration-100 ease-out motion-safe:not-disabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 ${enfoque} ${estilosBoton[variante]}`;
 }
 
 export function Boton({
@@ -52,7 +55,7 @@ export function BotonIcono({
       type="button"
       aria-label={etiqueta}
       title={etiqueta}
-      className={`grid size-8 flex-none place-items-center rounded-md text-tenue hover:bg-resalte hover:text-texto ${enfoque} ${className}`}
+      className={`grid size-8 flex-none place-items-center rounded-lg text-tenue hover:bg-resalte hover:text-texto ${enfoque} ${className}`}
       {...props}
     >
       <Icono nombre={icono} />
@@ -61,7 +64,7 @@ export function BotonIcono({
 }
 
 const estiloEntrada =
-  'w-full rounded-md border border-borde-fuerte bg-elevado px-2.5 py-1.5 text-texto placeholder:text-apagado focus:border-acento focus:outline-none focus:ring-1 focus:ring-acento';
+  'w-full rounded-lg border border-borde-fuerte bg-panel px-2.5 py-1.5 text-texto placeholder:text-apagado focus:border-acento focus:outline-none focus:ring-1 focus:ring-acento';
 
 export function Campo({
   etiqueta,
@@ -79,7 +82,7 @@ export function Campo({
         {etiqueta}
       </label>
       {children(id)}
-      {error !== undefined && <p className="text-red-400">{error}</p>}
+      {error !== undefined && <p className="text-red-700">{error}</p>}
     </div>
   );
 }
@@ -122,7 +125,7 @@ export function Casilla({
 
 export function Aviso({ tipo = 'error', children }: { tipo?: 'error' | 'exito'; children: ReactNode }) {
   const estilo =
-    tipo === 'error' ? 'border-red-500/30 bg-red-500/10 text-red-300' : 'border-green-500/30 bg-green-500/10 text-green-300';
+    tipo === 'error' ? 'border-red-500/30 bg-red-500/10 text-red-800' : 'border-green-500/30 bg-green-500/10 text-green-800';
   return (
     <div role={tipo === 'error' ? 'alert' : 'status'} className={`rounded-md border px-3 py-2 ${estilo}`}>
       {children}
@@ -130,20 +133,20 @@ export function Aviso({ tipo = 'error', children }: { tipo?: 'error' | 'exito'; 
   );
 }
 
-type Columna = string | { texto: string; icono: NombreIcono };
-
 export function Tabla({
   columnas,
   anchos,
+  incrustada = false,
   children,
 }: {
-  columnas: readonly Columna[];
+  columnas: readonly string[];
   anchos?: readonly string[];
+  incrustada?: boolean;
   children: ReactNode;
 }) {
   return (
-    <div className="overflow-x-auto rounded-md border border-borde">
-      <table className={`w-full border-collapse text-left ${anchos === undefined ? '' : 'min-w-3xl table-fixed'}`}>
+    <div className={`overflow-x-auto ${incrustada ? '' : superficie}`}>
+      <table className={`w-full border-collapse text-left ${anchos === undefined ? '' : 'min-w-4xl table-fixed'}`}>
         {anchos !== undefined && (
           <colgroup>
             {anchos.map((ancho, indice) => (
@@ -151,32 +154,22 @@ export function Tabla({
             ))}
           </colgroup>
         )}
-        <thead>
+        <thead className={incrustada ? 'border-b border-borde-fuerte' : ''}>
           <tr>
-            {columnas.map((columna) => {
-              const texto = typeof columna === 'string' ? columna : columna.texto;
-              return (
-                <th
-                  key={texto}
-                  scope="col"
-                  className="h-8 border-r border-b border-borde px-2 font-medium whitespace-nowrap text-apagado last:border-r-0"
-                >
-                  <span className="inline-flex items-center gap-1.5">
-                    {typeof columna !== 'string' && <Icono nombre={columna.icono} className="size-3.5" />}
-                    {texto}
-                  </span>
-                </th>
-              );
-            })}
+            {columnas.map((columna) => (
+              <th key={columna} scope="col" className="h-9 px-3 text-xs font-medium whitespace-nowrap text-apagado first:pl-3.5">
+                {columna}
+              </th>
+            ))}
           </tr>
         </thead>
-        <tbody className="[&>tr:hover]:bg-elevado [&>tr:last-child>td]:border-b-0">{children}</tbody>
+        <tbody className="[&>tr:last-child>td]:border-b-0 [&>tr:not(.bg-acento-fondo):hover]:bg-elevado">{children}</tbody>
       </table>
     </div>
   );
 }
 
-const estiloCelda = 'h-8 border-r border-b border-borde px-2 whitespace-nowrap last:border-r-0';
+const estiloCelda = 'h-11 border-b border-borde px-3 whitespace-nowrap first:pl-3.5';
 
 export function Celda({ children, className = '' }: { children: ReactNode; className?: string }) {
   return <td className={`${estiloCelda} ${className}`}>{children}</td>;
@@ -185,7 +178,7 @@ export function Celda({ children, className = '' }: { children: ReactNode; class
 export function CeldaDeAcciones({ children }: { children: ReactNode }) {
   return (
     <td className={estiloCelda}>
-      <div className="flex justify-end gap-1.5 [&>a]:h-6 [&>a]:px-2 [&>button]:h-6 [&>button]:px-2">{children}</div>
+      <div className="flex justify-end gap-1.5 [&>a]:h-7 [&>a]:px-2.5 [&>button]:h-7 [&>button]:px-2.5">{children}</div>
     </td>
   );
 }
@@ -225,12 +218,12 @@ export function Dialogo({
   const cierreConElFondo = useCierreConElFondo(alCerrar);
   if (!abierto) return null;
   return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/60 p-4" {...cierreConElFondo}>
+    <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/25 p-4" {...cierreConElFondo}>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby={idTitulo}
-        className="w-full max-w-lg rounded-lg border border-borde-fuerte bg-panel p-5 shadow-2xl shadow-black/60"
+        className="dialogo-entrando w-full max-w-lg rounded-[14px] bg-panel p-5 shadow-2xl shadow-black/20"
         onClick={(evento) => evento.stopPropagation()}
       >
         <h2 id={idTitulo} className="mb-4 text-base font-semibold">
@@ -248,33 +241,39 @@ export function Pagina({
   titulo,
   volverA,
   acciones,
+  controles,
   barra,
   children,
 }: {
   titulo: ReactNode;
   volverA?: { ruta: string; texto: string };
   acciones?: ReactNode;
+  controles?: ReactNode;
   barra?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <section className="flex min-h-0 flex-1 flex-col">
-      <header className="flex h-12 flex-none items-center gap-2 border-b border-borde px-4">
+      <header className="relative flex flex-none flex-wrap items-center gap-x-4 gap-y-2 px-4 pt-3 pb-2 md:px-6 md:pt-4.5">
         {volverA !== undefined && (
-          <Link to={volverA.ruta} className={`${claseDeBoton('secundario')} h-7 px-2`}>
+          <Link to={volverA.ruta} className={claseDeBoton('secundario')}>
             <Icono nombre="anterior" />
             {volverA.texto}
           </Link>
         )}
-        <h1 className="truncate text-[15px] font-semibold">{titulo}</h1>
-        {hayAlgo(acciones) && <div className="ml-auto flex items-center gap-2 pl-2">{acciones}</div>}
+        <h1 className="min-w-0 flex-1 basis-44 text-[22px] leading-tight font-bold tracking-[-0.018em]">{titulo}</h1>
+        {hayAlgo(acciones) && <div className="ml-auto flex flex-wrap items-center gap-2">{acciones}</div>}
+        {controles}
       </header>
       {hayAlgo(barra) && (
-        <div className="flex min-h-11 flex-none flex-wrap items-center gap-x-4 gap-y-2 border-b border-borde px-4 py-1.5">
+        <div className="flex min-h-8 flex-none flex-wrap items-center gap-x-4 gap-y-2 px-4 pb-1 md:px-6">
           {barra}
         </div>
       )}
-      <div className="min-h-0 flex-1 overflow-auto p-4">{children}</div>
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <div className="min-h-0 flex-1 overflow-auto px-4 pt-3 pb-6 md:px-6">{children}</div>
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-3 bg-linear-to-b from-fondo to-transparent" />
+      </div>
     </section>
   );
 }
@@ -301,12 +300,12 @@ export function Ventana({
   const cierreConElFondo = useCierreConElFondo(alCerrar);
 
   return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/60 p-6" {...cierreConElFondo}>
+    <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/25 p-6" {...cierreConElFondo}>
       <div
         role="dialog"
         aria-modal="true"
         aria-label={etiqueta}
-        className="flex max-h-full w-full max-w-5xl flex-col rounded-lg border border-borde-fuerte bg-panel shadow-2xl shadow-black/60"
+        className="dialogo-entrando flex max-h-full w-full max-w-5xl flex-col rounded-[14px] bg-panel shadow-2xl shadow-black/20"
       >
         <div className="flex items-start gap-4 px-6 pt-5 pb-4">
           <div className="min-w-0 flex-1">{encabezado}</div>
@@ -347,7 +346,7 @@ export function Pestanas<T extends string>({
 
   return (
     <>
-      <div role="tablist" className="flex gap-1 border-b border-borde px-4" onKeyDown={moverConFlechas}>
+      <div role="tablist" className="flex gap-1 border-b border-borde-fuerte px-4 md:px-6" onKeyDown={moverConFlechas}>
         {pestanas.map((pestana) => {
           const elegida = pestana.id === activa;
           return (
@@ -382,12 +381,12 @@ export function Cargando() {
 export type TonoInsignia = 'gris' | 'verde' | 'rojo' | 'ambar' | 'azul' | 'violeta';
 
 const estilosInsignia: Record<TonoInsignia, string> = {
-  gris: 'bg-neutral-500/20 text-neutral-300',
-  verde: 'bg-green-500/15 text-green-300',
-  rojo: 'bg-red-500/15 text-red-300',
-  ambar: 'bg-amber-500/15 text-amber-300',
-  azul: 'bg-blue-500/15 text-blue-300',
-  violeta: 'bg-violet-500/15 text-violet-300',
+  gris: 'bg-neutral-500/20 text-neutral-700',
+  verde: 'bg-green-500/15 text-green-800',
+  rojo: 'bg-red-500/15 text-red-800',
+  ambar: 'bg-amber-500/15 text-amber-800',
+  azul: 'bg-blue-500/15 text-blue-800',
+  violeta: 'bg-violet-500/15 text-violet-800',
 };
 
 export function Insignia({ children, tono = 'gris' }: { children: ReactNode; tono?: TonoInsignia }) {
@@ -405,11 +404,16 @@ export function colorDeNombre(nombre: string): string {
   return COLORES_AVATAR[indice]!;
 }
 
-export function Avatar({ nombre, grande = false }: { nombre: string; grande?: boolean }) {
+function medidaDeAvatar(mediano: boolean, grande: boolean): string {
+  if (grande) return 'size-11 text-lg';
+  return mediano ? 'size-[26px] text-xs' : 'size-4 text-[9px]';
+}
+
+export function Avatar({ nombre, mediano = false, grande = false }: { nombre: string; mediano?: boolean; grande?: boolean }) {
   return (
     <span
       aria-hidden="true"
-      className={`grid flex-none place-items-center rounded-full font-semibold text-white ${grande ? 'size-11 text-lg' : 'size-4 text-[9px]'}`}
+      className={`grid flex-none place-items-center rounded-full font-semibold text-white ${medidaDeAvatar(mediano, grande)}`}
       style={{ backgroundColor: colorDeNombre(nombre) }}
     >
       {nombre.charAt(0).toUpperCase()}

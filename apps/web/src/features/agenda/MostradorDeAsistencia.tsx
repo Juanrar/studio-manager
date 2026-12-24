@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { SIN_CLASES_DISPONIBLES, type AlumnoEnListado, type AsistenciaRegistradaParaRecepcion, type Clase } from '@studio/shared';
-import { Avatar, Aviso, Boton, Entrada, Icono, Insignia, enfoque } from '../../components/ui/index.tsx';
+import { Avatar, Aviso, Boton, Entrada, Icono, Insignia, enfoque, superficie } from '../../components/ui/index.tsx';
 import { ErrorDeApi, mensajeDeError } from '../../lib/api.ts';
 import { useDemorado } from '../../lib/useDemorado.ts';
 import { useAlumnos } from '../alumnos/api.ts';
@@ -123,7 +123,7 @@ export function MostradorDeAsistencia({ clase }: { clase: Clase }) {
   return (
     <aside
       aria-labelledby={idTitulo}
-      className="flex flex-col gap-3 rounded-lg border border-borde-fuerte bg-panel p-4 lg:sticky lg:top-0 lg:col-start-2 lg:row-start-1"
+      className={`${superficie} flex flex-col gap-3 p-4 lg:sticky lg:top-0 lg:col-start-2 lg:row-start-1`}
     >
       <div className="flex min-h-6 min-w-0 items-center gap-2">
         <h2 id={idTitulo} className="shrink-0 text-base font-semibold">
@@ -190,10 +190,10 @@ type PropsDelResultado = {
 function ResultadoParaAnotar(props: PropsDelResultado) {
   const { alumno, enLaClase, pendiente, alElegir } = props;
   const id = useId();
-  const colorDelEstado = tieneClases(alumno) ? 'text-apagado' : 'text-amber-300';
+  const colorDelEstado = tieneClases(alumno) ? 'text-apagado' : 'text-amber-800';
 
   return (
-    <li className={`flex items-center gap-2 rounded-md px-2 py-1.5 ${enLaClase ? '' : 'hover:bg-resalte'}`}>
+    <li className={`flex items-center gap-2 rounded-md px-2 py-1.5 ${enLaClase ? '' : 'hover:bg-elevado'}`}>
       <button
         type="button"
         disabled={enLaClase || pendiente}

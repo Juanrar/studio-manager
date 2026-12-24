@@ -1,5 +1,5 @@
 import { MEDIOS_PAGO, type FilaDelRanking, type Indicadores, type TableroDelMes } from '@studio/shared';
-import { BarrasConLinea, Celda, Dona, Tabla } from '../../components/ui/index.tsx';
+import { BarrasConLinea, Celda, Dona, Tabla, superficie } from '../../components/ui/index.tsx';
 import {
   NOMBRES_MEDIO_DE_PAGO,
   formatearDiaYMes,
@@ -105,9 +105,9 @@ function Indicador({
   anterior: number;
 }) {
   return (
-    <div role="group" aria-label={nombre} className="rounded-md border border-borde p-3">
+    <div role="group" aria-label={nombre} className={`${superficie} p-4`}>
       <p className="text-apagado">{nombre}</p>
-      <p className={`text-2xl font-semibold ${negativo ? 'text-red-400' : ''}`}>{valor}</p>
+      <p className={`text-2xl font-semibold ${negativo ? 'text-red-700' : ''}`}>{valor}</p>
       {detalle !== undefined && <p className="text-tenue">{detalle}</p>}
       <p className="text-xs text-apagado">
         <span className="font-medium text-tenue">{variacion(actual, anterior)}</span> contra el mes anterior
@@ -174,7 +174,7 @@ function Ingresos({ tablero }: { tablero: TableroDelMes }) {
 function Ranking({ profesores }: { profesores: FilaDelRanking[] }) {
   return (
     <Panel id="titulo-ranking" titulo="Ranking de profesores">
-      <Tabla columnas={['Profesor', 'Asistencias', 'Contra el mes anterior', 'Sueldo']}>
+      <Tabla incrustada columnas={['Profesor', 'Asistencias', 'Contra el mes anterior', 'Sueldo']}>
         {profesores.map((fila) => {
           const textoCalculadoHoy = calculadoHoy(fila);
           return (
@@ -186,7 +186,7 @@ function Ranking({ profesores }: { profesores: FilaDelRanking[] }) {
               <Celda>{variacion(fila.asistencias, fila.asistenciasMesAnterior)}</Celda>
               <Celda>
                 {formatearPesos(sueldoDe(fila))}
-                {textoCalculadoHoy !== null && <span className="block text-xs text-amber-300">{textoCalculadoHoy}</span>}
+                {textoCalculadoHoy !== null && <span className="block text-xs text-amber-800">{textoCalculadoHoy}</span>}
               </Celda>
             </tr>
           );
@@ -197,9 +197,9 @@ function Ranking({ profesores }: { profesores: FilaDelRanking[] }) {
 }
 
 const PUNTOS_DE_ESTADO = {
-  verde: 'bg-green-500',
-  ambar: 'bg-amber-500',
-  rojo: 'bg-red-500',
+  verde: 'bg-green-600',
+  ambar: 'bg-amber-600',
+  rojo: 'bg-red-600',
   neutro: 'bg-apagado',
 } as const;
 
@@ -220,7 +220,7 @@ function EstadoDeAlumnos({ alumnosPorEstado }: { alumnosPorEstado: TableroDelMes
     <Panel id="titulo-alumnos" titulo={`Alumnos activos hoy: ${total}`}>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {recuadros.map((recuadro) => (
-          <div key={recuadro.texto} role="group" aria-label={recuadro.texto} className="rounded-md border border-borde p-3">
+          <div key={recuadro.texto} role="group" aria-label={recuadro.texto} className="rounded-lg bg-elevado p-3">
             <p className="flex items-center gap-1.5 text-tenue">
               <span aria-hidden="true" className={`size-2 rounded-full ${PUNTOS_DE_ESTADO[recuadro.tono]}`} />
               {recuadro.texto}

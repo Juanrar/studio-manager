@@ -33,7 +33,7 @@ export function Flotante({
       <div
         role="dialog"
         aria-label={etiqueta}
-        className="fixed z-20 rounded-lg border border-borde-fuerte bg-panel p-3 shadow-2xl shadow-black/60"
+        className="fixed z-20 rounded-lg border border-borde-fuerte bg-panel p-3 shadow-2xl shadow-black/20"
         style={{ left: izquierda, top: arriba, width: ancho }}
       >
         {children}

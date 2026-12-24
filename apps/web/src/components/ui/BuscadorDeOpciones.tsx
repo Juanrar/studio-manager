@@ -105,7 +105,7 @@ export function BuscadorDeOpciones({ opciones, valor, textoDelValor, alElegir, e
         onFocus={alEnfocar}
         onChange={alEscribir}
         onKeyDown={alTeclear}
-        className="w-full rounded-md border border-borde-fuerte bg-elevado py-1.5 pl-8 pr-2.5 text-texto placeholder:text-apagado focus:border-acento focus:outline-none focus:ring-1 focus:ring-acento"
+        className="w-full rounded-lg border border-borde-fuerte bg-panel py-1.5 pl-8 pr-2.5 text-texto placeholder:text-apagado focus:border-acento focus:outline-none focus:ring-1 focus:ring-acento"
       />
       {abierta && (
         <ul
@@ -115,7 +115,7 @@ export function BuscadorDeOpciones({ opciones, valor, textoDelValor, alElegir, e
           tabIndex={-1}
           // Sin esto, tocar una opción le saca el foco al campo y la lista se cierra antes del clic.
           onMouseDown={(evento) => evento.preventDefault()}
-          className="absolute inset-x-0 top-full z-30 mt-1 max-h-48 overflow-y-auto overscroll-contain rounded-md border border-borde-fuerte bg-panel py-1 shadow-2xl shadow-black/60"
+          className="absolute inset-x-0 top-full z-30 mt-1 max-h-48 overflow-y-auto overscroll-contain rounded-md border border-borde-fuerte bg-panel py-1 shadow-2xl shadow-black/20"
         >
           {visibles.length === 0 && <li className="px-2.5 py-1 text-apagado">Nadie con ese nombre</li>}
           {visibles.map((opcion, indice) => (

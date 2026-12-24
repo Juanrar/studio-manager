@@ -91,16 +91,16 @@ export function LiquidacionesPage() {
       titulo={
         <>
           Liquidaciones de {formatearPeriodo(periodo)}
-          {esMesEnCurso && <span className="ml-2 font-normal text-apagado">mes en curso</span>}
+          {esMesEnCurso && <span className="ml-2 text-sm font-normal tracking-normal text-apagado">mes en curso</span>}
         </>
       }
       acciones={
         <SelectorDeMes periodo={periodo} alElegir={(elegido) => cambiar('periodo', elegido, true)} />
       }
     >
-      <div className="-m-4">
+      <div className="-mx-4 md:-mx-6">
         <Pestanas pestanas={SOLAPAS} activa={solapa} alCambiar={(id) => cambiar('solapa', id)}>
-          <div className="p-4">
+          <div className="px-4 pt-4 md:px-6">
             {tablero.isPending && <Cargando />}
             {tablero.isError && <Aviso>{mensajeDeError(tablero.error)}</Aviso>}
             {tablero.data && solapa === 'resumen' && <ResumenDelMes {...propsDeSolapa(tablero.data)} />}

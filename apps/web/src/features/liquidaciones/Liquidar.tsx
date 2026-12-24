@@ -91,7 +91,7 @@ function LiquidacionDelProfesor({ fila, periodo }: { fila: FilaDelRanking; perio
       {pagar.isError && <Aviso>{mensajeDeError(pagar.error)}</Aviso>}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Dato nombre="Sueldo" valor={formatearPesos(sueldo)} grande>
-          {textoCalculadoHoy !== null && <p className="text-xs text-amber-300">{textoCalculadoHoy}</p>}
+          {textoCalculadoHoy !== null && <p className="text-xs text-amber-800">{textoCalculadoHoy}</p>}
         </Dato>
         <Dato nombre="Clases dictadas" valor={ficha.data === undefined ? SIN_DATO : String(ficha.data.clasesDictadas)} />
         <Dato nombre="Porcentaje" valor={porcentajeBp === null ? SIN_DATO : formatearPorcentaje(porcentajeBp)} />
@@ -157,13 +157,13 @@ function Pasos({ estado }: { estado: EstadoDeLiquidacion }) {
             aria-current={esActual ? 'step' : undefined}
             className="flex items-center gap-2"
           >
-            {indice > 0 && <span aria-hidden="true" className={`h-px w-6 ${indice <= actual ? 'bg-acento' : 'bg-borde'}`} />}
+            {indice > 0 && <span aria-hidden="true" className={`h-px w-6 ${indice <= actual ? 'bg-acento' : 'bg-borde-fuerte'}`} />}
             <span
               className={`flex items-center gap-1.5 ${esActual ? 'font-semibold text-texto' : hecho ? 'text-tenue' : 'text-apagado'}`}
             >
               <span
                 aria-hidden="true"
-                className={`grid size-5 flex-none place-items-center rounded-full text-[11px] leading-none tabular-nums ${hecho ? 'bg-acento text-white' : esActual ? 'ring-2 ring-acento ring-inset' : 'ring-1 ring-borde ring-inset'}`}
+                className={`grid size-5 flex-none place-items-center rounded-full text-[11px] leading-none tabular-nums ${hecho ? 'bg-acento text-white' : esActual ? 'ring-2 ring-acento ring-inset' : 'ring-1 ring-borde-fuerte ring-inset'}`}
               >
                 {hecho ? <Icono nombre="tilde" className="size-3" /> : indice + 1}
               </span>
