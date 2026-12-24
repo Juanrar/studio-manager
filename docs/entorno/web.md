@@ -22,6 +22,8 @@ Un `<input type="search">` tiene rol `searchbox`, no `textbox`. El buscador de "
 
 En el teléfono el menú está cerrado detrás del botón "Abrir menú" y lleva `invisible`. jsdom no aplica las clases de Tailwind, así que un test encuentra los links de `navigation` "Menú" sin abrirlo. El e2e corre en escritorio, donde el menú está siempre a la vista.
 
+Al abrir, el panel anima solo `translate`. Si `visibility` también está en la transición, el botón "Cerrar menú" sigue oculto cuando se le pide el foco y no lo recibe. jsdom no lo ve: se prueba en Chromium.
+
 ## Clases de Tailwind en `Boton`
 
 Con Tailwind 4, una clase que se pasa a `Boton` gana sobre las de `claseDeBoton` solo si Tailwind la escribe después en el CSS. El orden dentro de `className` no importa. `h-10` le gana a `h-8` y `h-7` no: con `className="h-7"` el botón queda en 32 px. jsdom no aplica las clases, así que un test no lo ve: se mira en Chromium.

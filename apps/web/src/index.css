@@ -25,6 +25,17 @@
   --color-serie-verde: #2b9a5c; /* porciones de gráficos */
   --color-serie-ambar: #e09100; /* porciones de gráficos y medidores */
 
+  /* fondo del ícono de cada opción de la barra lateral */
+  --color-menu-agenda: #e5484d;
+  --color-menu-grilla: #8e4ec6;
+  --color-menu-alumnos: #0a7cff;
+  --color-menu-asistente: #12a594;
+  --color-menu-packs: #f76b15;
+  --color-menu-profesores: #3e63dd;
+  --color-menu-horarios: #6e6e73;
+  --color-menu-usuarios: #6e6e73;
+  --color-menu-liquidaciones: #2b9a5c;
+
   --shadow-superficie: 0 1px 2px rgb(0 0 0 / 0.04);
 }
 

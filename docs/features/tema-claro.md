@@ -75,6 +75,7 @@ Decisiones al hacerla:
 - `Tabla` lleva `incrustada` y `Panel` lleva `incrustado` cuando ya están dentro de algo blanco: sin sombra ni fondo, con una línea que los separa. Los indicadores de adentro usan `elevado`.
 - `anchos` sube el ancho mínimo de la tabla de 768 a 896 px, porque los botones de 28px no entraban en la última columna.
 - El fondo de las entradas es `panel` y no `elevado`: `elevado` casi no se distingue de `fondo`.
+- Los íconos de la barra lateral tienen su propia paleta, las variables `--color-menu-*` de `index.css`. Es una excepción a la regla de usar la paleta solo para estados: el diseño que eligió el estudio lleva un color por opción.
 - La línea de `Pestanas` usa `borde-fuerte`, porque `borde` no se ve sobre `fondo`.
 - En la grilla, el botón para volver al presente va sobre `panel`: `acento` sobre un fondo celeste no llega a 4,5:1.
 

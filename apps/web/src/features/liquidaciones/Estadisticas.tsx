@@ -153,7 +153,7 @@ function ClasesConDetalle({ clases }: { clases: TableroDelProfesor['clases'] }) 
             </tr>
             {abierta && (
               <tr>
-                <td colSpan={5} className="border-b border-borde bg-elevado px-6 py-3">
+                <td colSpan={5} className="border-b border-borde bg-elevado px-6 py-3 [&_tbody>tr:hover]:bg-resalte! [&_td]:border-borde-fuerte">
                   <TablaDeAlumnos alumnos={clase.alumnos} />
                 </td>
               </tr>
@@ -167,7 +167,7 @@ function ClasesConDetalle({ clases }: { clases: TableroDelProfesor['clases'] }) 
 
 function TablaDeAlumnos({ alumnos }: { alumnos: AlumnoDeLaClase[] }) {
   return (
-    <Tabla columnas={['Alumno', 'Pack', 'Valor de la clase', 'Parte del profesor']}>
+    <Tabla incrustada columnas={['Alumno', 'Pack', 'Valor de la clase', 'Parte del profesor']}>
       {alumnos.map((alumno) => (
         <tr key={alumno.alumnoId}>
           <Celda>{`${alumno.nombre} ${alumno.apellido}`}</Celda>

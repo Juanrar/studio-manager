@@ -30,7 +30,7 @@ export function HorarioDelProfesor({ profesorId }: { profesorId: number }) {
       {horarios.isPending && <Cargando />}
       {horarios.isError && <Aviso>{mensajeDeError(horarios.error)}</Aviso>}
       {horarios.data && (
-        <div className={`${superficie} overflow-x-auto`}>
+        <div className={`${superficie} grid grid-cols-[minmax(max-content,1fr)] overflow-x-auto`}>
           {DIAS_DE_LA_SEMANA.map((_, indice) => (
             <DiaDelHorario
               key={indice}
@@ -73,12 +73,12 @@ function DiaDelHorario({
   return (
     <section
       aria-labelledby={idTitulo}
-      className="flex min-w-[52rem] items-start gap-4 border-b border-borde px-4 py-3 last:border-b-0"
+      className="flex items-start gap-4 border-b border-borde px-4 py-3 last:border-b-0"
     >
       <h3 id={idTitulo} className="w-28 flex-none pt-3 font-medium">
         {nombre}
       </h3>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-max flex-1">
         {horarios.length === 0 && !hayNueva ? (
           <p className="flex min-h-11 items-center px-2 text-apagado">Sin clases</p>
         ) : (

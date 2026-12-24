@@ -5,28 +5,28 @@ import { useLogout } from '../features/auth/api.ts';
 import { NOMBRES_ROL } from '../lib/formato.ts';
 import { BotonIcono, Icono, enfoque, type NombreIcono } from './ui/index.tsx';
 
-type Opcion = { ruta: string; texto: string; icono: NombreIcono; color: string };
+type Opcion = { ruta: string; texto: string; icono: NombreIcono; fondo: string };
 
 const SECCIONES: { titulo: string; rol: Rol; opciones: Opcion[] }[] = [
   {
     titulo: 'Recepción',
     rol: 'recepcion',
     opciones: [
-      { ruta: '/agenda', texto: 'Agenda', icono: 'agenda', color: '#e5484d' },
-      { ruta: '/grilla', texto: 'Grilla', icono: 'grilla', color: '#8e4ec6' },
-      { ruta: '/alumnos', texto: 'Alumnos', icono: 'alumnos', color: '#0a7cff' },
-      { ruta: '/asistente', texto: 'Asistente', icono: 'asistente', color: '#12a594' },
+      { ruta: '/agenda', texto: 'Agenda', icono: 'agenda', fondo: 'bg-menu-agenda' },
+      { ruta: '/grilla', texto: 'Grilla', icono: 'grilla', fondo: 'bg-menu-grilla' },
+      { ruta: '/alumnos', texto: 'Alumnos', icono: 'alumnos', fondo: 'bg-menu-alumnos' },
+      { ruta: '/asistente', texto: 'Asistente', icono: 'asistente', fondo: 'bg-menu-asistente' },
     ],
   },
   {
     titulo: 'Administración',
     rol: 'admin',
     opciones: [
-      { ruta: '/packs', texto: 'Packs', icono: 'packs', color: '#f76b15' },
-      { ruta: '/profesores', texto: 'Profesores', icono: 'profesores', color: '#3e63dd' },
-      { ruta: '/horarios', texto: 'Horarios', icono: 'horarios', color: '#6e6e73' },
-      { ruta: '/usuarios', texto: 'Usuarios', icono: 'usuarios', color: '#6e6e73' },
-      { ruta: '/liquidaciones', texto: 'Liquidaciones', icono: 'liquidaciones', color: '#2b9a5c' },
+      { ruta: '/packs', texto: 'Packs', icono: 'packs', fondo: 'bg-menu-packs' },
+      { ruta: '/profesores', texto: 'Profesores', icono: 'profesores', fondo: 'bg-menu-profesores' },
+      { ruta: '/horarios', texto: 'Horarios', icono: 'horarios', fondo: 'bg-menu-horarios' },
+      { ruta: '/usuarios', texto: 'Usuarios', icono: 'usuarios', fondo: 'bg-menu-usuarios' },
+      { ruta: '/liquidaciones', texto: 'Liquidaciones', icono: 'liquidaciones', fondo: 'bg-menu-liquidaciones' },
     ],
   },
 ];
@@ -96,8 +96,8 @@ export function Layout({ usuario, children }: { usuario: UsuarioPublico; childre
       )}
       <aside
         id={idMenu}
-        className={`fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] flex-col gap-1 overflow-y-auto bg-lateral px-2.5 py-3 transition-[translate,visibility] duration-200 motion-reduce:transition-none md:visible md:static md:z-auto md:w-58 md:flex-none md:translate-x-0 md:pt-4 md:transition-none ${
-          menu.abierto ? 'visible translate-x-0 shadow-2xl shadow-black/20' : 'invisible -translate-x-full'
+        className={`fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] flex-col gap-1 overflow-y-auto bg-lateral px-2.5 py-3 duration-200 motion-reduce:transition-none md:visible md:static md:z-auto md:w-58 md:flex-none md:translate-x-0 md:pt-4 md:transition-none ${
+          menu.abierto ? 'visible translate-x-0 shadow-2xl shadow-black/20 transition-[translate]' : 'invisible -translate-x-full transition-[translate,visibility]'
         }`}
       >
         <div className="flex items-center justify-between">
@@ -125,8 +125,7 @@ export function Layout({ usuario, children }: { usuario: UsuarioPublico; childre
                 >
                   <span
                     aria-hidden="true"
-                    className="grid size-[21px] flex-none place-items-center rounded-md text-white"
-                    style={{ backgroundColor: opcion.color }}
+                    className={`grid size-[21px] flex-none place-items-center rounded-md text-white ${opcion.fondo}`}
                   >
                     <Icono nombre={opcion.icono} className="size-3.5" />
                   </span>
