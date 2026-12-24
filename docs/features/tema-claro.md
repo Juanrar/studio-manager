@@ -1,0 +1,86 @@
+# Tema claro
+
+**Estado:** en curso  
+**Depende de:** rediseno-de-la-interfaz, menu-lateral-en-el-telefono, estado-del-pack-en-alumnos  
+**Listo cuando:** `pnpm test`, `pnpm typecheck` y `pnpm e2e` pasan, y las capturas de todas las rutas del mapa de pantallas muestran la app clara, sin textos ilegibles ni restos del tema oscuro.
+
+## Para qué
+
+Pedido del estudio, 2026-12-24. Se probaron tres variantes de la pantalla de Alumnos en `apps/web/prototipos/alumnos/` (Clara, Oscura y Editorial) y ganó Clara, que toma de referencia Ajustes de macOS: fondo gris muy claro, superficies blancas y casi sin bordes. El estudio eligió llevarla a toda la app. La app queda solo clara; no hay selector de tema.
+
+## Arquitectura
+
+- Los colores siguen saliendo de las variables de `apps/web/src/index.css`. Cambian los valores, no los nombres. Se suma `--color-lateral` para la barra lateral.
+- La referencia visual es el prototipo: `apps/web/prototipos/alumnos/Clara.tsx`, `clara.css`, `comun.tsx` y `comun.css`. Se copian medidas y colores, no el código: la app usa clases de Tailwind y sus componentes. Nada en `src/` importa del prototipo.
+- Alumnos queda como en el prototipo. Las demás pantallas conservan su distribución y toman los colores, la barra lateral, los encabezados, las tablas y los diálogos nuevos.
+
+| Variable | Valor | Uso |
+|---|---|---|
+| `fondo` | `#f5f5f7` | página |
+| `lateral` | `#ebebee` | barra lateral |
+| `panel` | `#ffffff` | superficies, diálogos |
+| `elevado` | `#f2f2f5` | fila o tarjeta al pasar el mouse, bloque destacado |
+| `resalte` | `#e4e4e8` | opción elegida, botón al pasar el mouse, fondo de un medidor |
+| `borde` | `#ececef` | línea entre filas |
+| `borde-fuerte` | `#d5d5da` | borde de entradas |
+| `texto` | `#1d1d1f` | |
+| `tenue` | `#5f5f65` | texto secundario |
+| `apagado` | `#6a6a70` | etiquetas y ayudas |
+| `acento` | `#0a66e0` | |
+| `acento-fondo` | `#e1ecfd` | fila elegida |
+| `serie-verde` | `#2b9a5c` | gráficos |
+| `serie-ambar` | `#e09100` | gráficos |
+
+## Restricciones
+
+- No cambia ningún texto, ruta, rol ni pedido a la API.
+- Todo texto tiene contraste de 4,5:1 o más sobre su fondo. Los textos de estado usan los tonos 700 u 800 de Tailwind (`text-green-800`, `text-red-700`, `text-amber-800`), no los 200 a 400 del tema oscuro.
+- Una animación nueva dura menos de 300 ms, usa solo `transform` y `opacity`, y con `prefers-reduced-motion` queda sin movimiento.
+- El prototipo no se commitea y se borra al cerrar la feature.
+
+## Tests
+
+| Test | Qué lo rompe |
+|---|---|
+| `liquidar.test.tsx`: "Calculado hoy" se ve en ámbar | Que el aviso pierda el color de estado o vuelva al tono del tema oscuro |
+| `tablero.test.tsx`: un indicador negativo se ve en rojo | Que un resultado negativo se vea igual que uno positivo |
+| `alumnos.test.tsx`: "Mostrar dados de baja" es un interruptor que suma a los dados de baja | Que el control pierda el rol `switch` o deje de cambiar el pedido |
+
+Los colores, el contraste y la distribución no se prueban en jsdom. Se miran con `pnpm mirar`.
+
+## Tareas
+
+### Tarea 1: paleta clara y colores de estado
+
+- [ ] Cambiar en `liquidar.test.tsx` y `tablero.test.tsx` la clase esperada a `text-amber-800` y `text-red-700`; ver que fallan.
+- [ ] Valores nuevos en `index.css`, con `color-scheme: light` y el comentario del bloque al día.
+- [ ] Pasar a tonos legibles los colores fijos: insignias, `Aviso`, botón `peligro`, errores de formulario, avisos de la agenda y de la grilla, `FichaParaAnotar`, `EditarClase`, `DatosDelAlumno`, liquidaciones y las tarjetas del asistente.
+- [ ] En la grilla, el texto de las clases se mezcla con negro y no con blanco, y el anillo de la clase elegida se ve sobre blanco. Lo mismo con `ACENTO_CLARO` del asistente. El texto sobre `bg-green-500` (hoy `text-fondo`) tiene que cumplir el contraste.
+- [ ] Fondos de diálogos y ventanas en `bg-black/25` y sombras más suaves que `shadow-black/60`.
+- [ ] Capturas de todas las rutas del mapa, sin textos ilegibles. Los tests pasan.
+
+### Tarea 2: barra lateral y componentes compartidos
+
+- [ ] Barra lateral como en Clara: fondo `lateral`, sin borde, cada opción con su ícono blanco en un cuadrado de color de 21px, y la elegida en `acento` con texto blanco. En el teléfono sigue como panel deslizable.
+- [ ] `Layout`: el contenido va directo sobre `fondo`, sin la tarjeta con borde que hoy lo rodea.
+- [ ] `Pagina`: título de 22px en negrita, sin línea debajo. El encabezado puede ocupar dos renglones en pantallas angostas. Un degradado corto de `fondo` a transparente separa el encabezado del contenido que scrollea.
+- [ ] `Tabla`: superficie blanca con esquinas de 12px, sin líneas verticales, una línea fina entre filas, filas de 44px y encabezados de 12px sin ícono. `columnas` pasa a ser una lista de textos y se actualizan los lugares que mandaban un ícono.
+- [ ] Las tarjetas que hoy llevan solo borde (`Panel`, indicadores, listas, horario del profesor, agenda y grilla) pasan a superficie blanca donde estén apoyadas sobre `fondo`. Dentro de una superficie blanca o un diálogo no se suma otra.
+- [ ] `Boton`: el secundario es gris (`resalte`) sin borde. Los botones se achican a 0,97 mientras se aprietan. `Dialogo` y `Ventana` tienen esquinas de 14px y entran en 200 ms con `opacity` y `transform`.
+- [ ] Capturas de todas las rutas del mapa en 1280 y de `/agenda`, `/alumnos` y `/grilla` en 390. Los tests pasan.
+
+### Tarea 3: pantalla de Alumnos
+
+- [ ] Test del interruptor "Mostrar dados de baja" (`role="switch"`); ver que falla.
+- [ ] Encabezado de una sola fila: título, interruptor, buscador con lupa y "Nuevo alumno". En pantallas angostas el buscador baja y ocupa todo el ancho.
+- [ ] El estado es un punto de color con texto, también en la ficha. El pack es texto sin insignia. El medidor de clases sigue las medidas del prototipo.
+- [ ] Toda la fila abre la ficha: el enlace del nombre se estira sobre la fila. El teléfono y el DNI se pueden seleccionar para copiar. La línea entre filas empieza después del avatar.
+- [ ] Un nombre largo se corta con puntos suspensivos y la tabla entra entera en 1280 px.
+- [ ] Capturas de `/alumnos` y `/alumnos/:alumno` en 1280 y 390, comparadas con el prototipo. Los tests pasan.
+
+## Verificación
+
+- [ ] `pnpm test`, `pnpm typecheck` y `pnpm e2e` pasan.
+- [ ] `pnpm mirar` con todas las rutas del mapa, sin errores de consola.
+- [ ] `docs/arquitectura frontend.md` describe el tema claro.
+- [ ] Se borró `apps/web/prototipos/`.

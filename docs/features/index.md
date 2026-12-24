@@ -44,6 +44,7 @@ Estado de cada feature de Studio Manager. Este archivo es la fuente de verdad de
 | 40 | [Mostrador para anotar en la clase](mostrador-para-anotar.md) | lista | 14, 19 |
 | 41 | [Gráficos animados en el resumen de liquidaciones](graficos-del-resumen.md) | lista | 38 |
 | 42 | [Editar la clase desde un menú](editar-clase.md) | lista | 40 |
+| 53 | [Tema claro](tema-claro.md) | en curso | 18, 19, 39 |
 
 ## Grilla semanal
 
