@@ -81,9 +81,9 @@ export function EnlaceDeFila({ a, texto }: { a: string; texto: string }) {
   return (
     <Link
       to={a}
-      className="font-medium after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-acento"
+      className="min-w-0 font-medium after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-acento"
     >
-      <span title={texto} className="relative z-1 block max-w-32 truncate">
+      <span title={texto} className="relative z-1 block truncate">
         {texto}
       </span>
     </Link>

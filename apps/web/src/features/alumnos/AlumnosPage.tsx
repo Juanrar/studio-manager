@@ -134,7 +134,7 @@ function FilaDeAlumno({ alumno, hoy, abierto }: { alumno: AlumnoEnListado; hoy: 
 
   return (
     <FilaConEnlace elegida={abierto}>
-      <Celda>
+      <Celda className="w-[24%] max-w-0 min-w-47">
         <span className="flex items-center gap-2.5">
           <Avatar nombre={alumno.nombre} mediano />
           <EnlaceDeFila a={`/alumnos/${alumno.id}`} texto={`${alumno.apellido}, ${alumno.nombre}`} />
