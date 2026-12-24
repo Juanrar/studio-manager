@@ -45,6 +45,7 @@ Pedido del estudio, 2026-12-24. Se probaron tres variantes de la pantalla de Alu
 | `liquidar.test.tsx`: "Calculado hoy" se ve en ámbar | Que el aviso pierda el color de estado o vuelva al tono del tema oscuro |
 | `tablero.test.tsx`: un indicador negativo se ve en rojo y uno positivo no | Que un resultado negativo se vea igual que uno positivo |
 | `alumnos.test.tsx`: "Mostrar dados de baja" es un interruptor que suma a los dados de baja | Que el control pierda el rol `switch` o deje de cambiar el pedido |
+| `alumnos.test.tsx`: Tab recorre el encabezado en el orden en que se ve, en pantalla ancha y angosta | Que el encabezado se reordene solo con CSS y el foco salte de un lado a otro |
 
 Los colores, el contraste y la distribución no se prueban en jsdom. Se miran con `pnpm mirar`.
 
@@ -81,12 +82,22 @@ Decisiones al hacerla:
 
 ### Tarea 3: pantalla de Alumnos
 
-- [ ] Test del interruptor "Mostrar dados de baja" (`role="switch"`); ver que falla.
-- [ ] Encabezado de una sola fila: título, interruptor, buscador con lupa y "Nuevo alumno". En pantallas angostas el buscador baja y ocupa todo el ancho.
-- [ ] El estado es un punto de color con texto, también en la ficha. El pack es texto sin insignia. El medidor de clases sigue las medidas del prototipo.
-- [ ] Toda la fila abre la ficha: el enlace del nombre se estira sobre la fila. El teléfono y el DNI se pueden seleccionar para copiar. La línea entre filas empieza después del avatar.
-- [ ] Un nombre largo se corta con puntos suspensivos y la tabla entra entera en 1280 px.
-- [ ] Capturas de `/alumnos` y `/alumnos/:alumno` en 1280 y 390, comparadas con el prototipo. Los tests pasan.
+- [x] Test del interruptor "Mostrar dados de baja" (`role="switch"`); ver que falla.
+- [x] Encabezado de una sola fila: título, interruptor, buscador con lupa y "Nuevo alumno". En pantallas angostas el buscador baja y ocupa todo el ancho.
+- [x] El estado es un punto de color con texto, también en la ficha. El pack es texto sin insignia. El medidor de clases sigue las medidas del prototipo.
+- [x] Toda la fila abre la ficha: el enlace del nombre se estira sobre la fila. El teléfono y el DNI se pueden seleccionar para copiar. La línea entre filas empieza después del avatar.
+- [x] Un nombre largo se corta con puntos suspensivos y la tabla entra entera en 1280 px.
+- [x] Capturas de `/alumnos` y `/alumnos/:alumno` en 1280 y 390, comparadas con el prototipo. Los tests pasan.
+
+Decisiones al hacerla:
+
+- `PaginaDeListado` de `components/ui` arma el encabezado de Alumnos y Profesores. Con menos de 1100 px, "Nuevo alumno" queda junto al título y el buscador y el interruptor pasan a la `barra`. Cambia el orden en el DOM y no solo en el CSS, para que Tab siga el orden que se ve. Entre 1024 y 1100 px los controles no entran en una fila.
+- El texto de ayuda y la lupa del buscador usan `tenue`: `apagado` sobre `resalte` no llega a 4,5:1. El foco es un anillo entero de `acento`, no el celeste del prototipo, que casi no se distingue del fondo.
+- El color del interruptor cambia sin transición. Solo se anima el círculo, con `transform`.
+- El `title` va en el texto del nombre y no en el enlace. El enlace ocupa toda la fila, y ahí el nombre aparecería al pasar por cualquier celda.
+- Un teléfono o un DNI vacío no tapa el enlace: tocar la raya abre la ficha.
+- Sin resultados, el aviso ocupa el lugar de la tabla, como en el prototipo.
+- El medidor nuevo también se ve en la ficha del alumno y al anotar en una clase, porque es el mismo componente.
 
 ## Verificación
 

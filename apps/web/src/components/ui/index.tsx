@@ -17,6 +17,7 @@ export { Flotante, type Ancla } from './Flotante.tsx';
 export { SelectorDeHora } from './SelectorDeHora.tsx';
 export { Barras, BarrasConLinea, Dona, type PorcionDeDona } from './Graficos.tsx';
 export { BuscadorDeOpciones } from './BuscadorDeOpciones.tsx';
+export { Buscador, Copiable, EnlaceDeFila, FilaConEnlace, Interruptor, PaginaDeListado } from './Listado.tsx';
 
 type VarianteBoton = 'primario' | 'secundario' | 'peligro';
 
@@ -400,11 +401,16 @@ export function colorDeNombre(nombre: string): string {
   return COLORES_AVATAR[indice]!;
 }
 
-export function Avatar({ nombre, grande = false }: { nombre: string; grande?: boolean }) {
+function medidaDeAvatar(mediano: boolean, grande: boolean): string {
+  if (grande) return 'size-11 text-lg';
+  return mediano ? 'size-[26px] text-xs' : 'size-4 text-[9px]';
+}
+
+export function Avatar({ nombre, mediano = false, grande = false }: { nombre: string; mediano?: boolean; grande?: boolean }) {
   return (
     <span
       aria-hidden="true"
-      className={`grid flex-none place-items-center rounded-full font-semibold text-white ${grande ? 'size-11 text-lg' : 'size-4 text-[9px]'}`}
+      className={`grid flex-none place-items-center rounded-full font-semibold text-white ${medidaDeAvatar(mediano, grande)}`}
       style={{ backgroundColor: colorDeNombre(nombre) }}
     >
       {nombre.charAt(0).toUpperCase()}

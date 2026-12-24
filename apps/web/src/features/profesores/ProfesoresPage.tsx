@@ -5,13 +5,13 @@ import {
   Aviso,
   Avatar,
   Boton,
+  Buscador,
   Cargando,
-  Casilla,
   Celda,
   Dialogo,
-  Entrada,
   Insignia,
-  Pagina,
+  Interruptor,
+  PaginaDeListado,
   Tabla,
 } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
@@ -43,25 +43,27 @@ export function ProfesoresPage() {
   const visibles = profesores.data?.filter((profesor) => coincide(profesor, texto));
 
   return (
-    <Pagina
+    <PaginaDeListado
       titulo="Profesores"
-      acciones={<Boton onClick={() => setCreando(true)}>Nuevo profesor</Boton>}
-      barra={
-        <>
-          <Entrada
-            type="search"
-            aria-label="Buscar profesor"
-            placeholder="Buscar por nombre, apellido o DNI"
-            className="max-w-xs"
-            value={texto}
-            onChange={(evento) => setTexto(evento.target.value)}
-          />
-          <Casilla
-            etiqueta="Mostrar dados de baja"
-            checked={incluirInactivos}
-            onChange={(evento) => setIncluirInactivos(evento.target.checked)}
-          />
-        </>
+      interruptor={
+        <Interruptor
+          etiqueta="Mostrar dados de baja"
+          checked={incluirInactivos}
+          onChange={(evento) => setIncluirInactivos(evento.target.checked)}
+        />
+      }
+      buscador={
+        <Buscador
+          etiqueta="Buscar profesor"
+          placeholder="Buscar por nombre, apellido o DNI"
+          value={texto}
+          onChange={(evento) => setTexto(evento.target.value)}
+        />
+      }
+      acciones={
+        <Boton className="max-md:h-10" onClick={() => setCreando(true)}>
+          Nuevo profesor
+        </Boton>
       }
     >
       {profesores.isPending && <Cargando />}
@@ -83,7 +85,7 @@ export function ProfesoresPage() {
       <Dialogo titulo="Nuevo profesor" abierto={creando} alCerrar={() => setCreando(false)}>
         <NuevoProfesorForm alTerminar={() => setCreando(false)} />
       </Dialogo>
-    </Pagina>
+    </PaginaDeListado>
   );
 }
 

@@ -5,6 +5,7 @@ import type { AlumnoEnListado } from '@studio/shared';
 import { unAlumno, unAlumnoEnListado, unaFichaDeAlumno, unListadoDeAlumnos, unResumenDeAlumno } from '../../../../test/datos.ts';
 import { RECEPCION, conSesion, renderizarEn } from '../../../../test/render.tsx';
 import { servidor } from '../../../../test/servidor.ts';
+import { simularPantallaAngosta } from '../../../../test/pantalla.ts';
 import { celdasDe } from '../../../../test/tabla.ts';
 
 describe('/alumnos', () => {
@@ -83,6 +84,47 @@ describe('/alumnos', () => {
       ['Pérez, Joaquín', 'Sin pack', '—', '—', '—', '—', '—', '—'],
     ]);
     expect(screen.getByText('4 alumnos · 1 con el pack vigente')).toBeInTheDocument();
+  });
+
+  it('"Mostrar dados de baja" es un interruptor que suma a los dados de baja', async () => {
+    conSesion(RECEPCION);
+    const martina = unAlumnoEnListado({ id: 10, nombre: 'Martina', apellido: 'García' });
+    const paula = unAlumnoEnListado({ id: 12, nombre: 'Paula', apellido: 'Morales', activo: false });
+    const pedidos: (string | null)[] = [];
+    servidor.use(
+      http.get('/api/alumnos', ({ request }) => {
+        const incluirInactivos = new URL(request.url).searchParams.get('incluirInactivos');
+        pedidos.push(incluirInactivos);
+        return HttpResponse.json(unListadoDeAlumnos(incluirInactivos === 'true' ? [martina, paula] : [martina]));
+      }),
+    );
+    const { usuario } = renderizarEn('/alumnos');
+    await screen.findByRole('link', { name: 'García, Martina' });
+    const interruptor = screen.getByRole('switch', { name: 'Mostrar dados de baja' });
+    expect(interruptor).not.toBeChecked();
+
+    await usuario.click(interruptor);
+
+    expect(await screen.findByRole('link', { name: 'Morales, Paula' })).toBeInTheDocument();
+    expect(interruptor).toBeChecked();
+    expect(pedidos).toEqual([null, 'true']);
+  });
+
+  it.each([
+    { pantalla: 'ancha', angosta: false, orden: ['Mostrar dados de baja', 'Buscar alumno', 'Nuevo alumno'] },
+    { pantalla: 'angosta', angosta: true, orden: ['Nuevo alumno', 'Buscar alumno', 'Mostrar dados de baja'] },
+  ])('en una pantalla $pantalla, Tab recorre el encabezado en el orden en que se ve', async ({ angosta, orden }) => {
+    simularPantallaAngosta(angosta);
+    conSesion(RECEPCION);
+    servidor.use(http.get('/api/alumnos', () => HttpResponse.json(unListadoDeAlumnos([]))));
+    const { usuario } = renderizarEn('/alumnos');
+    await screen.findByText('No hay alumnos que coincidan con la búsqueda.');
+    screen.getByRole('button', { name: 'Cerrar sesión' }).focus();
+
+    for (const nombre of orden) {
+      await usuario.tab();
+      expect(document.activeElement).toHaveAccessibleName(nombre);
+    }
   });
 
   it('abrir un alumno muestra su ficha en una ventana sin perder la búsqueda, y cerrarla vuelve a la lista', async () => {

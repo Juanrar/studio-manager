@@ -1,19 +1,22 @@
 import { useState } from 'react';
-import { Link, Outlet, useMatch } from 'react-router';
+import { Outlet, useMatch } from 'react-router';
 import type { AlumnoEnListado } from '@studio/shared';
 import {
   Aviso,
   Avatar,
   Boton,
+  Buscador,
   Cargando,
-  Casilla,
   Celda,
+  Copiable,
   Dialogo,
-  Entrada,
-  Insignia,
-  Pagina,
+  EnlaceDeFila,
+  FilaConEnlace,
+  Interruptor,
+  PaginaDeListado,
   Tabla,
   salvoMientrasGuarda,
+  superficie,
 } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
 import { formatearFechaCorta } from '../../lib/formato.ts';
@@ -38,51 +41,54 @@ export function AlumnosPage() {
 
   return (
     <>
-      <Pagina
+      <PaginaDeListado
         titulo="Alumnos"
-        acciones={<Boton onClick={() => setCreando(true)}>Nuevo alumno</Boton>}
-        barra={
-          <>
-            <Entrada
-              type="search"
-              aria-label="Buscar alumno"
-              placeholder="Buscar por nombre, apellido o DNI"
-              className="max-w-xs"
-              value={texto}
-              onChange={(evento) => {
-                setTexto(evento.target.value);
-                setPagina(1);
-              }}
-            />
-            <Casilla
-              etiqueta="Mostrar dados de baja"
-              checked={incluirInactivos}
-              onChange={(evento) => {
-                setIncluirInactivos(evento.target.checked);
-                setPagina(1);
-              }}
-            />
-          </>
+        interruptor={
+          <Interruptor
+            etiqueta="Mostrar dados de baja"
+            checked={incluirInactivos}
+            onChange={(evento) => {
+              setIncluirInactivos(evento.target.checked);
+              setPagina(1);
+            }}
+          />
+        }
+        buscador={
+          <Buscador
+            etiqueta="Buscar alumno"
+            placeholder="Buscar por nombre, apellido o DNI"
+            value={texto}
+            onChange={(evento) => {
+              setTexto(evento.target.value);
+              setPagina(1);
+            }}
+          />
+        }
+        acciones={
+          <Boton className="max-md:h-10" onClick={() => setCreando(true)}>
+            Nuevo alumno
+          </Boton>
         }
       >
         {alumnos.isPending && <Cargando />}
         {alumnos.isError && <Aviso>{mensajeDeError(alumnos.error)}</Aviso>}
         {alumnos.data && (
           <>
-            <Tabla columnas={COLUMNAS}>
-              {alumnos.data.items.map((alumno) => (
-                <FilaDeAlumno
-                  key={alumno.id}
-                  alumno={alumno}
-                  hoy={alumnos.data.hoy}
-                  abierto={String(alumno.id) === idAbierto}
-                />
-              ))}
-            </Tabla>
-            {alumnos.data.items.length === 0 && (
-              <p className="mt-3 text-apagado">No hay alumnos que coincidan con la búsqueda.</p>
+            {alumnos.data.items.length === 0 ? (
+              <p className={`px-4 py-12 text-center text-tenue ${superficie}`}>No hay alumnos que coincidan con la búsqueda.</p>
+            ) : (
+              <Tabla columnas={COLUMNAS}>
+                {alumnos.data.items.map((alumno) => (
+                  <FilaDeAlumno
+                    key={alumno.id}
+                    alumno={alumno}
+                    hoy={alumnos.data.hoy}
+                    abierto={String(alumno.id) === idAbierto}
+                  />
+                ))}
+              </Tabla>
             )}
-            <div className="mt-3 flex items-center justify-between text-apagado">
+            <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3 px-1 text-tenue">
               <span>
                 {alumnos.data.total} alumnos · {alumnos.data.vigentes} con el pack vigente
               </span>
@@ -102,7 +108,7 @@ export function AlumnosPage() {
         )}
 
         {creando && <NuevoAlumno alTerminar={() => setCreando(false)} />}
-      </Pagina>
+      </PaginaDeListado>
       <Outlet />
     </>
   );
@@ -127,25 +133,26 @@ function FilaDeAlumno({ alumno, hoy, abierto }: { alumno: AlumnoEnListado; hoy: 
   const { pagoActual: pago } = alumno;
 
   return (
-    <tr className={abierto ? 'bg-acento-fondo' : ''}>
+    <FilaConEnlace elegida={abierto}>
       <Celda>
-        <Link
-          to={`/alumnos/${alumno.id}`}
-          className="inline-flex items-center gap-1.5 rounded px-1 py-0.5 font-medium hover:bg-resalte"
-        >
-          <Avatar nombre={alumno.nombre} />
-          {alumno.apellido}, {alumno.nombre}
-        </Link>
+        <span className="flex items-center gap-2.5">
+          <Avatar nombre={alumno.nombre} mediano />
+          <EnlaceDeFila a={`/alumnos/${alumno.id}`} texto={`${alumno.apellido}, ${alumno.nombre}`} />
+        </span>
       </Celda>
       <Celda>
         <EstadoDelAlumno activo={alumno.activo} estadoPack={alumno.estadoPack} />
       </Celda>
-      <Celda>{pago === null ? '—' : <Insignia tono="violeta">{pago.pack}</Insignia>}</Celda>
+      <Celda>{pago?.pack ?? '—'}</Celda>
       <Celda>{pago === null ? '—' : <ClasesRestantes pago={pago} />}</Celda>
       <Celda>{pago === null ? '—' : formatearFechaCorta(pago.venceEl, hoy)}</Celda>
-      <Celda>{alumno.telefono ?? '—'}</Celda>
-      <Celda>{alumno.dni ?? '—'}</Celda>
+      <Celda>
+        <Copiable texto={alumno.telefono} />
+      </Celda>
+      <Celda>
+        <Copiable texto={alumno.dni} />
+      </Celda>
       <Celda>{alumno.ultimaClase === null ? '—' : formatearFechaCorta(alumno.ultimaClase, hoy)}</Celda>
-    </tr>
+    </FilaConEnlace>
   );
 }
