@@ -37,7 +37,7 @@ Reglas:
 - Un checkbox se marca solo después de correr el comando y ver que pasa.
 - Con un test en rojo, la tarea siguiente espera.
 - Si el plan de la feature está mal o no compila, corregí el archivo de la feature y dejá escrito por qué. El plan no es sagrado; los tests sí.
-- Las features se ejecutan siempre con un subagente por tarea y una revisión después de cada una, para no llenar el contexto de la sesión principal (pedido del estudio, 2026-11-11).
+- Cada tarea de una feature se ejecuta en un subagente, con una revisión después, para no llenar el contexto de la sesión principal (pedido del estudio, 2026-11-11). El pedido al subagente nombra el archivo de la feature y la tarea, y le pide que devuelva qué cambió, qué comandos corrió y con qué resultado. Cuando el subagente informa, no rehagas su trabajo: lo controla la revisión. Los subagentes corren con `model: "sonnet"`: el de la tarea y el revisor. Un subagente que solo busca o lee archivos, sin escribir código, corre con `model: "haiku"`. Lo que no es una tarea de una feature (una pregunta, una lectura, un ajuste de pocas líneas) se hace en la sesión principal.
 - El commit va en español con el modo `tipo(alcance): descripción`, por ejemplo `feat(pagos): registrar la compra de un pack`.
 - Cada commit lleva, después de una línea en blanco, la línea `Verificado:` con lo que se corrió después del último cambio, por ejemplo `Verificado: pnpm test, pnpm typecheck, pnpm mirar`. Si no se corrió nada, `Verificado: ninguno (motivo)`, por ejemplo `Verificado: ninguno (solo documentación)`.
 - Una tarea que toca `apps/web/`, o una respuesta de la API que una pantalla muestra, se cierra con el skill `verify`.
@@ -101,7 +101,7 @@ Antes de escribir tests nuevos, mirá estos. Son el modelo a seguir; si un test 
 | Unitario puro | `apps/api/src/lib/test/dinero.test.ts` | Funciones sin dependencias |
 
 - La mayoría de los tests son de integración, con `app.inject()` contra un Postgres real con Testcontainers. Nunca se mockea la base de datos. Necesitan Docker corriendo.
-- Los tests no van al lado del código: cada carpeta con tests tiene su carpeta `test/`. Ejemplos: `modules/pagos/test/pagos.test.ts`, `features/agenda/test/agenda.test.tsx`, `lib/test/dinero.test.ts`. Los tests de `app.ts`, `tareas.ts` y `web.ts` van en `apps/api/src/test/`. No hay que confundirla con `apps/api/test/` ni con `apps/web/test/`, que tienen los ayudantes compartidos.
+- Los tests no van al lado del código: cada carpeta con tests tiene su carpeta `test/`. Ejemplos: `modules/pagos/test/pagos.test.ts`, `features/agenda/test/agenda.test.tsx`, `lib/test/dinero.test.ts`. Los tests de `app.ts` y `tareas.ts`, y `web.test.ts`, que prueba el frontend compilado que sirve la API, van en `apps/api/src/test/`. No hay que confundirla con `apps/api/test/` ni con `apps/web/test/`, que tienen los ayudantes compartidos.
 - Para el tiempo, la app se crea con `reloj: relojFijo(...)` (ver `apps/api/test/app.ts`). Nunca `new Date()` en un test.
 - Cada test tiene una razón escrita en la tabla de tests de su feature: qué cambio de código lo rompería.
 - Aserciones completas con valores escritos a mano, no chequeos de un campo suelto.
