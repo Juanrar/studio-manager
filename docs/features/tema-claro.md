@@ -1,6 +1,6 @@
 # Tema claro
 
-**Estado:** en curso  
+**Estado:** lista  
 **Depende de:** rediseno-de-la-interfaz, menu-lateral-en-el-telefono, estado-del-pack-en-alumnos  
 **Listo cuando:** `pnpm test`, `pnpm typecheck` y `pnpm e2e` pasan, y las capturas de todas las rutas del mapa de pantallas muestran la app clara, sin textos ilegibles ni restos del tema oscuro.
 
@@ -103,7 +103,7 @@ Decisiones al hacerla:
 
 ## Verificación
 
-- [ ] `pnpm test`, `pnpm typecheck` y `pnpm e2e` pasan.
-- [ ] `pnpm mirar` con todas las rutas del mapa, sin errores de consola.
-- [ ] `docs/arquitectura frontend.md` describe el tema claro.
-- [ ] Se borró `apps/web/prototipos/`.
+- [x] `pnpm test`, `pnpm typecheck` y `pnpm e2e` pasan.
+- [x] `pnpm mirar` con todas las rutas del mapa, sin errores de consola.
+- [x] `docs/arquitectura frontend.md` describe el tema claro.
+- [x] Se borró `apps/web/prototipos/`.
