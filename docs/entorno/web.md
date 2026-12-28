@@ -40,7 +40,7 @@ Con Tailwind 4, una clase que se pasa a `Boton` gana sobre las de `claseDeBoton`
 - `Dialogo` encierra el foco con dos topes enfocables antes y después de su contenido. Un test que cuenta Tabs ve el foco dar la vuelta, también adentro de una `Ventana`.
 - Con un guardado en curso y el botón enfocado deshabilitado, el foco pasa al diálogo.
 - jsdom no reproduce las partes de un campo `time` ni su lista nativa: se prueban en Chromium.
-- `mutateAsync` resuelve aunque el componente se haya desmontado, y lo que sigue al `await` corre igual. Los callbacks que se pasan a `mutate` no corren. Por eso un diálogo con `mutateAsync` cierra solo si sigue siendo el abierto.
+- `mutateAsync` resuelve aunque el componente se haya desmontado, y lo que sigue al `await` corre igual. Los callbacks que se pasan a `mutate` no corren. Por eso, cuando un mismo estado puede mostrar varios diálogos (editar una fila u otra), el que usa `mutateAsync` cierra solo si sigue siendo el abierto.
 
 ## Pantalla de la clase
 
