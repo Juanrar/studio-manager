@@ -279,7 +279,7 @@ export function Pagina({
   );
 }
 
-const VENTANA_DE_TELEFONO = '(width < 768px)';
+const VENTANA_DE_TELEFONO = '(width < 48rem)';
 
 export function Ventana({
   etiqueta,

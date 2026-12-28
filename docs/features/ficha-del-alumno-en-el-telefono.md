@@ -30,7 +30,7 @@ jsdom no calcula distribución, así que las medidas van en Chromium.
 | Test | Qué cambio lo rompería |
 |---|---|
 | Los tests actuales de `ficha.test.tsx` y `resumen.test.tsx` | Perder un dato o una acción al reordenar |
-| Un test nuevo por cada comportamiento que no sea CSS, si lo hay | Se escribe con el comportamiento |
+| En el teléfono "Cerrar" va antes de "Registrar pago" al recorrer con Tab, y al ensanchar la pantalla el foco sigue en el mismo botón | Cambiar el orden solo con CSS, o volver a montar el botón al cruzar el ancho |
 
 ## Tarea 1: la ficha a 390 px
 
