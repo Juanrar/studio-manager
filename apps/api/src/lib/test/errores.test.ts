@@ -45,6 +45,13 @@ describe('errores de dominio', () => {
     expect(error.name).toBe('DemasiadosIntentosError');
   });
 
+  it('DemasiadosIntentosError nunca pide esperar menos de 1 segundo ni de 1 minuto', () => {
+    const error = new DemasiadosIntentosError(-30);
+
+    expect(error.segundosDeEspera).toBe(1);
+    expect(error.message).toBe('Demasiados intentos fallidos. Probá de nuevo en 1 minuto.');
+  });
+
   it('esErrorDeDominio distingue los errores propios de los demás', () => {
     expect(esErrorDeDominio(new ReglaDeNegocioError('x'))).toBe(true);
     expect(esErrorDeDominio(new Error('cualquier cosa'))).toBe(false);

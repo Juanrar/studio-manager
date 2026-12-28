@@ -1,8 +1,11 @@
 import { sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { ADMIN, AHORA, RECEPCION, crearAppDeTest, crearUsuarioDeTest, relojFijo } from '../../../../test/app.ts';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ADMIN, AHORA, RECEPCION, crearAppDeTest, crearUsuarioDeTest, loguear, relojFijo } from '../../../../test/app.ts';
 import { levantarBaseDeTest, type BaseDeTest } from '../../../../test/db.ts';
+import { verificarContrasena } from '../../../lib/contrasenas.ts';
+
+vi.mock('../../../lib/contrasenas.ts', { spy: true });
 
 let base: BaseDeTest;
 let app: FastifyInstance;
@@ -80,6 +83,19 @@ describe('el límite de intentos de login', () => {
     expect(respuestaCompleta(conClaveBuena)).toEqual(bloqueado('15 minutos', '900'));
   });
 
+  it('con el email bloqueado no verifica la contraseña', async () => {
+    await fallar(9);
+    vi.mocked(verificarContrasena).mockClear();
+    await fallar(1);
+    expect(verificarContrasena).toHaveBeenCalledTimes(1);
+    vi.mocked(verificarContrasena).mockClear();
+
+    const respuesta = await pedirLogin('ana@estudio.test', 'clave-de-ana-1');
+
+    expect(respuesta.statusCode).toBe(429);
+    expect(verificarContrasena).not.toHaveBeenCalled();
+  });
+
   it('se puede entrar a los 15 minutos del primer fallo, y los intentos bloqueados no lo alargan', async () => {
     await fallar(1);
     pasaron(5);
@@ -153,5 +169,87 @@ describe('el límite de intentos de login', () => {
 
     expect(caido.statusCode).toBe(500);
     expect(await fallar(2)).toEqual([401, 429]);
+  });
+});
+
+function emailDe(caracteres: number): string {
+  return `${'a'.repeat(caracteres - '@estudio.test'.length)}@estudio.test`;
+}
+
+describe('el largo del email', () => {
+  it('el login acepta 254 caracteres y rechaza 255 con 400', async () => {
+    const justo = await pedirLogin(emailDe(254), 'clave-equivocada');
+    const pasado = await pedirLogin(emailDe(255), 'clave-equivocada');
+
+    expect(justo.statusCode).toBe(401);
+    expect(pasado.statusCode).toBe(400);
+    expect(pasado.json()).toEqual({
+      error: 'Datos inválidos',
+      detalles: [{ campo: 'email', mensaje: 'El email no puede tener más de 254 caracteres' }],
+    });
+  });
+
+  it('el alta de usuarios tampoco acepta más de 254', async () => {
+    await crearUsuarioDeTest(ADMIN);
+    const cookie = await loguear(app, 'ana@estudio.test', 'clave-de-ana-1');
+
+    const respuesta = await app.inject({
+      method: 'POST',
+      url: '/api/usuarios',
+      headers: { cookie },
+      payload: { nombre: 'Lara Larga', email: emailDe(255), password: 'clave-de-lara-1', rol: 'recepcion' },
+    });
+
+    expect(respuesta.statusCode).toBe(400);
+    expect(respuesta.json()).toEqual({
+      error: 'Datos inválidos',
+      detalles: [{ campo: 'email', mensaje: 'El email no puede tener más de 254 caracteres' }],
+    });
+  });
+});
+
+describe('el bloqueo y los cambios de usuario', () => {
+  let cookie: string;
+  let anaId: number;
+  let ritaId: number;
+
+  beforeEach(async () => {
+    anaId = (await crearUsuarioDeTest(ADMIN)).id;
+    ritaId = (await crearUsuarioDeTest(RECEPCION)).id;
+    cookie = await loguear(app, 'ana@estudio.test', 'clave-de-ana-1');
+  });
+
+  function cambiar(id: number, payload: Record<string, unknown>) {
+    return app.inject({ method: 'PATCH', url: `/api/usuarios/${id}`, headers: { cookie }, payload });
+  }
+
+  it('cambiar la contraseña desbloquea a ese usuario', async () => {
+    await fallar(10, 'rita@estudio.test');
+
+    const cambio = await cambiar(ritaId, { password: 'clave-nueva-de-rita' });
+    const login = await pedirLogin('rita@estudio.test', 'clave-nueva-de-rita');
+
+    expect(cambio.statusCode).toBe(200);
+    expect(login.statusCode).toBe(200);
+  });
+
+  it('cambiar otro dato no desbloquea', async () => {
+    await fallar(10, 'rita@estudio.test');
+
+    const cambio = await cambiar(ritaId, { nombre: 'Rita Nueva' });
+    const login = await pedirLogin('rita@estudio.test', 'clave-de-rita-1');
+
+    expect(cambio.statusCode).toBe(200);
+    expect(login.statusCode).toBe(429);
+  });
+
+  it('un cambio de contraseña rechazado no desbloquea', async () => {
+    await fallar(10, 'ana@estudio.test');
+
+    const cambio = await cambiar(anaId, { password: 'clave-nueva-de-ana', activo: false });
+    const login = await pedirLogin('ana@estudio.test', 'clave-de-ana-1');
+
+    expect(cambio.statusCode).toBe(422);
+    expect(login.statusCode).toBe(429);
   });
 });

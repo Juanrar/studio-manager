@@ -17,6 +17,6 @@ export async function rutasUsuarios(app: FastifyInstance): Promise<void> {
   app.patch('/api/usuarios/:id', async (request) => {
     const { id } = idParamSchema.parse(request.params);
     const datos = actualizarUsuarioSchema.parse(request.body);
-    return actualizarUsuario(id, datos);
+    return actualizarUsuario(id, datos, app.intentosDeLogin);
   });
 }

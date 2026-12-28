@@ -36,13 +36,25 @@ export function crearContadorDeIntentos({ topeDeDesconocidos = TOPE_DE_DESCONOCI
     return deDesconocidos.size < topeDeDesconocidos || borrarLaMasViejaSinBloquear(deDesconocidos);
   }
 
+  function vigente(email: string, momento: number): Cuenta | undefined {
+    const guardada = deUsuarios.get(email) ?? deDesconocidos.get(email);
+    if (guardada === undefined) return undefined;
+    if (guardada.venceEn <= momento) {
+      deUsuarios.delete(email);
+      deDesconocidos.delete(email);
+      return undefined;
+    }
+    guardada.venceEn = Math.min(guardada.venceEn, momento + VENTANA_MS);
+    return guardada;
+  }
+
   return {
     anotar(email, { existeElUsuario, ahora }) {
       const momento = ahora.getTime();
       borrarVencidas(deUsuarios, momento);
       borrarVencidas(deDesconocidos, momento);
 
-      const guardada = deUsuarios.get(email) ?? deDesconocidos.get(email);
+      const guardada = vigente(email, momento);
       if (guardada !== undefined && guardada.intentos >= INTENTOS_PERMITIDOS) {
         throw new DemasiadosIntentosError(Math.ceil((guardada.venceEn - momento) / 1000));
       }

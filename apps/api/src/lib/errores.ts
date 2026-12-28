@@ -36,10 +36,11 @@ export class DemasiadosIntentosError extends ErrorDeDominio {
   override readonly segundosDeEspera: number;
 
   constructor(segundosDeEspera: number) {
-    const minutos = Math.ceil(segundosDeEspera / 60);
+    const segundos = Math.max(1, segundosDeEspera);
+    const minutos = Math.ceil(segundos / 60);
     const espera = minutos === 1 ? '1 minuto' : `${minutos} minutos`;
     super(`Demasiados intentos fallidos. Probá de nuevo en ${espera}.`, 'DEMASIADOS_INTENTOS');
-    this.segundosDeEspera = segundosDeEspera;
+    this.segundosDeEspera = segundos;
   }
 }
 

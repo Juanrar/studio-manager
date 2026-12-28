@@ -6,6 +6,8 @@ import { NoAutenticadoError } from '../../lib/errores.ts';
 import type { ContadorDeIntentos } from './intentos-de-login.ts';
 import * as repo from './sesiones.repository.ts';
 
+export { crearContadorDeIntentos, type ContadorDeIntentos } from './intentos-de-login.ts';
+
 const DURACION_SESION_MS = 7 * 24 * 60 * 60 * 1000;
 const MENSAJE_CREDENCIALES = 'Email o contraseña incorrectos';
 
@@ -56,6 +58,10 @@ async function abrirSesion(
     await repo.crear(tx, { id: sesionId, usuarioId: actual.usuario.id, expiraEn });
     return { sesionId, usuario: actual.usuario, expiraEn };
   });
+}
+
+export function olvidarIntentosDeLogin(intentos: ContadorDeIntentos, email: string): void {
+  intentos.borrar(email);
 }
 
 export async function cerrarSesion(sesionId: string): Promise<void> {
