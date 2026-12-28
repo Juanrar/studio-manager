@@ -29,6 +29,7 @@ export function HorariosPage() {
   const horarios = useHorarios({ incluirInactivos });
   const actualizar = useActualizarHorario();
   const [editando, setEditando] = useState<Horario | 'nueva' | null>(null);
+  const cerrarElAbierto = () => setEditando((actual) => (actual === editando ? null : actual));
 
   const porDia = Map.groupBy(horarios.data ?? [], (horario) => horario.diaSemana);
 
@@ -83,8 +84,8 @@ export function HorariosPage() {
         </div>
       ))}
 
-      {editando === 'nueva' && <NuevoHorario alTerminar={() => setEditando(null)} />}
-      {editando !== null && editando !== 'nueva' && <EditarHorario horario={editando} alTerminar={() => setEditando(null)} />}
+      {editando === 'nueva' && <NuevoHorario alTerminar={cerrarElAbierto} />}
+      {editando !== null && editando !== 'nueva' && <EditarHorario key={editando.id} horario={editando} alTerminar={cerrarElAbierto} />}
     </Pagina>
   );
 }

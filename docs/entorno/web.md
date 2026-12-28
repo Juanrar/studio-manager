@@ -35,6 +35,13 @@ Con Tailwind 4, una clase que se pasa a `Boton` gana sobre las de `claseDeBoton`
 - `.dialogo-entrando` no lleva `both` ni `forwards`. Una animación de `transform` que queda aplicada cambia la referencia de los `fixed` de adentro, por ejemplo un `Dialogo` abierto desde una `Ventana`.
 - En el cuerpo de `Pagina`, `sticky top-0` ya respeta el relleno: Chromium descuenta el `padding` del contenedor con scroll. Con `top-3` el elemento queda corrido.
 
+## Foco en `Dialogo`
+
+- `Dialogo` encierra el foco con dos topes enfocables antes y después de su contenido. Un test que cuenta Tabs ve el foco dar la vuelta, también adentro de una `Ventana`.
+- Con un guardado en curso y el botón enfocado deshabilitado, el foco pasa al diálogo.
+- jsdom no reproduce las partes de un campo `time` ni su lista nativa: se prueban en Chromium.
+- `mutateAsync` resuelve aunque el componente se haya desmontado, y lo que sigue al `await` corre igual. Los callbacks que se pasan a `mutate` no corren. Por eso un diálogo con `mutateAsync` cierra solo si sigue siendo el abierto.
+
 ## Pantalla de la clase
 
 - El panel "Anotar en {estilo}" de `/clases/:id` es un `<aside>`, igual que el menú lateral de `Layout`. Un test lo busca como `complementary` por su nombre: `getByRole('complementary', { name: 'Anotar en Hip-Hop' })`.

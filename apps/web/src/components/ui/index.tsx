@@ -5,10 +5,11 @@ import type {
   MouseEvent,
   ReactNode,
   Ref,
+  RefObject,
   SelectHTMLAttributes,
   TextareaHTMLAttributes,
 } from 'react';
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { Icono, type NombreIcono } from './Icono.tsx';
 
@@ -203,27 +204,77 @@ export function salvoMientrasGuarda(guardando: boolean, alCerrar: () => void) {
   return guardando ? () => {} : alCerrar;
 }
 
-export function Dialogo({
-  titulo,
-  abierto,
-  alCerrar,
-  children,
-}: {
-  titulo: string;
-  abierto: boolean;
-  alCerrar: () => void;
-  children: ReactNode;
-}) {
+const CON_FOCO_POSIBLE = 'a[href], button, input, select, textarea, [tabindex]';
+
+function enfocablesDe(contenedor: HTMLElement) {
+  return [...contenedor.querySelectorAll<HTMLElement>(CON_FOCO_POSIBLE)].filter(
+    (elemento) => elemento.tabIndex >= 0 && !elemento.matches(':disabled'),
+  );
+}
+
+function perdioElFoco(contenedor: HTMLElement) {
+  const enfocado = document.activeElement;
+  if (enfocado === null || enfocado === document.body) return true;
+  return contenedor.contains(enfocado) && enfocado.matches(':disabled');
+}
+
+function useFocoAdentro(contenedor: RefObject<HTMLDivElement | null>) {
+  const [abridor] = useState(() => document.activeElement);
+
+  useEffect(() => {
+    const dialogo = contenedor.current!;
+    if (!dialogo.contains(document.activeElement)) dialogo.focus();
+    const vigia = new MutationObserver(() => {
+      if (perdioElFoco(dialogo)) dialogo.focus();
+    });
+    vigia.observe(dialogo, { subtree: true, childList: true, attributeFilter: ['disabled'] });
+    return () => {
+      vigia.disconnect();
+      const seCerro = !dialogo.isConnected && document.activeElement === document.body;
+      if (seCerro && abridor instanceof HTMLElement && abridor.isConnected) abridor.focus();
+    };
+  }, [contenedor, abridor]);
+}
+
+function TopeDeFoco({ contenedor, irA }: { contenedor: RefObject<HTMLDivElement | null>; irA: 'primero' | 'ultimo' }) {
+  function darLaVuelta() {
+    const dialogo = contenedor.current!;
+    const destino = enfocablesDe(dialogo).at(irA === 'primero' ? 0 : -1);
+    (destino ?? dialogo).focus();
+  }
+
+  return <span tabIndex={0} className="sr-only" onFocus={darLaVuelta} />;
+}
+
+type PropsDeDialogo = { titulo: string; alCerrar: () => void; children: ReactNode };
+
+export function Dialogo({ abierto, ...props }: PropsDeDialogo & { abierto: boolean }) {
+  return abierto ? <DialogoAbierto {...props} /> : null;
+}
+
+function DialogoAbierto({ titulo, alCerrar, children }: PropsDeDialogo) {
   const idTitulo = useId();
+  const contenedor = useRef<HTMLDivElement>(null);
   const cierreConElFondo = useCierreConElFondo(alCerrar);
-  if (!abierto) return null;
+  useFocoAdentro(contenedor);
+
   return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/25 p-4" {...cierreConElFondo}>
+    <div
+      className="fixed inset-0 z-20 flex items-center justify-center bg-black/25 p-4"
+      {...cierreConElFondo}
+      onMouseDown={(evento) => {
+        if (evento.target === evento.currentTarget) evento.preventDefault();
+        cierreConElFondo.onMouseDown(evento);
+      }}
+    >
+      <TopeDeFoco contenedor={contenedor} irA="ultimo" />
       <div
+        ref={contenedor}
         role="dialog"
         aria-modal="true"
         aria-labelledby={idTitulo}
-        className="dialogo-entrando w-full max-w-lg rounded-[14px] bg-panel p-5 shadow-2xl shadow-black/20"
+        tabIndex={-1}
+        className="dialogo-entrando w-full max-w-lg rounded-[14px] bg-panel p-5 shadow-2xl shadow-black/20 outline-none"
         onClick={(evento) => evento.stopPropagation()}
       >
         <h2 id={idTitulo} className="mb-4 text-base font-semibold">
@@ -231,6 +282,7 @@ export function Dialogo({
         </h2>
         {children}
       </div>
+      <TopeDeFoco contenedor={contenedor} irA="primero" />
     </div>
   );
 }

@@ -208,4 +208,34 @@ describe('/usuarios', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Editar usuario' })).toBeNull());
     expect(cuerpos).toEqual([{ nombre: 'Rita Recepción', rol: 'recepcion' }]);
   });
+
+  it('si se abre otro usuario con un guardado en curso, muestra sus datos y la respuesta del primero no lo cierra', async () => {
+    conSesion(ADMIN);
+    let responder = () => {};
+    const respuesta = new Promise<void>((resolver) => {
+      responder = resolver;
+    });
+    let ana = ADMIN;
+    servidor.use(
+      http.get('/api/usuarios', () => HttpResponse.json({ items: [ana, RECEPCION] })),
+      http.patch('/api/usuarios/1', async () => {
+        await respuesta;
+        ana = { ...ADMIN, nombre: 'Ana Directora' };
+        return HttpResponse.json(ana);
+      }),
+    );
+    const { usuario } = renderizarEn('/usuarios');
+    const filaPropia = await screen.findByRole('row', { name: /Ana Admin/ });
+    await usuario.click(within(filaPropia).getByRole('button', { name: 'Editar' }));
+    await usuario.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Guardar' }));
+
+    await usuario.click(within(screen.getByRole('row', { name: /Rita Recepción/ })).getByRole('button', { name: 'Editar' }));
+    const dialogo = screen.getByRole('dialog', { name: 'Editar usuario' });
+    expect(within(dialogo).getByLabelText('Nombre')).toHaveValue('Rita Recepción');
+
+    responder();
+
+    await screen.findByRole('row', { name: /Ana Directora/ });
+    expect(screen.getByRole('dialog', { name: 'Editar usuario' })).toBe(dialogo);
+  });
 });

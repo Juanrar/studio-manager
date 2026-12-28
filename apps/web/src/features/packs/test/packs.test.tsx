@@ -150,4 +150,32 @@ describe('/packs', () => {
     expect(screen.getAllByRole('alert').map((cada) => cada.textContent)).toEqual(['No existe el pack 3']);
     expect(aviso.compareDocumentPosition(screen.getByRole('table'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
+
+  it('si se abre otro pack con un guardado en curso, muestra sus datos y la respuesta del primero no lo cierra', async () => {
+    let responder = () => {};
+    const respuesta = new Promise<void>((resolver) => {
+      responder = resolver;
+    });
+    const packs = [unPack({ id: 3, nombre: 'Pack x8' }), unPack({ id: 4, nombre: 'Pack x4', cantidadClases: 4 })];
+    servidor.use(
+      http.patch('/api/packs/3', async () => {
+        await respuesta;
+        packs[0] = unPack({ id: 3, nombre: 'Pack x10' });
+        return HttpResponse.json(packs[0]);
+      }),
+    );
+    const { usuario } = packsDelEstudio(packs);
+    const fila = await screen.findByRole('row', { name: /Pack x8/ });
+    await usuario.click(within(fila).getByRole('button', { name: 'Editar' }));
+    await usuario.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Guardar' }));
+
+    await usuario.click(within(screen.getByRole('row', { name: /Pack x4/ })).getByRole('button', { name: 'Editar' }));
+    const dialogo = screen.getByRole('dialog', { name: 'Editar pack' });
+    expect(within(dialogo).getByLabelText('Nombre')).toHaveValue('Pack x4');
+
+    responder();
+
+    await screen.findByRole('row', { name: /Pack x10/ });
+    expect(screen.getByRole('dialog', { name: 'Editar pack' })).toBe(dialogo);
+  });
 });

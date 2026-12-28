@@ -82,7 +82,7 @@ export function PagosDelAlumno({ alumnoId }: { alumnoId: number }) {
         </Tabla>
       )}
 
-      {anulando !== null && <AnulacionDePago alumnoId={alumnoId} pago={anulando} alTerminar={() => setAnulando(null)} />}
+      {anulando !== null && <AnulacionDePago key={anulando.id} alumnoId={alumnoId} pago={anulando} alTerminar={() => setAnulando(null)} />}
     </>
   );
 }

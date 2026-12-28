@@ -298,4 +298,36 @@ describe('/horarios, diálogos', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Editar clase' })).toBeNull());
     expect(cuerpos).toEqual([{ estilo: 'Salsa', nivel: null, diaSemana: 1, horaInicio: '18:00', horaFin: '19:30', profesorId: 1 }]);
   });
+
+  it('si se abre otra clase con un guardado en curso, muestra sus datos y la respuesta de la primera no la cierra', async () => {
+    conSesion(ADMIN);
+    let responder = () => {};
+    const respuesta = new Promise<void>((resolver) => {
+      responder = resolver;
+    });
+    const horarios = [unHorario({ id: 1, estilo: 'Salsa' }), unHorario({ id: 2, estilo: 'Tango' })];
+    servidor.use(
+      http.get('/api/horarios', () => HttpResponse.json({ items: horarios })),
+      http.get('/api/profesores', () => HttpResponse.json({ items: [unProfesor({ id: 1, nombre: 'Erik', apellido: 'Zapata' })] })),
+      http.patch('/api/horarios/1', async () => {
+        await respuesta;
+        horarios[0] = unHorario({ id: 1, estilo: 'Salsa caleña' });
+        return HttpResponse.json(horarios[0]);
+      }),
+    );
+    const { usuario } = renderizarEn('/horarios');
+    const fila = await screen.findByRole('row', { name: /Salsa/ });
+    await usuario.click(within(fila).getByRole('button', { name: 'Editar' }));
+    await within(screen.getByRole('dialog')).findByRole('option', { name: 'Erik Zapata' });
+    await usuario.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Guardar' }));
+
+    await usuario.click(within(screen.getByRole('row', { name: /Tango/ })).getByRole('button', { name: 'Editar' }));
+    const dialogo = screen.getByRole('dialog', { name: 'Editar clase' });
+    expect(within(dialogo).getByLabelText('Estilo')).toHaveValue('Tango');
+
+    responder();
+
+    await screen.findByRole('row', { name: /Salsa caleña/ });
+    expect(screen.getByRole('dialog', { name: 'Editar clase' })).toBe(dialogo);
+  });
 });

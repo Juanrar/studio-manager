@@ -29,6 +29,7 @@ export function UsuariosPage() {
   const sesion = useSesion();
   const actualizar = useActualizarUsuario();
   const [editando, setEditando] = useState<UsuarioPublico | 'nuevo' | null>(null);
+  const cerrarElAbierto = () => setEditando((actual) => (actual === editando ? null : actual));
 
   return (
     <Pagina
@@ -67,12 +68,13 @@ export function UsuariosPage() {
         </Tabla>
       )}
 
-      {editando === 'nuevo' && <NuevoUsuario alTerminar={() => setEditando(null)} />}
+      {editando === 'nuevo' && <NuevoUsuario alTerminar={cerrarElAbierto} />}
       {editando !== null && editando !== 'nuevo' && (
         <EditarUsuario
+          key={editando.id}
           usuario={editando}
           esUnoMismo={editando.id === sesion.data?.id}
-          alTerminar={() => setEditando(null)}
+          alTerminar={cerrarElAbierto}
         />
       )}
     </Pagina>

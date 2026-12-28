@@ -70,7 +70,11 @@ describe('pagos del alumno', () => {
     const dialogo = await registrarUnPago(usuario, ficha);
 
     expect(await within(dialogo).findByRole('alert')).toHaveTextContent(/^El alumno no existe$/);
-    await usuario.click(within(dialogo).getByRole('button', { name: 'Cancelar' }));
+    await usuario.click(dialogo.parentElement!);
+    expect(screen.queryByRole('dialog', { name: 'Registrar pago' })).toBeNull();
+    const otro = await registrarUnPago(usuario, ficha);
+    expect(await within(otro).findByRole('alert')).toHaveTextContent(/^El alumno no existe$/);
+    await usuario.click(within(otro).getByRole('button', { name: 'Cancelar' }));
     expect(screen.queryByRole('dialog', { name: 'Registrar pago' })).toBeNull();
 
     await usuario.click(within(ficha).getByRole('button', { name: 'Registrar pago' }));
@@ -113,5 +117,66 @@ describe('pagos del alumno', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Anular pago' })).toBeNull());
     expect(screen.getByRole('dialog', { name: 'Ficha de Martina García' })).toBe(ficha);
     expect(cuerpos).toEqual([{ motivo: 'Se cargó dos veces' }]);
+  });
+
+  it('si se anula otro pago con una anulación en curso, arranca vacío y la respuesta de la primera no lo cierra', async () => {
+    let responder = () => {};
+    const respuesta = new Promise<void>((resolver) => {
+      responder = resolver;
+    });
+    const pagos = [
+      unPago({ id: 101, pack: { id: 3, nombre: 'Pack x8' } }),
+      unPago({ id: 102, pack: { id: 4, nombre: 'Pack x4' } }),
+    ];
+    servidor.use(
+      http.post('/api/pagos/101/anular', async () => {
+        await respuesta;
+        pagos[0] = unPago({ id: 101, pack: { id: 3, nombre: 'Pack x8' }, anulado: true });
+        return HttpResponse.json(pagos[0]);
+      }),
+    );
+    const { usuario } = fichaDeMartina(pagos);
+    const ficha = await laFicha();
+    await usuario.click(within(ficha).getByRole('tab', { name: 'Pagos' }));
+    const anularDe = (nombre: RegExp) => within(within(ficha).getByRole('row', { name: nombre })).getByRole('button', { name: 'Anular' });
+    await within(ficha).findByRole('row', { name: /Pack x8/ });
+    await usuario.click(anularDe(/Pack x8/));
+    await usuario.type(screen.getByLabelText('Motivo'), 'Se cargó dos veces');
+    await usuario.click(within(screen.getByRole('dialog', { name: 'Anular pago' })).getByRole('button', { name: 'Anular pago' }));
+
+    await usuario.click(anularDe(/Pack x4/));
+    const dialogo = screen.getByRole('dialog', { name: 'Anular pago' });
+    expect(within(dialogo).getByLabelText('Motivo')).toHaveValue('');
+
+    responder();
+
+    await within(ficha).findByText('Anulado');
+    expect(screen.getByRole('dialog', { name: 'Anular pago' })).toBe(dialogo);
+  });
+
+  it('mientras registra un pago, Tab y Shift+Tab no llegan a la cruz de la ficha', async () => {
+    let responder = () => {};
+    const respuesta = new Promise<void>((resolver) => {
+      responder = resolver;
+    });
+    servidor.use(
+      http.post('/api/pagos', async () => {
+        await respuesta;
+        return HttpResponse.json(unPago({ id: 104 }), { status: 201 });
+      }),
+    );
+    const { usuario } = fichaDeMartina();
+    const ficha = await laFicha();
+    const dialogo = await registrarUnPago(usuario, ficha);
+    await waitFor(() => expect(within(dialogo).getByRole('button', { name: 'Cancelar' })).toBeDisabled());
+
+    for (const shift of [false, false, false, false, true, true, true, true]) {
+      await usuario.tab({ shift });
+      expect(dialogo.contains(document.activeElement)).toBe(true);
+    }
+
+    responder();
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Registrar pago' })).toBeNull());
   });
 });
