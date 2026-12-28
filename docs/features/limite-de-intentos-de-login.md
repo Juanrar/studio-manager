@@ -1,0 +1,56 @@
+# Límite de intentos de login
+
+**Estado:** en curso  
+**Depende de:** autenticacion, sesion-y-usuarios  
+**Listo cuando:** `pnpm test` y `pnpm typecheck` pasan, y después de 10 intentos fallidos con un email el siguiente responde 429 hasta que pasan 15 minutos.
+
+> **Para el agente:** leé primero [CLAUDE.md](../../CLAUDE.md), [docs/entorno/tests-api.md](../entorno/tests-api.md) y [autenticacion.md](autenticacion.md).
+
+## Qué cambia
+
+Hoy se puede probar contraseñas sin límite en `POST /api/auth/login`. Quedó pendiente en la feature 4.
+
+- Diez intentos fallidos con el mismo email en 15 minutos bloquean ese email. La ventana arranca en el primer intento fallido.
+- Bloqueado, el login responde 429 con `codigo: 'DEMASIADOS_INTENTOS'`, la cabecera `Retry-After` en segundos y un mensaje que dice en cuántos minutos se puede volver a probar. Responde lo mismo aunque la contraseña sea la correcta, y no la verifica.
+- Un login correcto borra la cuenta de ese email.
+- Un email que no existe cuenta igual que uno que existe. Si no, el 429 diría cuáles existen.
+- El intento se cuenta antes de verificar la contraseña. Si se contara después, muchos pedidos simultáneos pasarían todos.
+
+## Decisiones
+
+1. **Por email y no por IP.** La app corre detrás de un proxy HTTPS y la API no sabe si puede confiar en `X-Forwarded-For`: sin eso, todos los pedidos llegan con la IP del proxy. Además, el estudio entero comparte una IP.
+2. **El costo:** quien conoce el email de alguien puede impedirle entrar durante 15 minutos. No corta las sesiones abiertas, que duran 7 días.
+3. **En memoria, por instancia de la app.** La API corre en un solo proceso. Reiniciarla borra las cuentas, y es aceptable. No hace falta una tabla ni una dependencia nueva.
+4. **La memoria tiene tope.** Las cuentas vencidas se borran, y hay un máximo de emails guardados: mandar emails al azar no puede hacer crecer la memoria sin fin ni usarse para borrar el bloqueo de un email real.
+
+## Restricciones
+
+- El tiempo sale de `app.reloj()`, nunca de `new Date()`.
+- Los services no conocen HTTP. El error es una clase nueva en `lib/errores.ts`.
+- El email se compara igual que en la búsqueda del usuario (mayúsculas y espacios).
+
+## Tests
+
+| Test | Qué cambio lo rompería |
+|---|---|
+| El intento 11 responde 429 con el código, el mensaje y `Retry-After`, también con la contraseña correcta | No bloquear, o verificar la contraseña antes de mirar el límite |
+| A los 15 minutos se puede entrar | Un bloqueo que no vence |
+| Un login correcto después de 9 fallos vuelve la cuenta a cero | No borrar la cuenta |
+| Otro email entra mientras el primero está bloqueado | Un límite global |
+| Un email inexistente se bloquea igual | Revelar qué emails existen |
+| El mismo email con otras mayúsculas suma a la misma cuenta | Esquivar el límite cambiando mayúsculas |
+| Quince pedidos simultáneos: 10 responden 401 y 5 responden 429 | Contar después de verificar |
+| Superar el tope de emails no borra un bloqueo vigente | Borrar bloqueos para hacer lugar |
+| El login de la web muestra el mensaje del 429 | Un aviso genérico |
+
+## Tarea 1: el límite
+
+- [ ] Tests de la API en rojo por el motivo correcto.
+- [ ] El contador de intentos, el error y su uso en el login.
+- [ ] Tests de la API en verde.
+- [ ] Test de la web con la respuesta 429.
+- [ ] `docs/arquitectura backend.md` cuenta el límite, si describe el login.
+
+## Verificación
+
+- [ ] `pnpm --filter @studio/api test`, `pnpm --filter @studio/web test` y `pnpm typecheck` pasan.

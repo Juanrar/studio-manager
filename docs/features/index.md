@@ -45,6 +45,9 @@ Estado de cada feature de Studio Manager. Este archivo es la fuente de verdad de
 | 41 | [Gráficos animados en el resumen de liquidaciones](graficos-del-resumen.md) | lista | 38 |
 | 42 | [Editar la clase desde un menú](editar-clase.md) | lista | 40 |
 | 53 | [Tema claro](tema-claro.md) | lista | 18, 19, 39 |
+| 54 | [Ficha del alumno en el teléfono](ficha-del-alumno-en-el-telefono.md) | en curso | 32, 53 |
+| 55 | [Límite de intentos de login](limite-de-intentos-de-login.md) | en curso | 4, 47 |
+| 56 | [Diálogos que se cierran mientras guardan](dialogos-mientras-guardan.md) | en curso | 51 |
 
 ## Grilla semanal
 
