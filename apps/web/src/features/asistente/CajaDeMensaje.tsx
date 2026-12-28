@@ -41,11 +41,11 @@ export function CajaDeMensaje({
           onChange={(evento) => alCambiar(evento.target.value)}
           onKeyDown={alTeclear}
           placeholder={grande ? 'Preguntá por clases, profesores u horarios...' : 'Escribí un mensaje...'}
-          className={`field-sizing-content block max-h-48 w-full resize-none bg-transparent px-4 pt-3.5 text-[14px] leading-6 text-texto placeholder:text-apagado focus:outline-none ${grande ? 'min-h-21' : 'min-h-9'}`}
+          className={`field-sizing-content block max-h-[min(12rem,30dvh)] w-full resize-none bg-transparent px-4 pt-3.5 text-[14px] leading-6 max-md:text-base text-texto placeholder:text-apagado focus:outline-none ${grande ? 'min-h-21' : 'min-h-9'}`}
         />
         <div className="flex items-center gap-2 px-3 pt-1 pb-3">
-          <span className="inline-flex h-7 items-center gap-1.5 rounded-full border border-borde-fuerte px-2.5 text-xs text-apagado">
-            <Icono nombre="escudo" className="size-3.5" />
+          <span className="inline-flex min-h-7 min-w-0 items-center gap-1.5 rounded-[14px] border border-borde-fuerte px-2.5 py-1 text-xs text-apagado">
+            <Icono nombre="escudo" className="size-3.5 flex-none" />
             Lo procesa Google. No escribas datos de alumnos.
           </span>
           <button
@@ -54,7 +54,7 @@ export function CajaDeMensaje({
             title="Enviar"
             onClick={alEnviar}
             disabled={esperando || valor.trim() === ''}
-            className={`ml-auto grid size-8 place-items-center rounded-lg bg-acento text-white transition ${enfoque} hover:brightness-90 disabled:cursor-not-allowed disabled:opacity-35`}
+            className={`se-aprieta ml-auto grid size-8 flex-none place-items-center rounded-lg bg-acento text-white max-md:size-10 ${enfoque} hover:brightness-90 disabled:cursor-not-allowed disabled:opacity-35`}
           >
             <Icono nombre="flechaArriba" />
           </button>
