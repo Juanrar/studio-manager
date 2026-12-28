@@ -8,8 +8,8 @@ const VISIBLE_TRAS_EL_MOUSE_MS = 1500;
 const SALIDA_MS = 300;
 
 const TONOS = {
-  cobrado: 'border-green-500/30 bg-green-500/10 text-green-800',
-  sinCobrar: 'border-amber-500/30 bg-amber-500/10 text-amber-800',
+  cobrado: 'border-green-500/40 bg-green-50 text-green-800',
+  sinCobrar: 'border-amber-500/40 bg-amber-50 text-amber-800',
 };
 
 export function AvisoDeAnotado({ anotado, alTerminar }: { anotado: Anotado; alTerminar: () => void }) {
@@ -44,7 +44,7 @@ export function AvisoDeAnotado({ anotado, alTerminar }: { anotado: Anotado; alTe
       title={anotado.sinCobrar ? 'Ya tenía clases para esa fecha' : undefined}
       onMouseEnter={entrarConElMouse}
       onMouseLeave={salirConElMouse}
-      className={`inline-flex min-w-0 items-center gap-1.5 rounded-full border py-0.5 pr-2.5 pl-1.5 text-xs font-medium ${
+      className={`absolute -top-3 right-3 z-10 inline-flex max-w-[calc(100%-1.5rem)] items-center gap-1.5 rounded-full border py-1 pr-3 pl-2 font-medium shadow-superficie ${
         anotado.sinCobrar ? TONOS.sinCobrar : TONOS.cobrado
       } ${saliendo ? 'aviso-anotado-saliendo' : 'aviso-anotado-entrando'}`}
     >

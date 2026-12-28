@@ -949,6 +949,16 @@ describe('/clases/:id', () => {
     expect(borrada).toBe('900');
   });
 
+  it('si la clase no carga, el error se ve bajo el título y hay cómo volver a la agenda', async () => {
+    conSesion(RECEPCION);
+    servidor.use(http.get('/api/clases/50', () => HttpResponse.json({ error: 'No existe la clase 50' }, { status: 404 })));
+    renderizarEn('/clases/50');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^No existe la clase 50$/);
+    expect(screen.getByRole('heading', { level: 1, name: 'Asistencia' })).toBeInTheDocument();
+    expect(within(screen.getByRole('main')).getByRole('link', { name: 'Agenda' })).toHaveAttribute('href', '/agenda');
+  });
+
   it('la barra muestra el profesor que da la clase', async () => {
     claseDeHipHop([]);
 

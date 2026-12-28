@@ -11,6 +11,7 @@ import { tieneClases, textoDelEstado } from './estadoParaAnotar.ts';
 import { FichaParaAnotar, type CobroElegido } from './FichaParaAnotar.tsx';
 
 const MAXIMO_DE_RESULTADOS = 5;
+const estiloAccionDelResultado = 'h-10 w-24 flex-none justify-center';
 
 type Elegido = { alumno: AlumnoEnListado; fechaSinClases: string | null; fechaConClasesNuevas: string | null };
 
@@ -123,26 +124,28 @@ export function MostradorDeAsistencia({ clase }: { clase: Clase }) {
   return (
     <aside
       aria-labelledby={idTitulo}
-      className={`${superficie} flex flex-col gap-3 p-4 lg:sticky lg:top-0 lg:col-start-2 lg:row-start-1`}
+      className={`${superficie} relative flex min-w-0 flex-col gap-3 p-4 lg:sticky lg:top-0 lg:col-start-2 lg:row-start-1`}
     >
-      <div className="flex min-h-6 min-w-0 items-center gap-2">
-        <h2 id={idTitulo} className="shrink-0 text-base font-semibold">
-          Anotar en {clase.estilo}
-        </h2>
-        {hecho !== null && <AvisoDeAnotado key={hecho.numero} anotado={hecho} alTerminar={() => setHecho(null)} />}
-      </div>
+      <h2 id={idTitulo} className="text-base font-semibold wrap-anywhere">
+        Anotar en {clase.estilo}
+      </h2>
+      {hecho !== null && <AvisoDeAnotado key={hecho.numero} anotado={hecho} alTerminar={() => setHecho(null)} />}
       {error !== null && <Aviso>{mensajeDeError(error)}</Aviso>}
       {elegido === null ? (
         <>
-          <Entrada
-            ref={buscador}
-            type="search"
-            aria-label="Buscar alumno para anotar"
-            placeholder="Buscar alumno"
-            value={texto}
-            disabled={asistencias.isError}
-            onChange={(evento) => escribir(evento.target.value)}
-          />
+          <div className="relative">
+            <Icono nombre="lupa" className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-tenue" />
+            <Entrada
+              ref={buscador}
+              type="search"
+              aria-label="Buscar alumno para anotar"
+              placeholder="Buscar alumno"
+              className="h-12 pl-10 text-base"
+              value={texto}
+              disabled={asistencias.isError}
+              onChange={(evento) => escribir(evento.target.value)}
+            />
+          </div>
           {errorDeBusqueda !== null && <Aviso>{mensajeDeError(errorDeBusqueda)}</Aviso>}
           {buscado.length >= 2 && (
             <p role="status" className="text-apagado empty:absolute">
@@ -191,23 +194,24 @@ function ResultadoParaAnotar(props: PropsDelResultado) {
   const { alumno, enLaClase, pendiente, alElegir } = props;
   const id = useId();
   const colorDelEstado = tieneClases(alumno) ? 'text-apagado' : 'text-amber-800';
+  const respuesta = enLaClase ? '' : 'hover:bg-elevado has-[button:enabled:active]:bg-resalte';
 
   return (
-    <li className={`flex items-center gap-2 rounded-md px-2 py-1.5 ${enLaClase ? '' : 'hover:bg-elevado'}`}>
+    <li className={`flex min-h-14 items-center gap-3 border-b border-borde px-2 last:border-b-0 ${respuesta}`}>
       <button
         type="button"
         disabled={enLaClase || pendiente}
         onClick={alElegir}
         aria-labelledby={`${id}-nombre`}
         aria-describedby={`${id}-estado`}
-        className={`flex min-w-0 flex-1 items-center gap-2 rounded-sm text-left disabled:cursor-not-allowed disabled:opacity-50 ${enfoque}`}
+        className={`flex min-w-0 flex-1 items-center gap-2.5 self-stretch rounded-sm py-2 text-left disabled:cursor-not-allowed ${enfoque}`}
       >
-        <Avatar nombre={alumno.nombre} />
-        <span className="flex min-w-0 flex-col">
-          <span id={`${id}-nombre`} className="truncate">
+        <Avatar nombre={alumno.nombre} mediano />
+        <span className="flex min-w-0 flex-col wrap-anywhere">
+          <span id={`${id}-nombre`} className={`text-[15px] font-medium ${enLaClase ? 'text-apagado' : ''}`}>
             {alumno.apellido}, {alumno.nombre}
           </span>
-          <span id={`${id}-estado`} className={`truncate text-xs ${colorDelEstado}`}>
+          <span id={`${id}-estado`} className={colorDelEstado}>
             {textoDelEstado(alumno)}
           </span>
         </span>
@@ -219,16 +223,28 @@ function ResultadoParaAnotar(props: PropsDelResultado) {
 
 function AccionDelResultado({ alumno, enLaClase, pendiente, alElegir, alAnotar }: PropsDelResultado) {
   const nombreCompleto = `${alumno.nombre} ${alumno.apellido}`;
-  if (enLaClase) return <Insignia tono="verde">En la clase</Insignia>;
+  if (enLaClase) {
+    return (
+      <span className="flex w-24 flex-none justify-center">
+        <Insignia tono="verde">En la clase</Insignia>
+      </span>
+    );
+  }
   if (tieneClases(alumno)) {
     return (
-      <Boton aria-label={`Anotar a ${nombreCompleto}`} disabled={pendiente} onClick={alAnotar}>
+      <Boton className={estiloAccionDelResultado} aria-label={`Anotar a ${nombreCompleto}`} disabled={pendiente} onClick={alAnotar}>
         Anotar
       </Boton>
     );
   }
   return (
-    <Boton variante="secundario" aria-label={`Cobrar a ${nombreCompleto}`} disabled={pendiente} onClick={alElegir}>
+    <Boton
+      variante="secundario"
+      className={estiloAccionDelResultado}
+      aria-label={`Cobrar a ${nombreCompleto}`}
+      disabled={pendiente}
+      onClick={alElegir}
+    >
       <Icono nombre="pesos" />
       Cobrar
     </Boton>
