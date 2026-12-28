@@ -124,7 +124,7 @@ export function DatosDelAlumno({ datos }: { datos: FichaDeAlumno }) {
       <div className="flex min-w-0 flex-col gap-6">
         <section aria-labelledby={idEmergencia}>
           <Titulo id={idEmergencia}>En caso de emergencia</Titulo>
-          <div className="flex items-start gap-3 rounded-lg bg-amber-500/10 p-3">
+          <div className="flex items-start gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3">
             <Icono nombre="botiquin" className="mt-0.5 size-4 flex-none text-amber-800" />
             <p className="min-w-0 break-words">
               {datos.contactoEmergencia ?? <span className="text-apagado">No cargó un contacto de emergencia.</span>}

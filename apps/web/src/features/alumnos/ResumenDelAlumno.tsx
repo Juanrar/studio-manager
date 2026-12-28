@@ -86,7 +86,7 @@ function Indicador({
     <div className={`min-w-0 rounded-lg bg-elevado p-2.5 ${ancho}`}>
       <div className="text-xs text-apagado">{etiqueta}</div>
       <div
-        className={`mt-0.5 font-semibold break-words tabular-nums [&>span]:h-auto [&>span]:min-h-5 [&>span]:whitespace-normal ${numero ? 'text-xl' : 'text-[15px]'}`}
+        className={`mt-0.5 font-semibold break-words tabular-nums [&>span]:h-auto [&>span]:min-h-5 [&>span]:max-w-full [&>span]:wrap-anywhere [&>span]:whitespace-normal ${numero ? 'text-xl' : 'text-[15px]'}`}
       >
         {valor}
       </div>
