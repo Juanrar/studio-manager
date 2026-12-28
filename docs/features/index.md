@@ -48,6 +48,7 @@ Estado de cada feature de Studio Manager. Este archivo es la fuente de verdad de
 | 54 | [Ficha del alumno en el teléfono](ficha-del-alumno-en-el-telefono.md) | lista | 32, 53 |
 | 55 | [Límite de intentos de login](limite-de-intentos-de-login.md) | lista | 4, 47 |
 | 56 | [Diálogos que se cierran mientras guardan](dialogos-mientras-guardan.md) | lista | 51 |
+| 57 | [Diseño en todas las vistas](diseno-en-todas-las-vistas.md) | en curso | 53, 54, 56 |
 
 ## Grilla semanal
 
