@@ -11,7 +11,7 @@ import {
   type ActualizarHorarioInput,
   type Clase,
 } from '@studio/shared';
-import { Aviso, Boton, BotonIcono, Flotante, Icono, Pagina, type Ancla } from '../../components/ui/index.tsx';
+import { Aviso, Boton, BotonIcono, Flotante, Icono, Pagina, Segmentado, type Ancla } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
 import { fechaValida } from '../../lib/direccion.ts';
 import { useSesion } from '../auth/api.ts';
@@ -357,24 +357,16 @@ export function GrillaPage() {
       titulo={formatearMes(periodo.mes)}
       acciones={
         <>
-          <div className="flex rounded-lg bg-resalte p-0.5 xl:absolute xl:left-1/2 xl:-translate-x-1/2">
-            {VISTAS.map((opcion) => (
-              <button
-                key={opcion.id}
-                type="button"
-                aria-pressed={vista === opcion.id}
-                onClick={() => {
-                  setEditor(null);
-                  ir({ vista: opcion.id, fecha: fechaValida(parametros.get('fecha')) });
-                }}
-                className={`h-7 rounded-md px-2 font-medium sm:px-3.5 ${
-                  vista === opcion.id ? 'bg-panel text-texto shadow-sm shadow-black/15' : 'text-tenue hover:text-texto'
-                }`}
-              >
-                {opcion.texto}
-              </button>
-            ))}
-          </div>
+          <Segmentado
+            etiqueta="Vista"
+            className="xl:absolute xl:left-1/2 xl:-translate-x-1/2"
+            opciones={VISTAS}
+            elegida={vista}
+            alElegir={(elegida) => {
+              setEditor(null);
+              ir({ vista: elegida, fecha: fechaValida(parametros.get('fecha')) });
+            }}
+          />
           {enElPresente ? (
             <span className="hidden h-8 items-center gap-1.5 px-2 text-apagado xl:flex">
               <span aria-hidden="true" className="size-1.5 rounded-full bg-acento" />

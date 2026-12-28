@@ -219,7 +219,7 @@ describe('sesión', () => {
     await usuario.click(screen.getByRole('link', { name: 'Alumnos' }));
 
     expect(await screen.findByRole('heading', { name: 'Alumnos' })).toBeInTheDocument();
-    expect(screen.getByText('Cargando…')).toBeInTheDocument();
+    expect(await screen.findByText('Cargando…')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'García, Martina' })).not.toBeInTheDocument();
   });
 });

@@ -13,7 +13,9 @@ import { Icono, type NombreIcono } from './Icono.tsx';
 
 export { Icono, type NombreIcono } from './Icono.tsx';
 export { Dialogo, PieDeDialogo, Ventana, salvoMientrasGuarda } from './Dialogos.tsx';
+export { Cargando, Vacio } from './Estados.tsx';
 export { Flotante, type Ancla } from './Flotante.tsx';
+export { Segmentado } from './Segmentado.tsx';
 export { Celda, CeldaDeAcciones, Fila, Tabla } from './Tabla.tsx';
 export { SelectorDeHora } from './SelectorDeHora.tsx';
 export { Barras, BarrasConLinea, Dona, type PorcionDeDona } from './Graficos.tsx';
@@ -238,10 +240,6 @@ export function Pestanas<T extends string>({
       </div>
     </>
   );
-}
-
-export function Cargando() {
-  return <p className="text-apagado">Cargando…</p>;
 }
 
 export type TonoInsignia = 'gris' | 'verde' | 'rojo' | 'ambar' | 'azul' | 'violeta';

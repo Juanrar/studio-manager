@@ -7,7 +7,7 @@ import {
   Boton,
   Campo,
   Cargando,
-  Casilla,
+  Interruptor,
   Celda,
   CeldaDeAcciones,
   Dialogo,
@@ -39,7 +39,7 @@ export function HorariosPage() {
       titulo="Horario de clases"
       acciones={<Boton onClick={() => setEditando('nueva')}>Nueva clase</Boton>}
       barra={
-        <Casilla
+        <Interruptor
           etiqueta="Mostrar clases dadas de baja"
           checked={incluirInactivos}
           onChange={(e) => setIncluirInactivos(e.target.checked)}

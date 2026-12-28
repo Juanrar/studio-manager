@@ -54,7 +54,7 @@
 
 /* Lo que se toca: cambia al apretar, no al soltar. */
 @utility se-aprieta {
-  transition-property: scale, filter, background-color;
+  transition-property: scale, filter;
   transition-duration: var(--duracion-apretar);
   transition-timing-function: var(--ease-out);
 

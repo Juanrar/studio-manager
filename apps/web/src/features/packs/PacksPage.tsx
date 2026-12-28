@@ -13,7 +13,7 @@ import {
   Boton,
   Campo,
   Cargando,
-  Casilla,
+  Interruptor,
   Celda,
   CeldaDeAcciones,
   Dialogo,
@@ -41,7 +41,7 @@ export function PacksPage() {
       titulo="Packs"
       acciones={<Boton onClick={() => setEditando('nuevo')}>Nuevo pack</Boton>}
       barra={
-        <Casilla
+        <Interruptor
           etiqueta="Mostrar los que ya no se venden"
           checked={incluirInactivos}
           onChange={(e) => setIncluirInactivos(e.target.checked)}
