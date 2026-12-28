@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { unAlumnoEnListado, unListadoDeAlumnos } from '../../../../test/datos.ts';
+import { simularPantallaAngosta } from '../../../../test/pantalla.ts';
 import { ADMIN, RECEPCION, conAgendaVacia, conSesion, renderizarEn, sesionDelServidor } from '../../../../test/render.tsx';
 import { servidor } from '../../../../test/servidor.ts';
 
@@ -60,6 +61,64 @@ describe('login', () => {
       'Demasiados intentos fallidos. Probá de nuevo en 15 minutos.',
     );
     expect(router.state.location.pathname).toBe('/login');
+  });
+});
+
+describe('pantalla de entrada', () => {
+  it('en una pantalla ancha arranca en el email', async () => {
+    conSesion(null);
+    renderizarEn('/login');
+
+    expect(await screen.findByLabelText('Email')).toHaveFocus();
+  });
+
+  it('en el teléfono no enfoca ningún campo, para no abrir el teclado solo', async () => {
+    simularPantallaAngosta(true);
+    conSesion(null);
+    renderizarEn('/login');
+
+    await screen.findByLabelText('Email');
+    expect(document.body).toHaveFocus();
+  });
+
+  it('mientras entra, el botón lo dice y no deja mandar de nuevo', async () => {
+    conSesion(null);
+    servidor.use(
+      http.post('/api/auth/login', async () => {
+        await delay('infinite');
+        return sinSesion();
+      }),
+    );
+    const { usuario } = renderizarEn('/login');
+
+    await usuario.type(await screen.findByLabelText('Email'), 'ana@estudio.test');
+    await usuario.type(screen.getByLabelText('Contraseña'), 'clave-de-ana-1');
+    await usuario.click(screen.getByRole('button', { name: 'Entrar' }));
+
+    expect(await screen.findByRole('button', { name: 'Entrando…' })).toBeDisabled();
+  });
+
+  it('con la sesión abierta, mientras la averigua no muestra el formulario', async () => {
+    let responder = () => {};
+    const respuesta = new Promise<void>((resolver) => {
+      responder = resolver;
+    });
+    servidor.use(
+      http.get('/api/auth/yo', async () => {
+        await respuesta;
+        return HttpResponse.json(ADMIN);
+      }),
+    );
+    conAgendaVacia();
+    const { router } = renderizarEn('/login');
+
+    expect(await screen.findByText('Cargando…')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Email')).toBeNull();
+
+    responder();
+
+    expect(await screen.findByText('Ana Admin')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/agenda');
   });
 });
 
