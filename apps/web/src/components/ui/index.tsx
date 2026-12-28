@@ -16,6 +16,7 @@ import { Icono, type NombreIcono } from './Icono.tsx';
 
 export { Icono, type NombreIcono } from './Icono.tsx';
 export { Flotante, type Ancla } from './Flotante.tsx';
+export { Celda, CeldaDeAcciones, Fila, Tabla } from './Tabla.tsx';
 export { SelectorDeHora } from './SelectorDeHora.tsx';
 export { Barras, BarrasConLinea, Dona, type PorcionDeDona } from './Graficos.tsx';
 export { BuscadorDeOpciones } from './BuscadorDeOpciones.tsx';
@@ -132,56 +133,6 @@ export function Aviso({ tipo = 'error', children }: { tipo?: 'error' | 'exito'; 
     <div role={tipo === 'error' ? 'alert' : 'status'} className={`rounded-md border px-3 py-2 ${estilo}`}>
       {children}
     </div>
-  );
-}
-
-export function Tabla({
-  columnas,
-  anchos,
-  incrustada = false,
-  children,
-}: {
-  columnas: readonly string[];
-  anchos?: readonly string[];
-  incrustada?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <div className={`overflow-x-auto ${incrustada ? '' : superficie}`}>
-      <table className={`w-full border-collapse text-left ${anchos === undefined ? '' : 'min-w-4xl table-fixed'}`}>
-        {anchos !== undefined && (
-          <colgroup>
-            {anchos.map((ancho, indice) => (
-              <col key={indice} style={{ width: ancho }} />
-            ))}
-          </colgroup>
-        )}
-        <thead className={incrustada ? 'border-b border-borde-fuerte' : ''}>
-          <tr>
-            {columnas.map((columna) => (
-              <th key={columna} scope="col" className="h-9 px-3 text-xs font-medium whitespace-nowrap text-apagado first:pl-3.5">
-                {columna}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="[&>tr:last-child>td]:border-b-0 [&>tr:not(.bg-acento-fondo):hover]:bg-elevado">{children}</tbody>
-      </table>
-    </div>
-  );
-}
-
-const estiloCelda = 'h-11 border-b border-borde px-3 whitespace-nowrap first:pl-3.5';
-
-export function Celda({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <td className={`${estiloCelda} ${className}`}>{children}</td>;
-}
-
-export function CeldaDeAcciones({ children }: { children: ReactNode }) {
-  return (
-    <td className={estiloCelda}>
-      <div className="flex justify-end gap-1.5 [&>a]:h-7 [&>a]:px-2.5 [&>button]:h-7 [&>button]:px-2.5">{children}</div>
-    </td>
   );
 }
 

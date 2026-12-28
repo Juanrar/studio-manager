@@ -2,6 +2,7 @@ import type { InputHTMLAttributes, ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useMedia } from '../../lib/useMedia.ts';
 import { Icono, Pagina, enfoque } from './index.tsx';
+import { useClaseDeRenglon } from './Tabla.tsx';
 
 const NO_ENTRA_EN_UNA_FILA = '(width < 1100px)';
 
@@ -68,9 +69,11 @@ export function Interruptor({
 }
 
 export function FilaConEnlace({ elegida, children }: { elegida: boolean; children: ReactNode }) {
+  const renglon = useClaseDeRenglon();
   return (
     <tr
-      className={`relative isolate after:pointer-events-none after:absolute after:right-0 after:bottom-0 after:left-[50px] after:h-px after:bg-borde last:after:hidden has-[a:focus-visible]:after:hidden [&>td]:border-b-0 ${elegida ? 'bg-acento-fondo' : 'has-[a:active]:bg-borde!'}`}
+      role="row"
+      className={`${renglon} relative isolate after:pointer-events-none after:absolute after:right-0 after:bottom-0 after:left-[50px] after:h-px after:bg-borde last:after:hidden has-[a:focus-visible]:after:hidden [&>td]:border-b-0 ${elegida ? 'bg-acento-fondo' : 'has-[a:active]:bg-borde!'}`}
     >
       {children}
     </tr>

@@ -71,6 +71,17 @@ body {
   from { opacity: 0; transform: scale(0.97); }
 }
 
+/* La etiqueta de un dato cuando la tabla se ve en renglones. El nombre accesible lo da el encabezado. */
+@media (width < 48rem) {
+  .con-etiqueta::before {
+    content: attr(data-etiqueta);
+    content: attr(data-etiqueta) / '';
+    margin-right: 0.3em;
+    font-weight: 400;
+    color: var(--color-apagado);
+  }
+}
+
 .dialogo-entrando {
   animation: dialogo-entrar var(--duracion-entrada) var(--ease-out);
 }
