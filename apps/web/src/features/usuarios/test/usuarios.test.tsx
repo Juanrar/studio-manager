@@ -136,4 +136,76 @@ describe('/usuarios', () => {
     expect(screen.queryByText(/No se pudo conectar con el servidor/)).not.toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/usuarios');
   });
+
+  it('mientras guarda un alta, el diálogo no se cierra con Escape, el fondo ni "Cancelar"', async () => {
+    conSesion(ADMIN);
+    let responder = () => {};
+    const respuesta = new Promise<void>((resolver) => {
+      responder = resolver;
+    });
+    const cuerpos: unknown[] = [];
+    servidor.use(
+      http.get('/api/usuarios', () => HttpResponse.json({ items: [ADMIN] })),
+      http.post('/api/usuarios', async ({ request }) => {
+        cuerpos.push(await request.json());
+        await respuesta;
+        return HttpResponse.json(RECEPCION, { status: 201 });
+      }),
+    );
+    const { usuario } = renderizarEn('/usuarios');
+    await usuario.click(await screen.findByRole('button', { name: 'Nuevo usuario' }));
+    const dialogo = screen.getByRole('dialog', { name: 'Nuevo usuario' });
+    await usuario.type(within(dialogo).getByLabelText('Nombre'), 'Rita Recepción');
+    await usuario.type(within(dialogo).getByLabelText('Email'), 'rita@estudio.test');
+    await usuario.type(within(dialogo).getByLabelText('Contraseña'), 'clave-de-rita-1');
+
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Guardar' }));
+
+    await waitFor(() => expect(within(dialogo).getByRole('button', { name: 'Cancelar' })).toBeDisabled());
+    await usuario.keyboard('{Escape}');
+    await usuario.click(dialogo.parentElement!);
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Cancelar' }));
+    expect(screen.getByRole('dialog', { name: 'Nuevo usuario' })).toBe(dialogo);
+
+    responder();
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Nuevo usuario' })).toBeNull());
+    expect(cuerpos).toEqual([
+      { nombre: 'Rita Recepción', email: 'rita@estudio.test', password: 'clave-de-rita-1', rol: 'recepcion' },
+    ]);
+  });
+
+  it('mientras guarda una edición, el diálogo no se cierra con Escape, el fondo ni "Cancelar"', async () => {
+    conSesion(ADMIN);
+    let responder = () => {};
+    const respuesta = new Promise<void>((resolver) => {
+      responder = resolver;
+    });
+    const cuerpos: unknown[] = [];
+    servidor.use(
+      http.get('/api/usuarios', () => HttpResponse.json({ items: [ADMIN, RECEPCION] })),
+      http.patch('/api/usuarios/2', async ({ request }) => {
+        cuerpos.push(await request.json());
+        await respuesta;
+        return HttpResponse.json(RECEPCION);
+      }),
+    );
+    const { usuario } = renderizarEn('/usuarios');
+    const fila = await screen.findByRole('row', { name: /Rita Recepción/ });
+    await usuario.click(within(fila).getByRole('button', { name: 'Editar' }));
+    const dialogo = screen.getByRole('dialog', { name: 'Editar usuario' });
+
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Guardar' }));
+
+    await waitFor(() => expect(within(dialogo).getByRole('button', { name: 'Cancelar' })).toBeDisabled());
+    await usuario.keyboard('{Escape}');
+    await usuario.click(dialogo.parentElement!);
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Cancelar' }));
+    expect(screen.getByRole('dialog', { name: 'Editar usuario' })).toBe(dialogo);
+
+    responder();
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Editar usuario' })).toBeNull());
+    expect(cuerpos).toEqual([{ nombre: 'Rita Recepción', rol: 'recepcion' }]);
+  });
 });

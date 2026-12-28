@@ -35,12 +35,18 @@ Un guardado que nunca vuelve deja el diálogo trabado. Pide un tiempo máximo en
 
 ## Tarea 1: los seis diálogos y el pie
 
-- [ ] Tests en rojo por el motivo correcto.
-- [ ] Registrar pago y Anular pago.
-- [ ] Nuevo y Editar profesor, y el pie.
-- [ ] Nuevo y Editar usuario.
-- [ ] Buscar cualquier otro `Dialogo` con un guardado que se pueda cerrar, y corregirlo o anotarlo acá.
+- [x] Tests en rojo por el motivo correcto.
+- [x] Registrar pago y Anular pago.
+- [x] Nuevo y Editar profesor, y el pie.
+- [x] Nuevo y Editar usuario.
+- [x] Buscar cualquier otro `Dialogo` con un guardado que se pueda cerrar, y corregirlo o anotarlo acá.
+
+Corrección del plan (2026-12-28): `Dialogo` no tiene cruz ni escucha Escape. La cruz y Escape son de `Ventana`, la ficha del alumno, donde se abren Registrar pago y Anular pago. Los tests prueban Escape, el fondo y "Cancelar", y en los dos diálogos de pagos que la ficha sigue abierta.
+
+Revisión de los demás `Dialogo` (2026-12-28): no queda otro con un guardado que se pueda cerrar. "Nuevo alumno", "Editar alumno", los de Packs, Horarios y `EditarClase` ya usaban `salvoMientrasGuarda`, y "¿Quién da la clase?" no guarda. Cerrar liquidación quedó con `salvoMientrasGuarda`.
+
+Queda abierto: la cruz de la ficha del alumno se alcanza con Tab desde "Registrar pago" y "Anular pago", porque `Dialogo` no encierra el foco. Cerrar la ficha así, con un pago guardándose, lo registra igual. El arreglo va en `Ventana` o en `Dialogo`, fuera de esta feature. Sale de leer el código, sin test.
 
 ## Verificación
 
-- [ ] `pnpm --filter @studio/web test` y `pnpm typecheck` pasan.
+- [x] `pnpm --filter @studio/web test` y `pnpm typecheck` pasan.

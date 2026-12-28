@@ -62,7 +62,49 @@ describe('/profesores', () => {
       '—',
       'Dado de baja',
     ]);
-    expect(screen.getByText('2 profesores · 1 activos')).toBeInTheDocument();
+    expect(screen.getByText('2 profesores · 1 activo')).toBeInTheDocument();
+  });
+
+  it('el pie dice "activos" cuando hay dos', async () => {
+    profesoresDelEstudio([unProfesorEnListado({ id: 1 }), unProfesorEnListado({ id: 2, apellido: 'Núñez' })]);
+
+    expect(await screen.findByText('2 profesores · 2 activos')).toBeInTheDocument();
+  });
+
+  it('mientras guarda un alta, el diálogo no se cierra con Escape, el fondo ni "Cancelar"', async () => {
+    let responder = () => {};
+    const respuesta = new Promise<void>((resolver) => {
+      responder = resolver;
+    });
+    const cuerpos: unknown[] = [];
+    servidor.use(
+      http.post('/api/profesores', async ({ request }) => {
+        cuerpos.push(await request.json());
+        await respuesta;
+        return HttpResponse.json(unProfesor({ id: 7, nombre: 'Malena', apellido: 'Rosas' }), { status: 201 });
+      }),
+    );
+    const { usuario } = profesoresDelEstudio([]);
+    await usuario.click(await screen.findByRole('button', { name: 'Nuevo profesor' }));
+    const dialogo = screen.getByRole('dialog', { name: 'Nuevo profesor' });
+    await usuario.type(within(dialogo).getByLabelText('Nombre'), 'Malena');
+    await usuario.type(within(dialogo).getByLabelText('Apellido'), 'Rosas');
+    await usuario.type(within(dialogo).getByLabelText('Porcentaje por alumno (%)'), '50');
+
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Guardar' }));
+
+    await waitFor(() => expect(within(dialogo).getByRole('button', { name: 'Cancelar' })).toBeDisabled());
+    await usuario.keyboard('{Escape}');
+    await usuario.click(dialogo.parentElement!);
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Cancelar' }));
+    expect(screen.getByRole('dialog', { name: 'Nuevo profesor' })).toBe(dialogo);
+
+    responder();
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Nuevo profesor' })).toBeNull());
+    expect(cuerpos).toEqual([
+      { nombre: 'Malena', apellido: 'Rosas', dni: null, email: null, telefono: null, aliasCbu: null, porcentajeBp: 5000 },
+    ]);
   });
 
   it('el nombre del profesor es un enlace a su ficha', async () => {
@@ -83,7 +125,7 @@ describe('/profesores', () => {
     await usuario.type(buscador, 'NUNEZ');
     expect(screen.queryByRole('row', { name: /Zapata/ })).not.toBeInTheDocument();
     expect(screen.getByRole('row', { name: /Núñez/ })).toBeInTheDocument();
-    expect(screen.getByText('1 profesores · 1 activos')).toBeInTheDocument();
+    expect(screen.getByText('1 profesor · 1 activo')).toBeInTheDocument();
 
     await usuario.clear(buscador);
     await usuario.type(buscador, '3011');

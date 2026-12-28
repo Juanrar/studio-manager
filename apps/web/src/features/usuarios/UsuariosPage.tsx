@@ -16,6 +16,7 @@ import {
   Pagina,
   Selector,
   Tabla,
+  salvoMientrasGuarda,
 } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
 import { NOMBRES_ROL } from '../../lib/formato.ts';
@@ -66,20 +67,14 @@ export function UsuariosPage() {
         </Tabla>
       )}
 
-      <Dialogo
-        titulo={editando === 'nuevo' ? 'Nuevo usuario' : 'Editar usuario'}
-        abierto={editando !== null}
-        alCerrar={() => setEditando(null)}
-      >
-        {editando === 'nuevo' && <NuevoUsuarioForm alTerminar={() => setEditando(null)} />}
-        {editando !== null && editando !== 'nuevo' && (
-          <EditarUsuarioForm
-            usuario={editando}
-            esUnoMismo={editando.id === sesion.data?.id}
-            alTerminar={() => setEditando(null)}
-          />
-        )}
-      </Dialogo>
+      {editando === 'nuevo' && <NuevoUsuario alTerminar={() => setEditando(null)} />}
+      {editando !== null && editando !== 'nuevo' && (
+        <EditarUsuario
+          usuario={editando}
+          esUnoMismo={editando.id === sesion.data?.id}
+          alTerminar={() => setEditando(null)}
+        />
+      )}
     </Pagina>
   );
 }
@@ -96,7 +91,7 @@ function SelectorDeRol(props: ComponentProps<typeof Selector>) {
   );
 }
 
-function NuevoUsuarioForm({ alTerminar }: { alTerminar: () => void }) {
+function NuevoUsuario({ alTerminar }: { alTerminar: () => void }) {
   const crear = useCrearUsuario();
   const formulario = useForm({
     resolver: zodResolver(crearUsuarioSchema),
@@ -114,22 +109,24 @@ function NuevoUsuarioForm({ alTerminar }: { alTerminar: () => void }) {
   });
 
   return (
-    <form onSubmit={enviar} className="flex flex-col gap-3" noValidate>
-      {errors.root?.message !== undefined && <Aviso>{errors.root.message}</Aviso>}
-      <Campo etiqueta="Nombre" error={errors.nombre?.message}>
-        {(id) => <Entrada id={id} {...formulario.register('nombre')} />}
-      </Campo>
-      <Campo etiqueta="Email" error={errors.email?.message}>
-        {(id) => <Entrada id={id} type="email" {...formulario.register('email')} />}
-      </Campo>
-      <Campo etiqueta="Contraseña" error={errors.password?.message}>
-        {(id) => <Entrada id={id} type="password" autoComplete="new-password" {...formulario.register('password')} />}
-      </Campo>
-      <Campo etiqueta="Rol" error={errors.rol?.message}>
-        {(id) => <SelectorDeRol id={id} {...formulario.register('rol')} />}
-      </Campo>
-      <BotonesDeFormulario enviando={isSubmitting} alCancelar={alTerminar} />
-    </form>
+    <Dialogo titulo="Nuevo usuario" abierto alCerrar={salvoMientrasGuarda(crear.isPending, alTerminar)}>
+      <form onSubmit={enviar} className="flex flex-col gap-3" noValidate>
+        {errors.root?.message !== undefined && <Aviso>{errors.root.message}</Aviso>}
+        <Campo etiqueta="Nombre" error={errors.nombre?.message}>
+          {(id) => <Entrada id={id} {...formulario.register('nombre')} />}
+        </Campo>
+        <Campo etiqueta="Email" error={errors.email?.message}>
+          {(id) => <Entrada id={id} type="email" {...formulario.register('email')} />}
+        </Campo>
+        <Campo etiqueta="Contraseña" error={errors.password?.message}>
+          {(id) => <Entrada id={id} type="password" autoComplete="new-password" {...formulario.register('password')} />}
+        </Campo>
+        <Campo etiqueta="Rol" error={errors.rol?.message}>
+          {(id) => <SelectorDeRol id={id} {...formulario.register('rol')} />}
+        </Campo>
+        <BotonesDeFormulario enviando={isSubmitting} alCancelar={alTerminar} />
+      </form>
+    </Dialogo>
   );
 }
 
@@ -139,7 +136,7 @@ const editarUsuarioSchema = z.object({
   password: z.union([z.literal(''), z.string().min(8, 'La contraseña debe tener al menos 8 caracteres')]),
 });
 
-function EditarUsuarioForm({
+function EditarUsuario({
   usuario,
   esUnoMismo,
   alTerminar,
@@ -168,29 +165,31 @@ function EditarUsuarioForm({
   });
 
   return (
-    <form onSubmit={enviar} className="flex flex-col gap-3" noValidate>
-      {errors.root?.message !== undefined && <Aviso>{errors.root.message}</Aviso>}
-      <p className="text-tenue">{usuario.email}</p>
-      <Campo etiqueta="Nombre" error={errors.nombre?.message}>
-        {(id) => <Entrada id={id} {...formulario.register('nombre')} />}
-      </Campo>
-      {!esUnoMismo && (
-        <Campo etiqueta="Rol" error={errors.rol?.message}>
-          {(id) => <SelectorDeRol id={id} {...formulario.register('rol')} />}
+    <Dialogo titulo="Editar usuario" abierto alCerrar={salvoMientrasGuarda(actualizar.isPending, alTerminar)}>
+      <form onSubmit={enviar} className="flex flex-col gap-3" noValidate>
+        {errors.root?.message !== undefined && <Aviso>{errors.root.message}</Aviso>}
+        <p className="text-tenue">{usuario.email}</p>
+        <Campo etiqueta="Nombre" error={errors.nombre?.message}>
+          {(id) => <Entrada id={id} {...formulario.register('nombre')} />}
         </Campo>
-      )}
-      <Campo etiqueta="Contraseña nueva (opcional)" error={errors.password?.message}>
-        {(id) => <Entrada id={id} type="password" autoComplete="new-password" {...formulario.register('password')} />}
-      </Campo>
-      <BotonesDeFormulario enviando={isSubmitting} alCancelar={alTerminar} />
-    </form>
+        {!esUnoMismo && (
+          <Campo etiqueta="Rol" error={errors.rol?.message}>
+            {(id) => <SelectorDeRol id={id} {...formulario.register('rol')} />}
+          </Campo>
+        )}
+        <Campo etiqueta="Contraseña nueva (opcional)" error={errors.password?.message}>
+          {(id) => <Entrada id={id} type="password" autoComplete="new-password" {...formulario.register('password')} />}
+        </Campo>
+        <BotonesDeFormulario enviando={isSubmitting} alCancelar={alTerminar} />
+      </form>
+    </Dialogo>
   );
 }
 
 function BotonesDeFormulario({ enviando, alCancelar }: { enviando: boolean; alCancelar: () => void }) {
   return (
     <div className="flex justify-end gap-2">
-      <Boton variante="secundario" onClick={alCancelar}>
+      <Boton variante="secundario" disabled={enviando} onClick={alCancelar}>
         Cancelar
       </Boton>
       <Boton type="submit" disabled={enviando}>
