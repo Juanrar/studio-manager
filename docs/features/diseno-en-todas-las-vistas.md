@@ -31,19 +31,32 @@ El tema claro cambió los colores de toda la app, pero solo Alumnos y Profesores
 
 Todo en `components/ui`, `components/Layout.tsx`, `index.css` y `lib/`. Se hace antes que las demás. Las pantallas solo cambian lo necesario para seguir andando.
 
-- [ ] **Movimiento:** la curva y las duraciones en variables de `index.css`; las reglas de `prefers-reduced-motion` en un solo lugar.
-- [ ] **Respuesta al apretar** en `BotonIcono`, opciones del menú, pestañas y filas con enlace, igual que en `Boton`.
-- [ ] **Teléfono:** `Boton`, `BotonIcono`, `Entrada`, `Selector`, `Casilla`, `Pestanas` y `CeldaDeAcciones` llegan a 40 px, y los campos a 16 px, desde el componente. Se sacan los arreglos sueltos que lo hacían por pantalla.
-- [ ] **`Tabla` en el teléfono:** una opción que muestra cada fila como un renglón de lista: el primer dato como título, los demás debajo con su etiqueta cuando no se entienden solos, y las acciones a la vista. Sigue siendo una tabla para un lector de pantalla y para los tests (`row`, `cell`, `columnheader`). Queda aplicada en Usuarios como ejemplo.
-- [ ] **`Pagina`:** en el teléfono "Volver" es solo la flecha, con su nombre accesible, en la misma línea del título; el título entra sin partirse en palabras comunes.
-- [ ] **`Segmentado`:** el control Día/Semana/Mes de la grilla pasa a `components/ui`, con teclado.
-- [ ] **`Vacio`** para listas sin datos, y `Cargando` que no salte ni parpadee en cargas cortas.
-- [ ] **`Interruptor`** en lugar de `Casilla` para los filtros "Mostrar…" de Packs, Horarios y la ficha del profesor.
-- [ ] **`Dialogo`:** en el teléfono sale desde abajo y ocupa el ancho; si el contenido no entra, se desplaza adentro con el título y los botones a mano. El fondo aparece con una transición corta.
-- [ ] **`Ventana`:** encierra el foco como `Dialogo`, también con un `Dialogo` encima. Después de anular un pago el foco queda en la ficha.
-- [ ] **`Flotante`:** crece desde donde se abrió y entra entero a 390 px.
-- [ ] `prefers-contrast: more` marca los bordes de superficies y campos.
-- [ ] Sección "Piezas" en `docs/arquitectura frontend.md`: qué pieza se usa para qué, con un ejemplo de cada una nueva.
+- [x] **Movimiento:** la curva y las duraciones en variables de `index.css`; las reglas de `prefers-reduced-motion` en un solo lugar.
+- [x] **Respuesta al apretar** en `BotonIcono`, opciones del menú, pestañas y filas con enlace, igual que en `Boton`.
+- [x] **Teléfono:** `Boton`, `BotonIcono`, `Entrada`, `Selector`, `Casilla`, `Pestanas` y `CeldaDeAcciones` llegan a 40 px, y los campos a 16 px, desde el componente. Se sacan los arreglos sueltos que lo hacían por pantalla.
+- [x] **`Tabla` en el teléfono:** una opción que muestra cada fila como un renglón de lista: el primer dato como título, los demás debajo con su etiqueta cuando no se entienden solos, y las acciones a la vista. Sigue siendo una tabla para un lector de pantalla y para los tests (`row`, `cell`, `columnheader`). Queda aplicada en Usuarios como ejemplo.
+- [x] **`Pagina`:** en el teléfono "Volver" es solo la flecha, con su nombre accesible, en la misma línea del título; el título entra sin partirse en palabras comunes.
+- [x] **`Segmentado`:** el control Día/Semana/Mes de la grilla pasa a `components/ui`, con teclado.
+- [x] **`Vacio`** para listas sin datos, y `Cargando` que no salte ni parpadee en cargas cortas.
+- [x] **`Interruptor`** en lugar de `Casilla` para los filtros "Mostrar…" de Packs, Horarios y la ficha del profesor.
+- [x] **`Dialogo`:** en el teléfono sale desde abajo y ocupa el ancho; si el contenido no entra, se desplaza adentro con el título y los botones a mano. El fondo aparece con una transición corta.
+- [x] **`Ventana`:** encierra el foco como `Dialogo`, también con un `Dialogo` encima. Después de anular un pago el foco queda en la ficha.
+- [x] **`Flotante`:** crece desde donde se abrió y entra entero a 390 px.
+- [x] `prefers-contrast: more` marca los bordes de superficies y campos.
+- [x] Sección "Piezas" en `docs/arquitectura frontend.md`: qué pieza se usa para qué, con un ejemplo de cada una nueva.
+
+Decisiones al hacerla (2026-12-28):
+
+- Los 40 px salen de `max-md:min-h-10`. Así ganan a un `h-7` puesto por la pantalla.
+- En los renglones cada dato sigue en su celda y la fila es `flex`. `table`, `tbody` y la fila cambian de `display`, por eso llevan el rol explícito. En Chromium 390 el árbol de accesibilidad conserva tabla, filas, celdas y encabezados.
+- Las acciones de un renglón van siempre en su propia línea, para que estén en el mismo lugar en todas las pantallas.
+- Los botones de `Segmentado` siguen en el orden de Tab. Las flechas se suman; no reemplazan a Tab.
+- `PieDeDialogo` es nuevo. Los diálogos que ya existían lo usan, porque los botones quedan a la vista solo si el diálogo sabe cuáles son.
+- Un `Dialogo` que releva a otro, como los pasos de `EditarClase`, no vuelve a entrar. Sin eso, en el teléfono la hoja baja y sube en cada paso.
+- `index.html` pide `interactive-widget=resizes-content`, para que en Android el teclado achique la página y `dvh` lo tenga en cuenta. iOS lo ignora: ahí no se probó con un teclado real.
+- Con `prefers-reduced-motion` el diálogo aparece sin moverse y el velo conserva su fundido.
+- `Casilla` se quedó sin usos. Se conserva para una casilla de formulario.
+- `Vacio` todavía no se usa en ninguna pantalla: lo aplica cada tarea con su texto.
 
 ## Tareas 2 a 8: las vistas
 

@@ -161,6 +161,20 @@ body {
   transition: opacity 300ms ease, transform 300ms ease;
 }
 
+/* Con más contraste, las superficies y los campos muestran su borde. */
+@media (prefers-contrast: more) {
+  :root {
+    --color-borde: #8e8e93;
+    --color-borde-fuerte: #5f5f65;
+  }
+
+  .shadow-superficie:not(:focus-visible),
+  [role='dialog'],
+  input[type='search']:not(:focus) {
+    outline: 1px solid var(--color-borde-fuerte);
+  }
+}
+
 /* Único lugar para prefers-reduced-motion: se conservan los fundidos y no hay desplazamientos. */
 @media (prefers-reduced-motion: reduce) {
   :root {
