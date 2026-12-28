@@ -53,30 +53,34 @@ function Ficha({ datos, alCerrar }: { datos: FichaDeAlumno; alCerrar: () => void
     <div className="flex items-center gap-3.5">
       <Avatar nombre={datos.nombre} grande />
       <div className="min-w-0 flex-1">
-        <h2 className="truncate text-lg font-semibold">{nombre}</h2>
+        <h2 className="text-lg font-semibold break-words md:truncate">{nombre}</h2>
         <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
           <EstadoDelAlumno activo={datos.activo} estadoPack={datos.estadoPack} />
           {datos.pagoActual !== null && <Insignia tono="violeta">{datos.pagoActual.pack}</Insignia>}
           <span className="text-xs text-apagado">En el estudio desde {formatearFecha(datos.alta)}</span>
         </div>
       </div>
-      <RegistrarPago alumnoId={datos.id} />
     </div>
   );
 
   return (
-    <Ventana etiqueta={`Ficha de ${nombre}`} alCerrar={alCerrar} encabezado={encabezado}>
-      <Pestanas pestanas={PESTANAS} activa={pestana} alCambiar={setPestana}>
+    <Ventana
+      etiqueta={`Ficha de ${nombre}`}
+      alCerrar={alCerrar}
+      encabezado={encabezado}
+      accion={<RegistrarPago alumnoId={datos.id} />}
+    >
+      <Pestanas pestanas={PESTANAS} activa={pestana} alCambiar={setPestana} repartidas>
         <div className="relative">
-          <div className={pestana === 'resumen' ? '' : 'invisible'} aria-hidden={pestana !== 'resumen'} inert={pestana !== 'resumen'}>
+          <div className={pestana === 'resumen' ? '' : 'invisible max-md:hidden'} aria-hidden={pestana !== 'resumen'} inert={pestana !== 'resumen'}>
             <ResumenDelAlumno datos={datos} />
           </div>
           {pestana !== 'resumen' && (
-            <div role="group" aria-label={PESTANAS.find((p) => p.id === pestana)?.texto} className="absolute inset-0 overflow-auto">
+            <div role="group" aria-label={PESTANAS.find((p) => p.id === pestana)?.texto} className="md:absolute md:inset-0 md:overflow-auto">
               {pestana === 'actividad' && <Actividad alumnoId={datos.id} />}
               {pestana === 'datos' && <DatosDelAlumno datos={datos} />}
               {pestana === 'pagos' && (
-                <div className="px-6 py-4">
+                <div className="px-4 py-4 max-md:[&_tbody_button]:h-10 md:px-6">
                   <PagosDelAlumno alumnoId={datos.id} />
                 </div>
               )}
@@ -111,7 +115,7 @@ function Actividad({ alumnoId }: { alumnoId: number }) {
     meses.set(mes, [...(meses.get(mes) ?? []), hecho]);
   }
   return (
-    <div className="px-6 pb-6">
+    <div className="px-4 pb-6 md:px-6">
       {[...meses].map(([mes, hechos]) => (
         <MesDeActividad key={mes} mes={mes} hechos={hechos} />
       ))}

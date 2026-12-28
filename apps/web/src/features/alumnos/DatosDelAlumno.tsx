@@ -33,7 +33,7 @@ function BotonCopiar({ texto }: { texto: string }) {
   return (
     <Boton
       variante="secundario"
-      className="h-7 gap-1.5 px-2"
+      className="h-7 gap-1.5 px-2 max-md:h-10"
       onClick={() => {
         void navigator.clipboard.writeText(texto).then(() => setCopiado(true));
       }}
@@ -48,14 +48,14 @@ function BotonWhatsapp({ telefono }: { telefono: string }) {
   const enlace = enlaceDeWhatsapp(telefono);
   if (enlace === null) {
     return (
-      <Boton variante="secundario" className="h-7 gap-1.5 px-2" disabled title="Falta el código de área en el teléfono">
+      <Boton variante="secundario" className="h-7 gap-1.5 px-2 max-md:h-10" disabled title="Falta el código de área en el teléfono">
         <Icono nombre="whatsapp" className="size-3.5" />
         WhatsApp
       </Boton>
     );
   }
   return (
-    <a href={enlace} target="_blank" rel="noopener noreferrer" className={`${claseDeBoton('secundario')} h-7 gap-1.5 px-2`}>
+    <a href={enlace} target="_blank" rel="noopener noreferrer" className={`${claseDeBoton('secundario')} h-7 gap-1.5 px-2 max-md:h-10`}>
       <Icono nombre="whatsapp" className="size-3.5" />
       WhatsApp
     </a>
@@ -68,7 +68,7 @@ function FilaDeContacto({ icono, etiqueta, valor, accion }: { icono: 'telefono' 
       <Icono nombre={icono} className="size-4 flex-none text-apagado" />
       <div className="min-w-0 flex-1">
         <div className="text-xs text-apagado">{etiqueta}</div>
-        <div className="truncate">{valor ?? <span className="text-apagado">Vacío</span>}</div>
+        <div className="truncate max-md:break-words max-md:whitespace-normal">{valor ?? <span className="text-apagado">Vacío</span>}</div>
       </div>
       {valor !== null && accion}
     </li>
@@ -83,12 +83,12 @@ export function DatosDelAlumno({ datos }: { datos: FichaDeAlumno }) {
   const idNotas = useId();
 
   return (
-    <div className="grid grid-cols-2 gap-8 p-6">
-      <div>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 p-4 md:grid-cols-2 md:gap-8 md:p-6">
+      <div className="min-w-0">
         <section aria-labelledby={idContacto}>
           <div className="mb-2.5 flex items-center justify-between [&>h3]:mb-0">
             <Titulo id={idContacto}>Contacto</Titulo>
-            <Boton variante="secundario" onClick={() => setEditando(true)}>
+            <Boton variante="secundario" className="max-md:h-10" onClick={() => setEditando(true)}>
               Editar
             </Boton>
           </div>
@@ -110,7 +110,7 @@ export function DatosDelAlumno({ datos }: { datos: FichaDeAlumno }) {
 
         <section aria-labelledby={idIdentidad} className="mt-6">
           <Titulo id={idIdentidad}>Identidad</Titulo>
-          <dl className="grid grid-cols-3 gap-4">
+          <dl className="grid grid-cols-2 gap-4 md:grid-cols-3">
             <Dato etiqueta="DNI" valor={datos.dni} />
             <Dato
               etiqueta="Nacimiento"
@@ -121,7 +121,7 @@ export function DatosDelAlumno({ datos }: { datos: FichaDeAlumno }) {
         </section>
       </div>
 
-      <div className="flex flex-col gap-6">
+      <div className="flex min-w-0 flex-col gap-6">
         <section aria-labelledby={idEmergencia}>
           <Titulo id={idEmergencia}>En caso de emergencia</Titulo>
           <div className="flex items-start gap-3 rounded-md border border-amber-500/40 bg-amber-500/10 p-3">
@@ -133,7 +133,7 @@ export function DatosDelAlumno({ datos }: { datos: FichaDeAlumno }) {
         </section>
         <section aria-labelledby={idNotas} className="flex flex-1 flex-col">
           <Titulo id={idNotas}>Notas</Titulo>
-          <div className="min-h-24 flex-1 rounded-md border border-borde p-3 whitespace-pre-wrap">
+          <div className="min-h-24 flex-1 rounded-md border border-borde p-3 break-words whitespace-pre-wrap">
             {datos.notas ?? <span className="text-apagado">Sin notas.</span>}
           </div>
         </section>
