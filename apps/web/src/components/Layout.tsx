@@ -86,7 +86,6 @@ export function Layout({ usuario, children }: { usuario: UsuarioPublico; childre
           etiqueta="Abrir menú"
           aria-expanded={menu.abierto}
           aria-controls={idMenu}
-          className="size-10"
           onClick={menu.abrir}
         />
         <Marca />
@@ -96,7 +95,7 @@ export function Layout({ usuario, children }: { usuario: UsuarioPublico; childre
       )}
       <aside
         id={idMenu}
-        className={`fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] flex-col gap-1 overflow-y-auto bg-lateral px-2.5 py-3 duration-200 motion-reduce:transition-none md:visible md:static md:z-auto md:w-58 md:flex-none md:translate-x-0 md:pt-4 md:transition-none ${
+        className={`fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] flex-col gap-1 overflow-y-auto bg-lateral px-2.5 py-3 duration-200 md:visible md:static md:z-auto md:w-58 md:flex-none md:translate-x-0 md:pt-4 md:transition-none ${
           menu.abierto ? 'visible translate-x-0 shadow-2xl shadow-black/20 transition-[translate]' : 'invisible -translate-x-full transition-[translate,visibility]'
         }`}
       >
@@ -106,7 +105,7 @@ export function Layout({ usuario, children }: { usuario: UsuarioPublico; childre
             ref={menu.botonCerrar}
             icono="cerrar"
             etiqueta="Cerrar menú"
-            className="size-10 md:hidden"
+            className="md:hidden"
             onClick={menu.cerrar}
           />
         </div>
@@ -120,7 +119,7 @@ export function Layout({ usuario, children }: { usuario: UsuarioPublico; childre
                   to={opcion.ruta}
                   onClick={menu.cerrar}
                   className={({ isActive }) =>
-                    `flex h-11 flex-none items-center gap-2.5 rounded-[7px] px-2 md:h-8 ${enfoque} ${isActive ? 'bg-acento font-medium text-white' : 'hover:bg-black/5 active:bg-black/8'}`
+                    `se-aprieta flex h-11 flex-none items-center gap-2.5 rounded-[7px] px-2 md:h-8 ${enfoque} ${isActive ? 'bg-acento font-medium text-white' : 'hover:bg-black/5 active:bg-black/8'}`
                   }
                 >
                   <span

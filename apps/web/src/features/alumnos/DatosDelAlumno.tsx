@@ -33,7 +33,7 @@ function BotonCopiar({ texto }: { texto: string }) {
   return (
     <Boton
       variante="secundario"
-      className="h-7 gap-1.5 px-2 max-md:h-10"
+      className="h-7 gap-1.5 px-2"
       onClick={() => {
         void navigator.clipboard.writeText(texto).then(() => setCopiado(true));
       }}
@@ -48,14 +48,14 @@ function BotonWhatsapp({ telefono }: { telefono: string }) {
   const enlace = enlaceDeWhatsapp(telefono);
   if (enlace === null) {
     return (
-      <Boton variante="secundario" className="h-7 gap-1.5 px-2 max-md:h-10" disabled title="Falta el código de área en el teléfono">
+      <Boton variante="secundario" className="h-7 gap-1.5 px-2" disabled title="Falta el código de área en el teléfono">
         <Icono nombre="whatsapp" className="size-3.5" />
         WhatsApp
       </Boton>
     );
   }
   return (
-    <a href={enlace} target="_blank" rel="noopener noreferrer" className={`${claseDeBoton('secundario')} h-7 gap-1.5 px-2 max-md:h-10`}>
+    <a href={enlace} target="_blank" rel="noopener noreferrer" className={`${claseDeBoton('secundario')} h-7 gap-1.5 px-2`}>
       <Icono nombre="whatsapp" className="size-3.5" />
       WhatsApp
     </a>
@@ -88,7 +88,7 @@ export function DatosDelAlumno({ datos }: { datos: FichaDeAlumno }) {
         <section aria-labelledby={idContacto}>
           <div className="mb-2.5 flex items-center justify-between [&>h3]:mb-0">
             <Titulo id={idContacto}>Contacto</Titulo>
-            <Boton variante="secundario" className="max-md:h-10" onClick={() => setEditando(true)}>
+            <Boton variante="secundario" onClick={() => setEditando(true)}>
               Editar
             </Boton>
           </div>

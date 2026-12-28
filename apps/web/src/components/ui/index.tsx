@@ -34,7 +34,7 @@ export const superficie = 'rounded-xl bg-panel shadow-superficie';
 export const enfoque = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acento';
 
 export function claseDeBoton(variante: VarianteBoton = 'primario') {
-  return `inline-flex h-8 items-center gap-1.5 rounded-lg px-3 font-medium whitespace-nowrap transition-[scale,filter,background-color] duration-100 ease-out motion-safe:not-disabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 ${enfoque} ${estilosBoton[variante]}`;
+  return `se-aprieta inline-flex h-8 items-center gap-1.5 rounded-lg px-3 font-medium whitespace-nowrap max-md:min-h-10 disabled:cursor-not-allowed disabled:opacity-50 ${enfoque} ${estilosBoton[variante]}`;
 }
 
 export function Boton({
@@ -57,7 +57,7 @@ export function BotonIcono({
       type="button"
       aria-label={etiqueta}
       title={etiqueta}
-      className={`grid size-8 flex-none place-items-center rounded-lg text-tenue hover:bg-resalte hover:text-texto ${enfoque} ${className}`}
+      className={`se-aprieta grid size-8 flex-none place-items-center rounded-lg text-tenue hover:bg-resalte hover:text-texto not-disabled:active:bg-resalte not-disabled:active:text-texto max-md:min-h-10 max-md:min-w-10 ${enfoque} ${className}`}
       {...props}
     >
       <Icono nombre={icono} />
@@ -66,7 +66,7 @@ export function BotonIcono({
 }
 
 const estiloEntrada =
-  'w-full rounded-lg border border-borde-fuerte bg-panel px-2.5 py-1.5 text-texto placeholder:text-apagado focus:border-acento focus:outline-none focus:ring-1 focus:ring-acento';
+  'w-full rounded-lg border border-borde-fuerte bg-panel px-2.5 py-1.5 text-texto placeholder:text-apagado focus:border-acento focus:outline-none focus:ring-1 focus:ring-acento max-md:min-h-10 max-md:text-base';
 
 export function Campo({
   etiqueta,
@@ -118,7 +118,7 @@ export function Casilla({
   ...props
 }: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & { etiqueta: string }) {
   return (
-    <label className="flex items-center gap-2 text-tenue">
+    <label className="flex items-center gap-2 text-tenue max-md:min-h-10">
       <input type="checkbox" {...props} />
       {etiqueta}
     </label>
@@ -307,14 +307,14 @@ export function Pagina({
 }) {
   return (
     <section className="flex min-h-0 flex-1 flex-col">
-      <header className="relative flex flex-none flex-wrap items-center gap-x-4 gap-y-2 px-4 pt-3 pb-2 md:px-6 md:pt-4.5">
+      <header className="relative flex flex-none flex-wrap items-center gap-x-4 gap-y-2 px-4 pt-3 pb-2 max-md:gap-x-2 md:px-6 md:pt-4.5">
         {volverA !== undefined && (
-          <Link to={volverA.ruta} className={claseDeBoton('secundario')}>
+          <Link to={volverA.ruta} className={`${claseDeBoton('secundario')} max-md:w-10 max-md:justify-center max-md:px-0`}>
             <Icono nombre="anterior" />
-            {volverA.texto}
+            <span className="max-md:sr-only">{volverA.texto}</span>
           </Link>
         )}
-        <h1 className="min-w-0 flex-1 basis-44 text-[22px] leading-tight font-bold tracking-[-0.018em]">{titulo}</h1>
+        <h1 className="min-w-0 flex-1 basis-44 text-[22px] leading-tight font-bold tracking-[-0.018em] max-md:text-xl">{titulo}</h1>
         {hayAlgo(acciones) && <div className="ml-auto flex flex-wrap items-center gap-2">{acciones}</div>}
         {controles}
       </header>
@@ -360,12 +360,12 @@ export function Ventana({
     hayAlgo(accion) && (
       <div
         key="accion"
-        className="max-md:basis-full max-md:[&>button]:h-10 max-md:[&>button]:w-full max-md:[&>button]:justify-center md:-ml-0.5 md:flex md:items-center md:self-stretch"
+        className="max-md:basis-full max-md:[&>button]:w-full max-md:[&>button]:justify-center md:-ml-0.5 md:flex md:items-center md:self-stretch"
       >
         {accion}
       </div>
     ),
-    <BotonIcono key="cerrar" icono="cerrar" etiqueta="Cerrar" className="size-10 md:size-8" onClick={alCerrar} />,
+    <BotonIcono key="cerrar" icono="cerrar" etiqueta="Cerrar" onClick={alCerrar} />,
   ];
 
   return (
@@ -434,7 +434,7 @@ export function Pestanas<T extends string>({
               aria-controls={`${base}-panel`}
               tabIndex={elegida ? 0 : -1}
               onClick={() => alCambiar(pestana.id)}
-              className={`-mb-px flex items-center gap-1.5 border-b px-1.5 py-2.5 font-medium ${enfoque} ${repartidas ? 'max-md:flex-1 max-md:justify-center' : ''} ${elegida ? 'border-texto text-texto' : 'border-transparent text-apagado hover:text-texto'}`}
+              className={`se-aprieta -mb-px flex items-center gap-1.5 border-b px-1.5 py-2.5 font-medium not-disabled:active:text-texto max-md:min-h-10 ${enfoque} ${repartidas ? 'max-md:flex-1 max-md:justify-center' : ''} ${elegida ? 'border-texto text-texto' : 'border-transparent text-apagado hover:text-texto'}`}
             >
               <Icono nombre={pestana.icono} className={repartidas ? 'size-4 max-md:hidden' : 'size-4'} />
               {pestana.texto}

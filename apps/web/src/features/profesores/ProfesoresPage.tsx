@@ -67,7 +67,7 @@ export function ProfesoresPage() {
         />
       }
       acciones={
-        <Boton className="max-md:h-10" onClick={() => setCreando(true)}>
+        <Boton onClick={() => setCreando(true)}>
           Nuevo profesor
         </Boton>
       }

@@ -55,12 +55,12 @@ export function Interruptor({
   ...props
 }: Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'role' | 'className'> & { etiqueta: string }) {
   return (
-    <label className="flex min-h-8 cursor-pointer items-center gap-2 whitespace-nowrap text-tenue">
+    <label className="flex min-h-8 cursor-pointer items-center gap-2 whitespace-nowrap text-tenue max-md:min-h-10">
       {etiqueta}
       <input
         type="checkbox"
         role="switch"
-        className={`h-5 w-[34px] flex-none cursor-pointer appearance-none rounded-full bg-apagado/80 p-0.5 before:block before:size-4 before:rounded-full before:bg-white before:shadow-sm before:transition-transform before:duration-200 before:ease-out checked:bg-acento checked:before:translate-x-3.5 motion-reduce:before:transition-none ${enfoque}`}
+        className={`h-5 w-[34px] flex-none cursor-pointer appearance-none rounded-full bg-apagado/80 p-0.5 before:block before:size-4 before:rounded-full before:bg-white before:shadow-sm before:transition-transform before:duration-200 before:ease-out checked:bg-acento checked:before:translate-x-3.5 ${enfoque}`}
         {...props}
       />
     </label>
