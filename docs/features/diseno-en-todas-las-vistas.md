@@ -74,3 +74,30 @@ jsdom no calcula distribución: las medidas (desbordes, textos encimados, 40 px)
 - [ ] `pnpm test`, `pnpm typecheck` y `pnpm e2e` pasan con todo integrado.
 - [ ] `pnpm mirar` con todas las rutas del mapa a 1280 y a 390 px, como admin y como recepción, sin errores.
 - [ ] Una revisión final compara las capturas entre sí: mismos espacios, títulos, renglones y botones en todas.
+
+## Dónde quedó (2026-12-28)
+
+Nada de esto está integrado todavía en `feature/diseno-en-todas-las-vistas`. Cada parte está en su rama local, sin subir, y todas salen de `feature/diseno-piezas`.
+
+| Rama | Estado |
+|---|---|
+| `feature/diseno-piezas` (`0aac662`) | Tarea 1, revisada y corregida |
+| `feature/diseno-profesores` (`894fd0b`) | Tarea 5, aprobada |
+| `feature/diseno-alumnos` (`9664baa`) | Tarea 4, aprobada y corregida |
+| `feature/diseno-asistente` (`896d788`) | Tarea 8, corregida después de la revisión |
+| `feature/diseno-liquidaciones` (`8dbeef7`) | Tarea 7, corrección pedida: el sueldo grande se parte en dos líneas |
+| `feature/diseno-packs` (`34b9af3`) | Tarea 6, corrección pedida: el login queda en "Cargando…" si `/api/auth/yo` no responde |
+| `feature/diseno-agenda` (`43ffc7f`) | Tarea 2, revisión pedida, sin resultado |
+| `feature/diseno-grilla` (`6b81f7f`) | Tarea 3, revisión pedida, sin resultado |
+
+Falta, en este orden:
+
+1. Ver si Liquidaciones y Packs tienen un commit de corrección más nuevo, y cerrar las revisiones de Agenda y Grilla.
+2. Grilla: a 1280 px, dos clases superpuestas muestran solo la hora; tiene que volver el nombre.
+3. Integrar las ramas.
+4. `Tabla`: renglones según el ancho disponible, para que a 768 y 1024 px no queden botones fuera de la vista, y una opción para poner una sola acción al lado del título (asistencias).
+5. `prefers-contrast: more` para los bloques `bg-elevado`; `Insignia` que parta textos largos.
+6. Completar la tabla de tests con los tests nuevos de cada tarea, anotar por qué cambiaron las aserciones de la ficha del profesor y de Horarios, y actualizar la fila de `/grilla` en `docs/mapa-de-pantallas.md`.
+7. La verificación de abajo, el cierre en el índice y el PR.
+
+Problemas previos, para otra feature: el asistente puede crear dos veces si se sale y se vuelve mientras guarda, y no muestra el nivel en la propuesta; después de entrar siempre se abre la Agenda.
