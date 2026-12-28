@@ -1,11 +1,10 @@
-import { useState } from 'react';
 import { Icono } from '../../components/ui/index.tsx';
 import type { MensajeDelChat } from './ConversacionDelAsistente.tsx';
 import { DEGRADE } from './estilo.ts';
 import { TarjetaDeAltaDeProfesor } from './TarjetaDeAltaDeProfesor.tsx';
 import { TarjetaDePropuesta } from './TarjetaDePropuesta.tsx';
 
-const ENTRADA = 'animate-[aparecer_var(--duracion-entrada)_var(--ease-out)] motion-reduce:animate-none';
+const ENTRADA = 'animate-[aparecer_var(--duracion-entrada)_var(--ease-out)]';
 
 function AvatarDelAsistente() {
   return (
@@ -35,18 +34,22 @@ function Pensando() {
 
 export function ListaDeMensajes({
   mensajes,
+  yaEstaban,
   esperando,
   alCrearse,
 }: {
   mensajes: MensajeDelChat[];
+  yaEstaban: ReadonlySet<number>;
   esperando: boolean;
   alCrearse: (idDelMensaje: number, indice: number, enlace: string) => void;
 }) {
-  const [yaEstaban] = useState(() => new Set(mensajes.map((mensaje) => mensaje.id)));
   const entrada = (id: number) => (yaEstaban.has(id) ? '' : ENTRADA);
 
   return (
-    <div className="flex flex-col gap-6 py-6 text-[14px] [&_a]:scroll-mb-44 [&_button]:scroll-mb-44 [&_input]:scroll-mb-44">
+    <div
+      data-mensajes
+      className="flex flex-col gap-6 py-6 text-[14px] [&_[tabindex]]:scroll-mb-(--alto-del-pie) [&_a]:scroll-mb-(--alto-del-pie) [&_button]:scroll-mb-(--alto-del-pie) [&_input]:scroll-mb-(--alto-del-pie)"
+    >
       {mensajes.map((mensaje) =>
         mensaje.autor === 'usuario' ? (
           <div

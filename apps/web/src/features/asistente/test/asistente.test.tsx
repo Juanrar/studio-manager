@@ -362,6 +362,29 @@ describe('/asistente', () => {
     expect(caja.scrollTop).toBe(1500);
   });
 
+  it('con el foco en una tarjeta, una respuesta que llega no mueve la conversación', async () => {
+    const { control, manejador } = respuestaDemorada(() =>
+      HttpResponse.json({ historial: [], texto: RESPUESTA, propuestas: [] }),
+    );
+    asistenteQuePropone(ALTA);
+    conSesion(ADMIN);
+    const { usuario } = renderizarEn('/asistente');
+    const campo = await screen.findByLabelText('Mensaje para el asistente');
+    const caja = medidasDelScroll(campo);
+    await usuario.type(campo, 'Sumá a Lucía{Enter}');
+    await screen.findByText('Te propongo esto.');
+    servidor.use(http.post('/api/asistente/mensajes', manejador));
+    await usuario.type(campo, `${PREGUNTA}{Enter}`);
+    await waitFor(() => expect(control.pedidos).toBe(1));
+    await usuario.click(screen.getByLabelText('DNI'));
+
+    caja.scrollHeight = 1500;
+    control.responder();
+
+    await screen.findByText(RESPUESTA);
+    expect(caja.scrollTop).toBe(1000);
+  });
+
   it('mientras espera deshabilita Enviar y muestra "Pensando..."', async () => {
     let responder: () => void = () => {};
     servidor.use(
@@ -581,6 +604,8 @@ describe('/asistente', () => {
       expect(within(within(tarjeta).getByRole('group', { name: 'Martes 13' })).getByLabelText(nombreDeLaClase)).toBeInTheDocument();
       expect(within(within(tarjeta).getByRole('group', { name: 'Jueves 15' })).getByLabelText(nombreDeLaClase)).toBeInTheDocument();
       expect(within(tarjeta).getByText('Estos datos no pasan por el asistente.')).toBeInTheDocument();
+      const semana = within(tarjeta).getByRole('group', { name: 'Semana con las clases' });
+      expect(within(semana).getByRole('group', { name: 'Martes 13' })).toBeInTheDocument();
     });
 
     it('la tarjeta lista cada clase del alta en un renglón con el día y las horas', async () => {
@@ -744,6 +769,22 @@ describe('/asistente', () => {
       expect(await within(tarjeta).findByText('Creada')).toBeInTheDocument();
       expect(within(tarjeta).queryByRole('button', { name: 'Crear' })).not.toBeInTheDocument();
       expect(control.pedidos).toBe(1);
+    });
+
+    it('el primer mensaje entra con fundido y los que ya estaban al volver no', async () => {
+      asistenteQueResponde([]);
+      conAgendaVacia();
+      conSesion(RECEPCION);
+      const { usuario } = renderizarEn('/asistente');
+      await usuario.type(await screen.findByLabelText('Mensaje para el asistente'), `${PREGUNTA}{Enter}`);
+      await screen.findByText(RESPUESTA);
+      const conFundido = () => screen.getByText(PREGUNTA).className.includes('aparecer');
+      expect(conFundido()).toBe(true);
+
+      await irALaAgendaYVolver(usuario);
+
+      expect(await screen.findByText(PREGUNTA)).toBeInTheDocument();
+      expect(conFundido()).toBe(false);
     });
 
     it('cerrar sesión borra la conversación', async () => {

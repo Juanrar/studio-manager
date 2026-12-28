@@ -9,7 +9,7 @@ function Renglon({ icono, children }: { icono: NombreIcono; children: string }) 
   return (
     <li className="flex items-center gap-2.5 py-2">
       <Icono nombre={icono} className="size-4 flex-none text-apagado" />
-      <span className="min-w-0 wrap-anywhere tabular-nums">{children}</span>
+      <span className="min-w-0 wrap-anywhere tabular-nums first-letter:uppercase">{children}</span>
     </li>
   );
 }

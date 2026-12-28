@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { crearProfesorSchema, hoyEnEstudio, type AltaDeProfesorInput } from '@studio/shared';
-import { Avatar, Aviso, Boton, Campo, Entrada, Insignia, claseDeBoton, superficie } from '../../components/ui/index.tsx';
+import { Avatar, Aviso, Boton, Campo, Entrada, Insignia, claseDeBoton, enfoque, superficie } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
 import { formatearPorcentaje, nombreDelDia } from '../../lib/formato.ts';
 import { VistaDeSemana } from '../grilla/VistaDeSemana.tsx';
@@ -77,7 +77,7 @@ export function TarjetaDeAltaDeProfesor({
           </li>
         ))}
       </ul>
-      <div className="overflow-x-auto">
+      <div role="group" aria-label="Semana con las clases" tabIndex={0} className={`overflow-x-auto ${enfoque}`}>
         <div className="min-w-[34rem]">
           <VistaDeSemana fechas={fechasDeLaSemana(hoy)} clases={clases} hoy={hoy} incrustada={rangoDeHoras(clases)} />
         </div>

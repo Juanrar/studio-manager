@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { CONVERSACION_LARGA } from '@studio/shared';
 import { Aviso, Boton, Pagina } from '../../components/ui/index.tsx';
 import { ErrorDeApi, mensajeDeError } from '../../lib/api.ts';
@@ -19,7 +19,8 @@ export function AsistentePage() {
   const vacia = mensajes.length === 0 && !esperando;
   const conversacionLarga = error instanceof ErrorDeApi && error.codigo === CONVERSACION_LARGA;
 
-  const contenido = useSeguirElFinal(mensajes, esperando, error);
+  const { contenido, pie } = useSeguirElFinal(mensajes, esperando, error);
+  const [yaEstaban] = useState(() => new Set(mensajes.map((mensaje) => mensaje.id)));
 
   function enviar() {
     conversacion.enviar();
@@ -63,10 +64,10 @@ export function AsistentePage() {
             <Saludo nombre={nombre} />
           ) : (
             <div className="flex flex-1 flex-col justify-end">
-              <ListaDeMensajes mensajes={mensajes} esperando={esperando} alCrearse={conversacion.marcarCreada} />
+              <ListaDeMensajes mensajes={mensajes} yaEstaban={yaEstaban} esperando={esperando} alCrearse={conversacion.marcarCreada} />
             </div>
           )}
-          <div className={vacia ? 'flex flex-col gap-6' : 'sticky -bottom-6 -mb-6 flex flex-col gap-2 bg-fondo pt-3 pb-6'}>
+          <div ref={pie} className={vacia ? 'flex flex-col gap-6' : 'sticky -bottom-6 -mb-6 flex flex-col gap-2 bg-fondo pt-3 pb-6'}>
             {!vacia && aviso}
             {caja(vacia)}
             {vacia && aviso}
