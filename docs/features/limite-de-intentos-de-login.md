@@ -1,6 +1,6 @@
 # Límite de intentos de login
 
-**Estado:** en curso  
+**Estado:** lista  
 **Depende de:** autenticacion, sesion-y-usuarios  
 **Listo cuando:** `pnpm test` y `pnpm typecheck` pasan, y después de 10 intentos fallidos con un email el siguiente responde 429 hasta que pasan 15 minutos.
 

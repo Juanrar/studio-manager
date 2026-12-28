@@ -45,9 +45,9 @@ Estado de cada feature de Studio Manager. Este archivo es la fuente de verdad de
 | 41 | [Gráficos animados en el resumen de liquidaciones](graficos-del-resumen.md) | lista | 38 |
 | 42 | [Editar la clase desde un menú](editar-clase.md) | lista | 40 |
 | 53 | [Tema claro](tema-claro.md) | lista | 18, 19, 39 |
-| 54 | [Ficha del alumno en el teléfono](ficha-del-alumno-en-el-telefono.md) | en curso | 32, 53 |
-| 55 | [Límite de intentos de login](limite-de-intentos-de-login.md) | en curso | 4, 47 |
-| 56 | [Diálogos que se cierran mientras guardan](dialogos-mientras-guardan.md) | en curso | 51 |
+| 54 | [Ficha del alumno en el teléfono](ficha-del-alumno-en-el-telefono.md) | lista | 32, 53 |
+| 55 | [Límite de intentos de login](limite-de-intentos-de-login.md) | lista | 4, 47 |
+| 56 | [Diálogos que se cierran mientras guardan](dialogos-mientras-guardan.md) | lista | 51 |
 
 ## Grilla semanal
 
@@ -105,6 +105,7 @@ Salen de la revisión de errores con subagentes del 2026-12-14: 42 errores confi
 Una línea por sesión, la más reciente arriba. Sirve para retomar el trabajo sin releer todo el repositorio.
 
 | 2026-11-12 | Ficha del alumno | Ajuste de diseño pedido por el estudio. El cuerpo de la ventana ya no cambia de tamaño al pasar de pestaña: el Resumen queda montado (oculto) y fija el tamaño, sin scroll, y Actividad, Datos y Pagos se apoyan encima con scroll propio. La pestaña Datos se rehízo (DatosDelAlumno.tsx) tras probar tres prototipos: contacto con "Escribir", identidad con edad, emergencia en recuadro ámbar y notas; sin pack, sin botón de llamar. Pendiente: mirarlo en Chromium con datos reales |
+| 2026-12-28 | 54, 55 y 56. Ficha en el teléfono, límite de login y diálogos mientras guardan | Listas, en `feature/arreglos-de-la-bitacora`, con un subagente por feature a la vez, cada uno en su worktree, y una revisión de cada una. La ficha del alumno se lee entera a 390 px y a 1280 no cambia con datos comunes. El login responde 429 después de 10 fallos con un email en 15 minutos; la cuenta es por email y en memoria. Ningún diálogo se cierra mientras guarda, el foco no sale de `Dialogo` y vuelve a quien lo abrió. Sorpresas: la primera versión del límite guardaba emails sin largo máximo y se podía agotar la memoria de la API (ahora 254 caracteres); en Usuarios, Packs y Horarios la respuesta de un guardado viejo cerraba el diálogo siguiente, y en Usuarios se podían escribir los datos de una persona sobre otra. "Tocar una clase en la grilla de recepción" ya estaba hecho en la feature 36. Quedó afuera: `Ventana` no encierra el foco, y después de anular un pago el foco va al menú de atrás; un guardado que nunca vuelve deja el diálogo trabado; guardar "Nueva clase" sin profesor muestra el mensaje en inglés de Zod. Hooks 28, shared 76, API 402, web 511, e2e 3 |
 
 | Fecha | Feature | Qué pasó |
 |---|---|---|

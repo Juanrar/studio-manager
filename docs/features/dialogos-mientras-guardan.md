@@ -1,6 +1,6 @@
 # Diálogos que se cierran mientras guardan
 
-**Estado:** en curso  
+**Estado:** lista  
 **Depende de:** formularios-y-dialogos  
 **Listo cuando:** `pnpm test` y `pnpm typecheck` pasan, y ningún diálogo de la app se puede cerrar con un guardado en curso.
 

@@ -1,6 +1,6 @@
 # Ficha del alumno en el teléfono
 
-**Estado:** en curso  
+**Estado:** lista  
 **Depende de:** resumen-del-alumno, menu-lateral-en-el-telefono, tema-claro  
 **Listo cuando:** `pnpm test` y `pnpm typecheck` pasan, y a 390 px la ficha del alumno se lee entera, sin columnas encimadas ni desplazamiento horizontal de la ventana.
 
