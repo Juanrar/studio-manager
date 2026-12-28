@@ -67,6 +67,15 @@ body {
   @apply bg-fondo font-sans text-sm text-texto antialiased;
 }
 
+@keyframes aparecer {
+  from { opacity: 0; }
+}
+
+/* El velo de un diálogo o de la ventana. */
+.fondo-entrando::before {
+  animation: aparecer var(--duracion-fondo) var(--ease-out);
+}
+
 @keyframes dialogo-entrar {
   from { opacity: 0; transform: scale(0.97); }
 }
@@ -84,6 +93,25 @@ body {
 
 .dialogo-entrando {
   animation: dialogo-entrar var(--duracion-entrada) var(--ease-out);
+}
+
+/* En el teléfono el diálogo sale desde abajo. */
+@keyframes hoja-entrar {
+  from { translate: 0 100%; }
+}
+
+@media (width < 48rem) {
+  .hoja-entrando {
+    animation: hoja-entrar var(--duracion-hoja) var(--ease-out);
+  }
+}
+
+@keyframes flotante-entrar {
+  from { opacity: 0; scale: 0.96; }
+}
+
+.flotante-entrando {
+  animation: flotante-entrar var(--duracion-fondo) var(--ease-out);
 }
 
 @keyframes grafico-crecer {
@@ -146,6 +174,8 @@ body {
   }
 
   .dialogo-entrando,
+  .hoja-entrando,
+  .flotante-entrando,
   .grafico-barra,
   .grafico-trazo,
   .grafico-barrido,

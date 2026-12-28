@@ -21,6 +21,7 @@ import {
   Insignia,
   Pagina,
   Tabla,
+  PieDeDialogo,
   salvoMientrasGuarda,
 } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
@@ -167,14 +168,14 @@ function PackForm({
           />
         )}
       </Campo>
-      <div className="flex justify-end gap-2">
+      <PieDeDialogo>
         <Boton variante="secundario" disabled={isSubmitting} onClick={alCancelar}>
           Cancelar
         </Boton>
         <Boton type="submit" disabled={isSubmitting}>
           Guardar
         </Boton>
-      </div>
+      </PieDeDialogo>
     </form>
   );
 }

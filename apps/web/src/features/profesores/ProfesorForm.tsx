@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { crearProfesorSchema, porcentajeBpSchema, type Profesor } from '@studio/shared';
-import { Aviso, Boton, Campo, Dialogo, Entrada, salvoMientrasGuarda } from '../../components/ui/index.tsx';
+import { Aviso, Boton, Campo, Dialogo, Entrada, salvoMientrasGuarda, PieDeDialogo } from '../../components/ui/index.tsx';
 import { textoAPorcentajeBp } from '../../lib/formato.ts';
 import { mostrarErrorDeApi } from '../../lib/formularios.ts';
 import { useActualizarProfesor, useCrearProfesor } from './api.ts';
@@ -114,13 +114,13 @@ export function EditarProfesor({ profesor, alTerminar }: { profesor: Profesor; a
 
 function BotonesDeFormulario({ enviando, alCancelar }: { enviando: boolean; alCancelar: () => void }) {
   return (
-    <div className="flex justify-end gap-2">
+    <PieDeDialogo>
       <Boton variante="secundario" disabled={enviando} onClick={alCancelar}>
         Cancelar
       </Boton>
       <Boton type="submit" disabled={enviando}>
         Guardar
       </Boton>
-    </div>
+    </PieDeDialogo>
   );
 }

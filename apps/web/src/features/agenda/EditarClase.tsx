@@ -18,6 +18,7 @@ import {
   Icono,
   Insignia,
   enfoque,
+  PieDeDialogo,
   salvoMientrasGuarda,
   type NombreIcono,
 } from '../../components/ui/index.tsx';
@@ -284,11 +285,11 @@ function ElegirProfesor({
           </ul>
         )}
         {ocultos > 0 && <p className="text-apagado">Y {ocultos} más: buscalos por nombre.</p>}
-        <div className="flex justify-end">
+        <PieDeDialogo>
           <Boton variante="secundario" onClick={alCerrar}>
             Cancelar
           </Boton>
-        </div>
+        </PieDeDialogo>
       </div>
     </Dialogo>
   );
@@ -328,7 +329,7 @@ function ConfirmarCambioDeProfesor({
             : `Las asistencias de este día se le liquidan a ${nombreDe(elegido)}. Las otras semanas siguen con ${nombreDe(titular)}.`}
         </p>
         {actualizar.isError && <Aviso>{mensajeDeError(actualizar.error)}</Aviso>}
-        <div className="flex justify-end gap-2">
+        <PieDeDialogo>
           <Boton variante="secundario" disabled={actualizar.isPending} onClick={alVolver}>
             Volver
           </Boton>
@@ -338,7 +339,7 @@ function ConfirmarCambioDeProfesor({
           >
             {vuelveAlTitular ? 'Volver al titular' : 'Confirmar suplencia'}
           </Boton>
-        </div>
+        </PieDeDialogo>
       </div>
     </Dialogo>
   );
@@ -351,7 +352,7 @@ function ConfirmarCancelacion({ clase, alCerrar }: { clase: Clase; alCerrar: () 
       <div className="flex flex-col gap-4">
         <ResumenDeLaClase clase={clase} />
         {actualizar.isError && <Aviso>{mensajeDeError(actualizar.error)}</Aviso>}
-        <div className="flex justify-end gap-2">
+        <PieDeDialogo>
           <Boton variante="secundario" disabled={actualizar.isPending} onClick={alCerrar}>
             No
           </Boton>
@@ -362,7 +363,7 @@ function ConfirmarCancelacion({ clase, alCerrar }: { clase: Clase; alCerrar: () 
           >
             Sí, cancelar la clase
           </Boton>
-        </div>
+        </PieDeDialogo>
       </div>
     </Dialogo>
   );

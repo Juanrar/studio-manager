@@ -16,6 +16,7 @@ import {
   Pagina,
   Selector,
   Tabla,
+  PieDeDialogo,
   salvoMientrasGuarda,
 } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
@@ -207,14 +208,14 @@ function HorarioForm({
           {(id) => <Entrada id={id} type="time" {...formulario.register('horaFin')} />}
         </Campo>
       </div>
-      <div className="flex justify-end gap-2">
+      <PieDeDialogo>
         <Boton variante="secundario" disabled={isSubmitting} onClick={alCancelar}>
           Cancelar
         </Boton>
         <Boton type="submit" disabled={isSubmitting}>
           Guardar
         </Boton>
-      </div>
+      </PieDeDialogo>
     </form>
   );
 }

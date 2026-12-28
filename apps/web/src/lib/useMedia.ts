@@ -11,3 +11,9 @@ export function useMedia(consulta: string): boolean {
   );
   return useSyncExternalStore(suscribir, () => window.matchMedia(consulta).matches);
 }
+
+const TELEFONO = '(width < 48rem)';
+
+export function useTelefono(): boolean {
+  return useMedia(TELEFONO);
+}

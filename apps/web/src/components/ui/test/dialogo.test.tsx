@@ -60,3 +60,41 @@ describe('Dialogo', () => {
     expect(screen.getByRole('dialog', { name: 'Nuevo alumno' })).toBe(dialogo);
   });
 });
+
+function DosPasos() {
+  const [paso, setPaso] = useState<'elegir' | 'confirmar'>('elegir');
+  return (
+    <>
+      {paso === 'elegir' && (
+        <Dialogo titulo="Elegir" abierto alCerrar={() => {}}>
+          <button type="button" onClick={() => setPaso('confirmar')}>
+            Seguir
+          </button>
+        </Dialogo>
+      )}
+      {paso === 'confirmar' && (
+        <Dialogo titulo="Confirmar" abierto alCerrar={() => {}}>
+          listo
+        </Dialogo>
+      )}
+    </>
+  );
+}
+
+describe('el paso de un Dialogo a otro', () => {
+  it('el primero entra animado y el que lo releva no vuelve a entrar', async () => {
+    const usuario = userEvent.setup();
+    render(<DosPasos />);
+    const primero = screen.getByRole('dialog', { name: 'Elegir' });
+
+    expect(primero).toHaveClass('dialogo-entrando', 'hoja-entrando');
+    expect(primero.parentElement).toHaveClass('fondo-entrando');
+
+    await usuario.click(screen.getByRole('button', { name: 'Seguir' }));
+
+    const segundo = screen.getByRole('dialog', { name: 'Confirmar' });
+    expect(segundo).not.toHaveClass('dialogo-entrando');
+    expect(segundo).not.toHaveClass('hoja-entrando');
+    expect(segundo.parentElement).not.toHaveClass('fondo-entrando');
+  });
+});

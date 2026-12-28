@@ -17,6 +17,7 @@ import {
   Pagina,
   Selector,
   Tabla,
+  PieDeDialogo,
   salvoMientrasGuarda,
 } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
@@ -191,13 +192,13 @@ function EditarUsuario({
 
 function BotonesDeFormulario({ enviando, alCancelar }: { enviando: boolean; alCancelar: () => void }) {
   return (
-    <div className="flex justify-end gap-2">
+    <PieDeDialogo>
       <Boton variante="secundario" disabled={enviando} onClick={alCancelar}>
         Cancelar
       </Boton>
       <Boton type="submit" disabled={enviando}>
         Guardar
       </Boton>
-    </div>
+    </PieDeDialogo>
   );
 }
