@@ -111,6 +111,7 @@ Los services lanzan errores. No devuelven `null` ni códigos para indicar fallas
 ## Autenticación y roles
 
 - Login con email y contraseña. Se crea una fila en una tabla `sesion_usuario` y se devuelve una cookie httpOnly, `SameSite=Lax` y, con `NODE_ENV=production`, `Secure`. En desarrollo la app corre por HTTP y la cookie sale sin `Secure`.
+- Diez intentos de login fallidos con el mismo email en 15 minutos bloquean ese email hasta que termina la ventana: responde 429 con `codigo: 'DEMASIADOS_INTENTOS'` y `Retry-After`. Las cuentas viven en la memoria del proceso (`modules/auth/intentos-de-login.ts`). El detalle está en `features/limite-de-intentos-de-login.md`.
 - Un plugin carga el usuario de la sesión en cada request.
 - Cada ruta declara el rol mínimo: `admin` o `recepcion`.
 - `recepcion`: alumnos, pagos, asistencias, consulta de clases y de profesores.

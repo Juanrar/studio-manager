@@ -1,5 +1,6 @@
 export abstract class ErrorDeDominio extends Error {
   abstract readonly codigoHttp: number;
+  readonly segundosDeEspera?: number;
 
   constructor(
     mensaje: string,
@@ -28,6 +29,18 @@ export class SinPermisoError extends ErrorDeDominio {
 
 export class ServicioNoDisponibleError extends ErrorDeDominio {
   override readonly codigoHttp = 503;
+}
+
+export class DemasiadosIntentosError extends ErrorDeDominio {
+  override readonly codigoHttp = 429;
+  override readonly segundosDeEspera: number;
+
+  constructor(segundosDeEspera: number) {
+    const minutos = Math.ceil(segundosDeEspera / 60);
+    const espera = minutos === 1 ? '1 minuto' : `${minutos} minutos`;
+    super(`Demasiados intentos fallidos. Probá de nuevo en ${espera}.`, 'DEMASIADOS_INTENTOS');
+    this.segundosDeEspera = segundosDeEspera;
+  }
 }
 
 export function esErrorDeDominio(error: unknown): error is ErrorDeDominio {

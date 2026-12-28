@@ -22,6 +22,9 @@ Hoy se puede probar contraseñas sin límite en `POST /api/auth/login`. Quedó p
 2. **El costo:** quien conoce el email de alguien puede impedirle entrar durante 15 minutos. No corta las sesiones abiertas, que duran 7 días.
 3. **En memoria, por instancia de la app.** La API corre en un solo proceso. Reiniciarla borra las cuentas, y es aceptable. No hace falta una tabla ni una dependencia nueva.
 4. **La memoria tiene tope.** Las cuentas vencidas se borran, y hay un máximo de emails guardados: mandar emails al azar no puede hacer crecer la memoria sin fin ni usarse para borrar el bloqueo de un email real.
+5. **Qué pasa con el tope lleno.** El tope (10.000) vale solo para los emails sin usuario. Los emails de usuarios se guardan siempre: son pocos y son los únicos con una contraseña para adivinar. Con el tope lleno, un email desconocido nuevo desplaza a la cuenta desconocida sin bloquear más vieja. Si las 10.000 están bloqueadas, el nuevo no se guarda y recibe 401 sin límite. Rechazarlo con 429 dejaría sin entrar a cualquiera que todavía no tenga cuenta abierta. El costo: en ese caso, que exige unos 100.000 pedidos en 15 minutos, un 429 revela que el email tiene usuario.
+6. **El intento se anota después de buscar el usuario y antes de verificar la contraseña**, porque el tope necesita saber si el usuario existe. Si el login falla por otra cosa que las credenciales (un 500), el intento se descuenta.
+7. **Los intentos en curso cuentan.** Con más de 10 logins simultáneos del mismo email, los que sobran reciben 429 aunque la contraseña sea correcta.
 
 ## Restricciones
 
@@ -41,16 +44,22 @@ Hoy se puede probar contraseñas sin límite en `POST /api/auth/login`. Quedó p
 | El mismo email con otras mayúsculas suma a la misma cuenta | Esquivar el límite cambiando mayúsculas |
 | Quince pedidos simultáneos: 10 responden 401 y 5 responden 429 | Contar después de verificar |
 | Superar el tope de emails no borra un bloqueo vigente | Borrar bloqueos para hacer lugar |
+| Con el tope lleno, un email nuevo desplaza a la cuenta sin bloquear más vieja | Dejar de contar los emails nuevos, o borrar un bloqueo |
+| Con el tope lleno de bloqueos, un email con usuario se guarda igual | Aplicar el tope a los usuarios |
+| Las cuentas vencidas dejan lugar en el tope | No borrar las vencidas |
+| Los intentos bloqueados no alargan el bloqueo | Contar o renovar la ventana estando bloqueado |
+| Un intento que termina en 500 no cuenta | No descontar los errores que no son de credenciales |
+| `DemasiadosIntentosError` redondea los minutos hacia arriba | Decir menos minutos de los que faltan |
 | El login de la web muestra el mensaje del 429 | Un aviso genérico |
 
 ## Tarea 1: el límite
 
-- [ ] Tests de la API en rojo por el motivo correcto.
-- [ ] El contador de intentos, el error y su uso en el login.
-- [ ] Tests de la API en verde.
-- [ ] Test de la web con la respuesta 429.
-- [ ] `docs/arquitectura backend.md` cuenta el límite, si describe el login.
+- [x] Tests de la API en rojo por el motivo correcto.
+- [x] El contador de intentos, el error y su uso en el login.
+- [x] Tests de la API en verde.
+- [x] Test de la web con la respuesta 429.
+- [x] `docs/arquitectura backend.md` cuenta el límite, si describe el login.
 
 ## Verificación
 
-- [ ] `pnpm --filter @studio/api test`, `pnpm --filter @studio/web test` y `pnpm typecheck` pasan.
+- [x] `pnpm --filter @studio/api test`, `pnpm --filter @studio/web test` y `pnpm typecheck` pasan.

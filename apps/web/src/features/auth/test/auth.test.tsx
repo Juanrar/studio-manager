@@ -39,6 +39,28 @@ describe('login', () => {
     expect(screen.getByLabelText('Contraseña')).toHaveValue('clave-equivocada');
     expect(router.state.location.pathname).toBe('/login');
   });
+
+  it('con demasiados intentos muestra en cuántos minutos se puede volver a probar', async () => {
+    conSesion(null);
+    servidor.use(
+      http.post('/api/auth/login', () =>
+        HttpResponse.json(
+          { error: 'Demasiados intentos fallidos. Probá de nuevo en 15 minutos.', codigo: 'DEMASIADOS_INTENTOS' },
+          { status: 429, headers: { 'Retry-After': '900' } },
+        ),
+      ),
+    );
+    const { router, usuario } = renderizarEn('/login');
+
+    await usuario.type(await screen.findByLabelText('Email'), 'ana@estudio.test');
+    await usuario.type(screen.getByLabelText('Contraseña'), 'clave-de-ana-1');
+    await usuario.click(screen.getByRole('button', { name: 'Entrar' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Demasiados intentos fallidos. Probá de nuevo en 15 minutos.',
+    );
+    expect(router.state.location.pathname).toBe('/login');
+  });
 });
 
 describe('sesión', () => {

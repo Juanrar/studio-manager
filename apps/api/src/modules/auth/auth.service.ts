@@ -3,6 +3,7 @@ import type { UsuarioPublico } from '@studio/shared';
 import { db, type Ejecutor } from '../../db/client.ts';
 import { hashearContrasena, verificarContrasena } from '../../lib/contrasenas.ts';
 import { NoAutenticadoError } from '../../lib/errores.ts';
+import type { ContadorDeIntentos } from './intentos-de-login.ts';
 import * as repo from './sesiones.repository.ts';
 
 const DURACION_SESION_MS = 7 * 24 * 60 * 60 * 1000;
@@ -16,9 +17,26 @@ export async function iniciarSesion(
   email: string,
   password: string,
   ahora: Date,
+  intentos: ContadorDeIntentos,
 ): Promise<SesionIniciada> {
   const encontrado = await repo.buscarUsuarioParaLogin(db, email);
+  const intento = intentos.anotar(email, { existeElUsuario: encontrado !== null, ahora });
 
+  try {
+    const sesion = await abrirSesion(encontrado, password, ahora);
+    intentos.borrar(email);
+    return sesion;
+  } catch (error) {
+    if (!(error instanceof NoAutenticadoError)) intento.descontar();
+    throw error;
+  }
+}
+
+async function abrirSesion(
+  encontrado: Awaited<ReturnType<typeof repo.buscarUsuarioParaLogin>>,
+  password: string,
+  ahora: Date,
+): Promise<SesionIniciada> {
   hashDeRelleno ??= hashearContrasena('relleno-para-igualar-tiempos');
   const hash = encontrado?.passwordHash ?? (await hashDeRelleno);
   const contrasenaValida = await verificarContrasena(password, hash);
