@@ -8,7 +8,6 @@ import {
   Buscador,
   Cargando,
   Celda,
-  Dialogo,
   Insignia,
   Interruptor,
   PaginaDeListado,
@@ -18,7 +17,7 @@ import {
 import { mensajeDeError } from '../../lib/api.ts';
 import { abreviaturaDelDia, formatearPorcentaje } from '../../lib/formato.ts';
 import { useProfesoresConClases } from './api.ts';
-import { NuevoProfesorForm } from './ProfesorForm.tsx';
+import { NuevoProfesor } from './ProfesorForm.tsx';
 
 const COLUMNAS = ['Profesor', 'Porcentaje', 'Clases por semana', 'Días', 'Teléfono', 'Alias o CBU', 'Estado'];
 
@@ -33,6 +32,12 @@ function coincide(profesor: ProfesorEnListado, busqueda: string): boolean {
     `${profesor.apellido} ${profesor.nombre}`,
     profesor.dni ?? '',
   ].some((campo) => sinTildes(campo).includes(buscado));
+}
+
+function resumenDelPie(profesores: ProfesorEnListado[]): string {
+  const total = profesores.length;
+  const activos = profesores.filter((profesor) => profesor.activo).length;
+  return `${total} ${total === 1 ? 'profesor' : 'profesores'} · ${activos} ${activos === 1 ? 'activo' : 'activos'}`;
 }
 
 export function ProfesoresPage() {
@@ -80,15 +85,11 @@ export function ProfesoresPage() {
               ))}
             </Tabla>
           )}
-          <p className="mt-3 text-apagado">
-            {visibles.length} profesores · {visibles.filter((profesor) => profesor.activo).length} activos
-          </p>
+          <p className="mt-3 text-apagado">{resumenDelPie(visibles)}</p>
         </>
       )}
 
-      <Dialogo titulo="Nuevo profesor" abierto={creando} alCerrar={() => setCreando(false)}>
-        <NuevoProfesorForm alTerminar={() => setCreando(false)} />
-      </Dialogo>
+      {creando && <NuevoProfesor alTerminar={() => setCreando(false)} />}
     </PaginaDeListado>
   );
 }

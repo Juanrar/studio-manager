@@ -12,6 +12,7 @@ import {
   Insignia,
   Selector,
   Tabla,
+  salvoMientrasGuarda,
 } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
 import {
@@ -37,9 +38,7 @@ export function RegistrarPago({ alumnoId }: { alumnoId: number }) {
   return (
     <>
       <Boton onClick={() => setRegistrando(true)}>Registrar pago</Boton>
-      <Dialogo titulo="Registrar pago" abierto={registrando} alCerrar={() => setRegistrando(false)}>
-        <RegistrarPagoForm alumnoId={alumnoId} alTerminar={() => setRegistrando(false)} />
-      </Dialogo>
+      {registrando && <NuevoPago alumnoId={alumnoId} alTerminar={() => setRegistrando(false)} />}
     </>
   );
 }
@@ -83,94 +82,94 @@ export function PagosDelAlumno({ alumnoId }: { alumnoId: number }) {
         </Tabla>
       )}
 
-      <Dialogo titulo="Anular pago" abierto={anulando !== null} alCerrar={() => setAnulando(null)}>
-        {anulando !== null && (
-          <AnularPagoForm alumnoId={alumnoId} pago={anulando} alTerminar={() => setAnulando(null)} />
-        )}
-      </Dialogo>
+      {anulando !== null && <AnulacionDePago key={anulando.id} alumnoId={alumnoId} pago={anulando} alTerminar={() => setAnulando(null)} />}
     </>
   );
 }
 
-function RegistrarPagoForm({ alumnoId, alTerminar }: { alumnoId: number; alTerminar: () => void }) {
+function NuevoPago({ alumnoId, alTerminar }: { alumnoId: number; alTerminar: () => void }) {
   const packs = usePacks();
   const registrar = useRegistrarPago();
   const [packId, setPackId] = useState('');
   const [medio, setMedio] = useState<MedioPago>('efectivo');
 
   return (
-    <form
-      className="flex flex-col gap-3"
-      onSubmit={(evento) => {
-        evento.preventDefault();
-        registrar.mutate({ alumnoId, packId: Number(packId), medio }, { onSuccess: alTerminar });
-      }}
-    >
-      {registrar.isError && <Aviso>{mensajeDeError(registrar.error)}</Aviso>}
-      {packs.isPending && <Cargando />}
-      {packs.isError && <Aviso>{mensajeDeError(packs.error)}</Aviso>}
-      <Campo etiqueta="Pack">
-        {(id) => (
-          <Selector id={id} value={packId} onChange={(evento) => setPackId(evento.target.value)} required>
-            <option value="">Elegí un pack</option>
-            {packs.data?.map((pack) => (
-              <option key={pack.id} value={pack.id}>
-                {`${pack.nombre} · ${formatearPesos(pack.precio)} · ${pack.cantidadClases} ${pack.cantidadClases === 1 ? 'clase' : 'clases'}`}
-              </option>
-            ))}
-          </Selector>
-        )}
-      </Campo>
-      <Campo etiqueta="Medio de pago">
-        {(id) => (
-          <Selector id={id} value={medio} onChange={(evento) => setMedio(evento.target.value as MedioPago)}>
-            {MEDIOS_PAGO.map((opcion) => (
-              <option key={opcion} value={opcion}>
-                {NOMBRES_MEDIO_DE_PAGO[opcion]}
-              </option>
-            ))}
-          </Selector>
-        )}
-      </Campo>
-      <div className="flex justify-end gap-2">
-        <Boton variante="secundario" onClick={alTerminar}>
-          Cancelar
-        </Boton>
-        <Boton type="submit" disabled={packId === '' || registrar.isPending}>
-          Registrar
-        </Boton>
-      </div>
-    </form>
+    <Dialogo titulo="Registrar pago" abierto alCerrar={salvoMientrasGuarda(registrar.isPending, alTerminar)}>
+      <form
+        className="flex flex-col gap-3"
+        onSubmit={(evento) => {
+          evento.preventDefault();
+          registrar.mutate({ alumnoId, packId: Number(packId), medio }, { onSuccess: alTerminar });
+        }}
+      >
+        {registrar.isError && <Aviso>{mensajeDeError(registrar.error)}</Aviso>}
+        {packs.isPending && <Cargando />}
+        {packs.isError && <Aviso>{mensajeDeError(packs.error)}</Aviso>}
+        <Campo etiqueta="Pack">
+          {(id) => (
+            <Selector id={id} value={packId} onChange={(evento) => setPackId(evento.target.value)} required>
+              <option value="">Elegí un pack</option>
+              {packs.data?.map((pack) => (
+                <option key={pack.id} value={pack.id}>
+                  {`${pack.nombre} · ${formatearPesos(pack.precio)} · ${pack.cantidadClases} ${pack.cantidadClases === 1 ? 'clase' : 'clases'}`}
+                </option>
+              ))}
+            </Selector>
+          )}
+        </Campo>
+        <Campo etiqueta="Medio de pago">
+          {(id) => (
+            <Selector id={id} value={medio} onChange={(evento) => setMedio(evento.target.value as MedioPago)}>
+              {MEDIOS_PAGO.map((opcion) => (
+                <option key={opcion} value={opcion}>
+                  {NOMBRES_MEDIO_DE_PAGO[opcion]}
+                </option>
+              ))}
+            </Selector>
+          )}
+        </Campo>
+        <div className="flex justify-end gap-2">
+          <Boton variante="secundario" disabled={registrar.isPending} onClick={alTerminar}>
+            Cancelar
+          </Boton>
+          <Boton type="submit" disabled={packId === '' || registrar.isPending}>
+            Registrar
+          </Boton>
+        </div>
+      </form>
+    </Dialogo>
   );
 }
 
-function AnularPagoForm({ alumnoId, pago, alTerminar }: { alumnoId: number; pago: Pago; alTerminar: () => void }) {
+function AnulacionDePago({ alumnoId, pago, alTerminar }: { alumnoId: number; pago: Pago; alTerminar: () => void }) {
   const anular = useAnularPago(alumnoId);
   const [motivo, setMotivo] = useState('');
 
   return (
-    <form
-      className="flex flex-col gap-3"
-      onSubmit={(evento) => {
-        evento.preventDefault();
-        anular.mutate({ pagoId: pago.id, motivo }, { onSuccess: alTerminar });
-      }}
-    >
-      <p className="text-tenue">
-        {pago.pack.nombre} del {formatearInstante(pago.fecha)} por {formatearPesos(pago.monto)}.
-      </p>
-      {anular.isError && <Aviso>{mensajeDeError(anular.error)}</Aviso>}
-      <Campo etiqueta="Motivo">
-        {(id) => <AreaDeTexto id={id} value={motivo} onChange={(evento) => setMotivo(evento.target.value)} />}
-      </Campo>
-      <div className="flex justify-end gap-2">
-        <Boton variante="secundario" onClick={alTerminar}>
-          Cancelar
-        </Boton>
-        <Boton type="submit" variante="peligro" disabled={motivo.trim() === '' || anular.isPending}>
-          Anular pago
-        </Boton>
-      </div>
-    </form>
+    <Dialogo titulo="Anular pago" abierto alCerrar={salvoMientrasGuarda(anular.isPending, alTerminar)}>
+      <form
+        className="flex flex-col gap-3"
+        onSubmit={(evento) => {
+          evento.preventDefault();
+          anular.mutate({ pagoId: pago.id, motivo }, { onSuccess: alTerminar });
+        }}
+      >
+        <p className="text-tenue">
+          {pago.pack.nombre} del {formatearInstante(pago.fecha)} por {formatearPesos(pago.monto)}.
+        </p>
+        {anular.isError && <Aviso>{mensajeDeError(anular.error)}</Aviso>}
+        <Campo etiqueta="Motivo">
+          {(id) => <AreaDeTexto id={id} value={motivo} onChange={(evento) => setMotivo(evento.target.value)} />}
+        </Campo>
+        <div className="flex justify-end gap-2">
+          <Boton variante="secundario" disabled={anular.isPending} onClick={alTerminar}>
+            Cancelar
+          </Boton>
+          <Boton type="submit" variante="peligro" disabled={motivo.trim() === '' || anular.isPending}>
+            Anular pago
+          </Boton>
+        </div>
+      </form>
+    </Dialogo>
   );
 }

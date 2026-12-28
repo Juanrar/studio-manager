@@ -6,7 +6,6 @@ import {
   Avatar,
   Boton,
   Cargando,
-  Dialogo,
   Icono,
   Insignia,
   Pagina,
@@ -21,7 +20,7 @@ import { useHorarios } from '../horarios/api.ts';
 import { useActualizarProfesor, useProfesor } from './api.ts';
 import { HorarioDelProfesor } from './HorarioDelProfesor.tsx';
 import { HistorialDePorcentajes } from './PorcentajesDelProfesor.tsx';
-import { EditarProfesorForm } from './ProfesorForm.tsx';
+import { EditarProfesor } from './ProfesorForm.tsx';
 
 type IdPestana = 'horario' | 'datos' | 'porcentajes';
 
@@ -131,9 +130,7 @@ function Datos({ profesor }: { profesor: Profesor }) {
         ))}
       </dl>
 
-      <Dialogo titulo="Editar profesor" abierto={editando} alCerrar={() => setEditando(false)}>
-        <EditarProfesorForm profesor={profesor} alTerminar={() => setEditando(false)} />
-      </Dialogo>
+      {editando && <EditarProfesor profesor={profesor} alTerminar={() => setEditando(false)} />}
     </div>
   );
 }
