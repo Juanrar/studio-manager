@@ -32,7 +32,7 @@ export function HorarioDelProfesor({ profesorId }: { profesorId: number }) {
       {horarios.isPending && <Cargando />}
       {horarios.isError && <Aviso>{mensajeDeError(horarios.error)}</Aviso>}
       {horarios.data && (
-        <div className={`${superficie} grid grid-cols-[minmax(max-content,1fr)] overflow-x-auto`}>
+        <div className={superficie}>
           {DIAS_DE_LA_SEMANA.map((_, indice) => (
             <DiaDelHorario
               key={indice}
@@ -71,18 +71,27 @@ function DiaDelHorario({
   const idTitulo = useId();
   const nombre = nombreDelDia(diaSemana);
   const hayNueva = edicion?.tipo === 'nueva' && edicion.diaSemana === diaSemana;
+  const vacio = horarios.length === 0 && !hayNueva;
 
   return (
     <section
       aria-labelledby={idTitulo}
-      className="flex items-start gap-4 border-b border-borde px-4 py-3 last:border-b-0"
+      className={`grid items-center gap-x-3 border-b border-borde px-3 py-1.5 last:border-b-0 md:grid-cols-[6rem_auto_minmax(0,1fr)] md:items-start md:px-4 md:py-2 ${vacio ? 'grid-cols-[6rem_minmax(0,1fr)_auto]' : 'grid-cols-[minmax(0,1fr)_auto] gap-y-1'}`}
     >
-      <h3 id={idTitulo} className="w-28 flex-none pt-3 font-medium">
+      <h3 id={idTitulo} className="col-start-1 row-start-1 font-medium md:flex md:min-h-11 md:items-center">
         {nombre}
       </h3>
-      <div className="min-w-max flex-1">
-        {horarios.length === 0 && !hayNueva ? (
-          <p className="flex min-h-11 items-center px-2 text-apagado">Sin clases</p>
+      <BotonIcono
+        icono="mas"
+        etiqueta={`Agregar una clase el ${nombre.toLowerCase()}`}
+        onClick={() => alAgregar(diaSemana)}
+        className={`row-start-1 border border-borde-fuerte md:col-start-2 md:mt-1.5 ${vacio ? 'col-start-3' : 'col-start-2'}`}
+      />
+      <div
+        className={`@container min-w-0 md:col-span-1 md:col-start-3 md:row-start-1 ${vacio ? 'col-start-2 row-start-1' : 'col-span-2 row-start-2'}`}
+      >
+        {vacio ? (
+          <p className="flex min-h-10 items-center text-apagado md:min-h-11 md:px-2">Sin clases</p>
         ) : (
           <ul className="flex flex-col gap-1">
             {horarios.map((horario) =>
@@ -113,12 +122,6 @@ function DiaDelHorario({
           </ul>
         )}
       </div>
-      <BotonIcono
-        icono="mas"
-        etiqueta={`Agregar una clase el ${nombre.toLowerCase()}`}
-        onClick={() => alAgregar(diaSemana)}
-        className="sticky right-4 mt-1.5 border border-borde-fuerte bg-panel"
-      />
     </section>
   );
 }

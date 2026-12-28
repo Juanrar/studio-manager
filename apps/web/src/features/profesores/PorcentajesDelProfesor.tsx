@@ -2,7 +2,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { hoyEnEstudio } from '@studio/shared';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
-import { Aviso, Boton, Campo, Cargando, Entrada } from '../../components/ui/index.tsx';
+import { Aviso, Boton, Campo, Cargando, Entrada, Icono } from '../../components/ui/index.tsx';
+import { mensajeDeError } from '../../lib/api.ts';
 import { formatearFecha, formatearPorcentaje } from '../../lib/formato.ts';
 import { mostrarErrorDeApi } from '../../lib/formularios.ts';
 import { useAgregarPorcentaje, usePorcentajes } from './api.ts';
@@ -37,10 +38,12 @@ export function HistorialDePorcentajes({ profesorId }: { profesorId: number }) {
   return (
     <div className="flex flex-col gap-4">
       {porcentajes.isPending && <Cargando />}
-      {porcentajes.data && (
-        <ul>
+      {porcentajes.isError && <Aviso>{mensajeDeError(porcentajes.error)}</Aviso>}
+      {porcentajes.data && porcentajes.data.length > 0 && (
+        <ul className="flex flex-col divide-y divide-borde rounded-md border border-borde">
           {porcentajes.data.map((porcentaje) => (
-            <li key={porcentaje.id}>
+            <li key={porcentaje.id} className="flex items-center gap-3 p-3 tabular-nums">
+              <Icono nombre="porcentaje" className="size-4 flex-none text-apagado" />
               {formatearPorcentaje(porcentaje.porcentajeBp)} desde el {formatearFecha(porcentaje.vigenteDesde)}
             </li>
           ))}
