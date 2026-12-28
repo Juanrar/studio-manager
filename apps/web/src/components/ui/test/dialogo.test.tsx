@@ -52,6 +52,15 @@ describe('Dialogo', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('Escape cierra el diálogo desde un campo', async () => {
+    const { usuario, campo } = abrirAltaDeAlumno();
+    await usuario.type(campo, 'Martina');
+
+    await usuario.keyboard('{Escape}');
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   it('un clic dentro del diálogo no lo cierra', async () => {
     const { usuario, dialogo } = abrirAltaDeAlumno();
 

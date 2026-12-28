@@ -78,6 +78,11 @@ Van en paralelo, cada una en su copia. Cada una toca solo su carpeta. Si le falt
 | `Ventana` encierra el foco, sola y con un `Dialogo` encima, y lo conserva cuando desaparece quien abrió | Sacar el cierre del foco |
 | `Segmentado` con flechas y con su opción marcada | Un control que solo anda con el mouse |
 | `Tabla` en renglones conserva filas, celdas y encabezados accesibles | Cambiar la tabla por `div` sin rol |
+| Escape cierra una sola capa: primero el `Dialogo` y después la `Ventana` | Que `Dialogo` no escuche Escape, o que la tecla llegue a la ventana |
+| Si desaparece lo enfocado en un `Dialogo` sobre una `Ventana`, el foco sigue en el diálogo | Que las dos trampas de foco se peleen |
+| Un `Dialogo` que releva a otro no vuelve a entrar animado | Repetir la animación en cada paso de `EditarClase` |
+| `Flotante` entra entero en la pantalla | Volver a una posición fija |
+| `Vacio` muestra el título, el detalle y la acción | Perder qué se puede hacer |
 | `Cargando` no aparece en una carga corta y sí en una larga | Mostrarlo siempre, o nunca |
 
 jsdom no calcula distribución: las medidas (desbordes, textos encimados, 40 px) van en Chromium, a 360, 390, 768, 1024 y 1280 px, con datos comunes y largos.

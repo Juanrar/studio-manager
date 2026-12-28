@@ -72,7 +72,7 @@ En Alumnos, `EnlaceDeFila` se estira con `::after` sobre toda la fila (`FilaConE
 - La ficha pide `/api/alumnos/:id` (se simula con `unaFichaDeAlumno`) y `/api/alumnos/:id/resumen` (`unResumenDeAlumno`), porque Resumen es la pestaña que se abre primero.
 - `/api/alumnos/:id/actividad` solo se pide al hacer clic en Actividad.
 - La tabla de pagos está en la pestaña Pagos: hacé clic en ella antes de buscar filas.
-- `Ventana` de `components/ui` es su contenedor: `role="dialog"`, tapa toda la pantalla (también el menú lateral) y cierra con el botón, Escape o un clic que empieza y termina en el fondo. Un `Dialogo` abierto adentro no la cierra. En un test se busca con `getByRole('dialog', { name: 'Ficha de ...' })`, y el e2e tiene que cerrarla antes de ir a otra pantalla.
+- `Ventana` de `components/ui` es su contenedor: `role="dialog"`, tapa toda la pantalla (también el menú lateral) y cierra con el botón, Escape o un clic que empieza y termina en el fondo. Con un `Dialogo` abierto adentro, Escape cierra solo el diálogo: corta la propagación y `Ventana`, que escucha en `document`, no lo recibe. Si `Dialogo` está guardando, Escape no cierra ninguno de los dos. En un test se busca con `getByRole('dialog', { name: 'Ficha de ...' })`, y el e2e tiene que cerrarla antes de ir a otra pantalla.
 
 ## Grilla y agenda
 

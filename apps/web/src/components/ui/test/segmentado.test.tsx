@@ -58,4 +58,19 @@ describe('Segmentado', () => {
       ['Mes', 'true', true],
     ]);
   });
+
+  it('una flecha con Alt queda para el navegador', async () => {
+    const usuario = userEvent.setup();
+    render(<Vista />);
+    await usuario.tab();
+    await usuario.tab();
+
+    await usuario.keyboard('{Alt>}{ArrowLeft}{/Alt}');
+
+    expect(estado()).toEqual([
+      ['Día', 'false', false],
+      ['Semana', 'true', true],
+      ['Mes', 'false', false],
+    ]);
+  });
 });

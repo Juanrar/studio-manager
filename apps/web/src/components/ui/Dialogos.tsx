@@ -1,4 +1,4 @@
-import type { MouseEvent, ReactNode, RefObject } from 'react';
+import type { KeyboardEvent, MouseEvent, ReactNode, RefObject } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTelefono } from '../../lib/useMedia.ts';
 import { BotonIcono, hayAlgo } from './index.tsx';
@@ -89,6 +89,12 @@ function DialogoAbierto({ titulo, alCerrar, children }: PropsDeDialogo) {
   const [relevaAOtro] = useState(() => document.querySelector('[data-dialogo]') !== null);
   useFocoAdentro(contenedor);
 
+  function cerrarConEscape(evento: KeyboardEvent) {
+    if (evento.key !== 'Escape' || evento.nativeEvent.isComposing) return;
+    evento.stopPropagation();
+    alCerrar();
+  }
+
   return (
     <div
       className={`${FONDO} inset-x-0 top-0 h-dvh items-end max-md:pt-6 md:items-center md:p-4 ${relevaAOtro ? '' : 'fondo-entrando'}`}
@@ -104,11 +110,12 @@ function DialogoAbierto({ titulo, alCerrar, children }: PropsDeDialogo) {
         tabIndex={-1}
         className={`flex max-h-full w-full flex-col rounded-t-[14px] bg-panel shadow-2xl shadow-black/20 outline-none md:max-w-lg md:rounded-b-[14px] ${relevaAOtro ? '' : 'dialogo-entrando hoja-entrando'}`}
         onClick={(evento) => evento.stopPropagation()}
+        onKeyDown={cerrarConEscape}
       >
         <h2 id={idTitulo} className="flex-none px-5 pt-5 pb-3 text-base font-semibold">
           {titulo}
         </h2>
-        <div className="min-h-0 scroll-pb-20 overflow-y-auto overscroll-contain px-5 pt-1 pb-5 has-data-pie:pb-0 md:rounded-b-[14px]">
+        <div className="min-h-0 scroll-pb-24 overflow-y-auto overscroll-contain px-5 pt-1 pb-5 has-data-pie:pb-0 md:rounded-b-[14px]">
           {children}
         </div>
       </div>

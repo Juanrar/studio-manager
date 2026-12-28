@@ -4,11 +4,12 @@ import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import { Boton, Dialogo, Entrada, Ventana } from '../index.tsx';
 
-function PantallaConVentana() {
+function PantallaConVentana({ conAyuda = false }: { conAyuda?: boolean }) {
   const [abierta, setAbierta] = useState(false);
   const [dialogo, setDialogo] = useState(false);
   const [anulado, setAnulado] = useState(false);
   const [hayAbridor, setHayAbridor] = useState(true);
+  const [hayAyuda, setHayAyuda] = useState(conAyuda);
   return (
     <>
       <button type="button">Antes</button>
@@ -23,6 +24,7 @@ function PantallaConVentana() {
           <Boton onClick={() => setHayAbridor(false)}>Sacar el abridor</Boton>
           <Dialogo titulo="Anular pago" abierto={dialogo} alCerrar={() => setDialogo(false)}>
             <Entrada aria-label="Motivo" />
+            {hayAyuda && <Boton onClick={() => setHayAyuda(false)}>Ocultar la ayuda</Boton>}
             <Boton
               onClick={() => {
                 setDialogo(false);
@@ -42,9 +44,9 @@ function PantallaConVentana() {
   );
 }
 
-async function abrir() {
+async function abrir({ conAyuda = false } = {}) {
   const usuario = userEvent.setup();
-  render(<PantallaConVentana />);
+  render(<PantallaConVentana conAyuda={conAyuda} />);
   await usuario.click(screen.getByRole('button', { name: 'Abrir' }));
   return { usuario, ventana: screen.getByRole('dialog', { name: 'Ficha' }) };
 }
@@ -119,6 +121,30 @@ describe('el foco de la Ventana', () => {
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(document.activeElement).toBe(document.body);
+  });
+
+  it('si desaparece lo enfocado en el diálogo de arriba, el foco sigue en ese diálogo', async () => {
+    const { usuario } = await abrir({ conAyuda: true });
+    await usuario.click(boton('Anular'));
+
+    await usuario.click(boton('Ocultar la ayuda'));
+
+    await waitFor(() => expect(screen.getByRole('dialog', { name: 'Anular pago' })).toHaveFocus());
+  });
+
+  it('Escape cierra una capa por vez: primero el diálogo y después la ventana', async () => {
+    const { usuario } = await abrir();
+    await usuario.click(boton('Anular'));
+
+    await usuario.keyboard('{Escape}');
+
+    expect(screen.queryByRole('dialog', { name: 'Anular pago' })).not.toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Ficha' })).toBeInTheDocument();
+    expect(boton('Anular')).toHaveFocus();
+
+    await usuario.keyboard('{Escape}');
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });
 

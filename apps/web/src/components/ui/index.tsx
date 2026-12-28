@@ -201,7 +201,7 @@ export function Pestanas<T extends string>({
 
   function moverConFlechas(evento: KeyboardEvent) {
     const paso = PASO_CON_FLECHA[evento.key];
-    if (paso === undefined) return;
+    if (paso === undefined || evento.altKey || evento.metaKey || evento.ctrlKey) return;
     const actual = pestanas.findIndex((pestana) => pestana.id === activa);
     const siguiente = pestanas[(actual + paso + pestanas.length) % pestanas.length]!;
     alCambiar(siguiente.id);
