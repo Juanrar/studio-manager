@@ -1,8 +1,9 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { EventoDeAlumno, FichaDeAlumno, Pago } from '@studio/shared';
 import { unAlumnoEnListado, unaFichaDeAlumno, unListadoDeAlumnos, unPack, unPago, unResumenDeAlumno } from '../../../../test/datos.ts';
+import { simularPantallaAngosta } from '../../../../test/pantalla.ts';
 import { RECEPCION, conSesion, renderizarEn } from '../../../../test/render.tsx';
 import { servidor } from '../../../../test/servidor.ts';
 import { celdasDe } from '../../../../test/tabla.ts';
@@ -497,5 +498,23 @@ describe('/alumnos/:id', () => {
     const ficha = await laFicha();
 
     expect(within(ficha).getByText('En el estudio desde 10/03/2025')).toBeInTheDocument();
+  });
+
+  it('en el teléfono "Cerrar" va antes de "Registrar pago" al recorrer con Tab, igual que se ve', async () => {
+    simularPantallaAngosta(true);
+    const { usuario } = fichaDeMartina();
+    const ficha = await laFicha();
+    const cerrar = within(ficha).getByRole('button', { name: 'Cerrar' });
+    const registrar = within(ficha).getByRole('button', { name: 'Registrar pago' });
+
+    cerrar.focus();
+    await usuario.tab();
+    expect(registrar).toHaveFocus();
+
+    act(() => simularPantallaAngosta(false));
+
+    expect(registrar).toHaveFocus();
+    await usuario.tab();
+    expect(within(ficha).getByRole('button', { name: 'Cerrar' })).toHaveFocus();
   });
 });
