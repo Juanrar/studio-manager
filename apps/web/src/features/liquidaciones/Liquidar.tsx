@@ -24,7 +24,7 @@ const TEXTO_DE_ESTADO: Record<EstadoDeLiquidacion, string> = {
 
 const TONO_DE_ESTADO = { abierta: 'ambar', cerrada: 'azul', pagada: 'verde' } as const;
 
-export function Liquidar({ tablero, periodo, profesorId, alElegir }: PropsDeSolapa) {
+export function Liquidar({ tablero, periodo, profesorId, alElegir, alVolver }: PropsDeSolapa) {
   const { profesores } = tablero;
   const pendientes = profesores.filter((fila) => estadoDeLiquidacion(fila.liquidacion) !== 'pagada');
   const faltaPagar = pendientes.reduce((suma, fila) => suma + sueldoDe(fila), 0);
@@ -32,7 +32,7 @@ export function Liquidar({ tablero, periodo, profesorId, alElegir }: PropsDeSola
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
+      <div className={`flex flex-wrap items-baseline gap-x-6 gap-y-1 tabular-nums ${profesorId === null ? '' : 'max-lg:hidden'}`}>
         <p className="text-lg font-semibold">{`${profesores.length - pendientes.length} de ${profesores.length} profesores pagados`}</p>
         <p className="text-tenue">{`Falta pagar ${formatearPesos(faltaPagar)}`}</p>
       </div>
@@ -40,6 +40,7 @@ export function Liquidar({ tablero, periodo, profesorId, alElegir }: PropsDeSola
         profesores={profesores}
         elegido={profesorId}
         alElegir={alElegir}
+        alVolver={alVolver}
         datoDe={(fila) => {
           const estado = estadoDeLiquidacion(fila.liquidacion);
           return <Insignia tono={TONO_DE_ESTADO[estado]}>{TEXTO_DE_ESTADO[estado]}</Insignia>;
@@ -68,7 +69,7 @@ function LiquidacionDelProfesor({ fila, periodo }: { fila: FilaDelRanking; perio
   const porcentajeBp = ficha.data?.profesor.porcentajeBp ?? null;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="@container flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-2">
           <h2 className="text-lg font-semibold">{nombre}</h2>
@@ -89,13 +90,13 @@ function LiquidacionDelProfesor({ fila, periodo }: { fila: FilaDelRanking; perio
         </div>
       </div>
       {pagar.isError && <Aviso>{mensajeDeError(pagar.error)}</Aviso>}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Dato nombre="Sueldo" valor={formatearPesos(sueldo)} grande>
+      <div className="grid grid-cols-2 gap-3 rounded-lg bg-elevado p-3 tabular-nums @xl:grid-cols-4">
+        <Dato nombre="Sueldo" valor={formatearPesos(sueldo)} grande className="col-span-full @xl:col-span-1">
           {textoCalculadoHoy !== null && <p className="text-xs text-amber-800">{textoCalculadoHoy}</p>}
         </Dato>
         <Dato nombre="Clases dictadas" valor={ficha.data === undefined ? SIN_DATO : String(ficha.data.clasesDictadas)} />
         <Dato nombre="Porcentaje" valor={porcentajeBp === null ? SIN_DATO : formatearPorcentaje(porcentajeBp)} />
-        <Dato nombre="Alias o CBU" valor={ficha.data?.profesor.aliasCbu ?? SIN_DATO} />
+        <Dato nombre="Alias o CBU" valor={ficha.data?.profesor.aliasCbu ?? SIN_DATO} className="col-span-full @xl:col-span-1" />
       </div>
       {ficha.isPending && <Cargando />}
       {ficha.isError && <Aviso>{mensajeDeError(ficha.error)}</Aviso>}
@@ -176,15 +177,17 @@ function Dato({
   nombre,
   valor,
   grande = false,
+  className = '',
   children,
 }: {
   nombre: string;
   valor: string;
   grande?: boolean;
+  className?: string;
   children?: ReactNode;
 }) {
   return (
-    <div role="group" aria-label={nombre}>
+    <div role="group" aria-label={nombre} className={`min-w-0 wrap-anywhere ${className}`}>
       <p className="text-xs text-apagado">{nombre}</p>
       <p className={grande ? 'text-2xl font-semibold' : 'text-base'}>{valor}</p>
       {children}
@@ -201,11 +204,16 @@ function ClasesResumidas({ clases }: { clases: ClaseDelMes[] }) {
       </h3>
       <ul aria-labelledby="titulo-clases-a-liquidar" className="overflow-hidden rounded-md border border-borde">
         {clases.map((clase) => (
-          <li key={clase.claseId} className="flex items-baseline gap-3 border-b border-borde px-3 py-2 last:border-b-0">
-            <span className="w-12 font-medium">{formatearFecha(clase.fecha).slice(0, 5)}</span>
-            <span className="min-w-0 flex-1 truncate">{clase.estilo}</span>
-            <span className="w-24 text-tenue">{cantidadDeAlumnos(clase.asistentes)}</span>
-            <span className="w-24 text-right font-semibold">{formatearPesos(clase.monto)}</span>
+          <li
+            key={clase.claseId}
+            className="flex flex-wrap items-baseline gap-x-3 border-b border-borde px-3 py-2 last:border-b-0 @lg:flex-nowrap"
+          >
+            <span className="w-12 font-medium tabular-nums">{formatearFecha(clase.fecha).slice(0, 5)}</span>
+            <span className="min-w-0 flex-1 wrap-anywhere">{clase.estilo}</span>
+            <span className="tabular-nums text-tenue @max-lg:order-last @max-lg:w-full @max-lg:pl-15 @lg:w-24">
+              {cantidadDeAlumnos(clase.asistentes)}
+            </span>
+            <span className="min-w-24 text-right font-semibold tabular-nums">{formatearPesos(clase.monto)}</span>
           </li>
         ))}
       </ul>

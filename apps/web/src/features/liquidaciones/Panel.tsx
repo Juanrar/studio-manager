@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react';
 import { superficie } from '../../components/ui/index.tsx';
 
+export const TABLA_SIN_DESPLAZAR =
+  'max-md:-mx-3.5 md:[&_td]:whitespace-normal md:[&_th]:whitespace-normal md:max-2xl:[&_td]:px-2 md:max-2xl:[&_th]:px-2';
+
 export function Panel({
   id,
   titulo,
