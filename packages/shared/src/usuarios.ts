@@ -1,7 +1,12 @@
 import { z } from 'zod';
 import { ROLES, type Rol } from './constantes.ts';
 
-export const emailSchema = z.string().trim().toLowerCase().email('Email inválido');
+export const emailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(254, 'El email no puede tener más de 254 caracteres')
+  .email('Email inválido');
 
 const nombreSchema = z.string().trim().min(1, 'El nombre es obligatorio');
 const passwordSchema = z.string().min(8, 'La contraseña debe tener al menos 8 caracteres');

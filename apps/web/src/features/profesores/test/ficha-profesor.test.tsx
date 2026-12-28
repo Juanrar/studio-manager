@@ -416,4 +416,36 @@ describe('/profesores/:id', () => {
     expect(vigenteDesde).toHaveValue('2026-03-09');
     expect(cargas).toEqual([]);
   });
+
+  it('mientras guarda una edición, el diálogo no se cierra con Escape, el fondo ni "Cancelar"', async () => {
+    let responder = () => {};
+    const respuesta = new Promise<void>((resolver) => {
+      responder = resolver;
+    });
+    const cuerpos: unknown[] = [];
+    servidor.use(
+      http.patch('/api/profesores/1', async ({ request }) => {
+        cuerpos.push(await request.json());
+        await respuesta;
+        return HttpResponse.json(unProfesor({ id: 1, nombre: 'Erik', apellido: 'Zapata' }));
+      }),
+    );
+    const { usuario } = fichaDeErik([]);
+    await usuario.click(await screen.findByRole('tab', { name: 'Datos' }));
+    await usuario.click(screen.getByRole('button', { name: 'Editar' }));
+    const dialogo = screen.getByRole('dialog', { name: 'Editar profesor' });
+
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Guardar' }));
+
+    await waitFor(() => expect(within(dialogo).getByRole('button', { name: 'Cancelar' })).toBeDisabled());
+    await usuario.keyboard('{Escape}');
+    await usuario.click(dialogo.parentElement!);
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Cancelar' }));
+    expect(screen.getByRole('dialog', { name: 'Editar profesor' })).toBe(dialogo);
+
+    responder();
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Editar profesor' })).toBeNull());
+    expect(cuerpos).toEqual([{ nombre: 'Erik', apellido: 'Zapata', dni: null, email: null, telefono: null, aliasCbu: null }]);
+  });
 });

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import type { ClaseDelMes, FilaDelRanking, Liquidacion } from '@studio/shared';
-import { Aviso, Boton, Cargando, Dialogo, Icono, Insignia } from '../../components/ui/index.tsx';
+import { Aviso, Boton, Cargando, Dialogo, Icono, Insignia, salvoMientrasGuarda } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
 import { formatearFecha, formatearPesos, formatearPorcentaje } from '../../lib/formato.ts';
 import { useCerrarLiquidacion, useMarcarPagada, useTableroDelProfesor } from './api.ts';
@@ -111,19 +111,15 @@ function ConfirmarCierre({ fila, periodo, alCerrar }: { fila: FilaDelRanking; pe
   const monto = sueldoDe(fila);
   const yaEstaCerrada = fila.liquidacion !== null;
 
-  function salir() {
-    if (!cerrar.isPending) alCerrar();
-  }
-
   return (
-    <Dialogo titulo="Cerrar liquidación" abierto alCerrar={salir}>
+    <Dialogo titulo="Cerrar liquidación" abierto alCerrar={salvoMientrasGuarda(cerrar.isPending, alCerrar)}>
       <div className="flex flex-col gap-4">
         <p>
           {`¿Cerrar la liquidación de ${nombre} ${apellido} por ${formatearPesos(monto)}? Después el monto no cambia aunque se carguen asistencias.`}
         </p>
         {cerrar.isError && <Aviso>{mensajeDeError(cerrar.error)}</Aviso>}
         <div className="flex justify-end gap-2">
-          <Boton variante="secundario" disabled={cerrar.isPending} onClick={salir}>
+          <Boton variante="secundario" disabled={cerrar.isPending} onClick={alCerrar}>
             Cancelar
           </Boton>
           <Boton

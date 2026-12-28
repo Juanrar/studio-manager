@@ -5,11 +5,13 @@ import type {
   MouseEvent,
   ReactNode,
   Ref,
+  RefObject,
   SelectHTMLAttributes,
   TextareaHTMLAttributes,
 } from 'react';
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
+import { useMedia } from '../../lib/useMedia.ts';
 import { Icono, type NombreIcono } from './Icono.tsx';
 
 export { Icono, type NombreIcono } from './Icono.tsx';
@@ -203,27 +205,77 @@ export function salvoMientrasGuarda(guardando: boolean, alCerrar: () => void) {
   return guardando ? () => {} : alCerrar;
 }
 
-export function Dialogo({
-  titulo,
-  abierto,
-  alCerrar,
-  children,
-}: {
-  titulo: string;
-  abierto: boolean;
-  alCerrar: () => void;
-  children: ReactNode;
-}) {
+const CON_FOCO_POSIBLE = 'a[href], button, input, select, textarea, [tabindex]';
+
+function enfocablesDe(contenedor: HTMLElement) {
+  return [...contenedor.querySelectorAll<HTMLElement>(CON_FOCO_POSIBLE)].filter(
+    (elemento) => elemento.tabIndex >= 0 && !elemento.matches(':disabled'),
+  );
+}
+
+function perdioElFoco(contenedor: HTMLElement) {
+  const enfocado = document.activeElement;
+  if (enfocado === null || enfocado === document.body) return true;
+  return contenedor.contains(enfocado) && enfocado.matches(':disabled');
+}
+
+function useFocoAdentro(contenedor: RefObject<HTMLDivElement | null>) {
+  const [abridor] = useState(() => document.activeElement);
+
+  useEffect(() => {
+    const dialogo = contenedor.current!;
+    if (!dialogo.contains(document.activeElement)) dialogo.focus();
+    const vigia = new MutationObserver(() => {
+      if (perdioElFoco(dialogo)) dialogo.focus();
+    });
+    vigia.observe(dialogo, { subtree: true, childList: true, attributeFilter: ['disabled'] });
+    return () => {
+      vigia.disconnect();
+      const seCerro = !dialogo.isConnected && document.activeElement === document.body;
+      if (seCerro && abridor instanceof HTMLElement && abridor.isConnected) abridor.focus();
+    };
+  }, [contenedor, abridor]);
+}
+
+function TopeDeFoco({ contenedor, irA }: { contenedor: RefObject<HTMLDivElement | null>; irA: 'primero' | 'ultimo' }) {
+  function darLaVuelta() {
+    const dialogo = contenedor.current!;
+    const destino = enfocablesDe(dialogo).at(irA === 'primero' ? 0 : -1);
+    (destino ?? dialogo).focus();
+  }
+
+  return <span tabIndex={0} className="sr-only" onFocus={darLaVuelta} />;
+}
+
+type PropsDeDialogo = { titulo: string; alCerrar: () => void; children: ReactNode };
+
+export function Dialogo({ abierto, ...props }: PropsDeDialogo & { abierto: boolean }) {
+  return abierto ? <DialogoAbierto {...props} /> : null;
+}
+
+function DialogoAbierto({ titulo, alCerrar, children }: PropsDeDialogo) {
   const idTitulo = useId();
+  const contenedor = useRef<HTMLDivElement>(null);
   const cierreConElFondo = useCierreConElFondo(alCerrar);
-  if (!abierto) return null;
+  useFocoAdentro(contenedor);
+
   return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/25 p-4" {...cierreConElFondo}>
+    <div
+      className="fixed inset-0 z-20 flex items-center justify-center bg-black/25 p-4"
+      {...cierreConElFondo}
+      onMouseDown={(evento) => {
+        if (evento.target === evento.currentTarget) evento.preventDefault();
+        cierreConElFondo.onMouseDown(evento);
+      }}
+    >
+      <TopeDeFoco contenedor={contenedor} irA="ultimo" />
       <div
+        ref={contenedor}
         role="dialog"
         aria-modal="true"
         aria-labelledby={idTitulo}
-        className="dialogo-entrando w-full max-w-lg rounded-[14px] bg-panel p-5 shadow-2xl shadow-black/20"
+        tabIndex={-1}
+        className="dialogo-entrando w-full max-w-lg rounded-[14px] bg-panel p-5 shadow-2xl shadow-black/20 outline-none"
         onClick={(evento) => evento.stopPropagation()}
       >
         <h2 id={idTitulo} className="mb-4 text-base font-semibold">
@@ -231,6 +283,7 @@ export function Dialogo({
         </h2>
         {children}
       </div>
+      <TopeDeFoco contenedor={contenedor} irA="primero" />
     </div>
   );
 }
@@ -278,17 +331,22 @@ export function Pagina({
   );
 }
 
+const VENTANA_DE_TELEFONO = '(width < 48rem)';
+
 export function Ventana({
   etiqueta,
   alCerrar,
   encabezado,
+  accion,
   children,
 }: {
   etiqueta: string;
   alCerrar: () => void;
   encabezado: ReactNode;
+  accion?: ReactNode;
   children: ReactNode;
 }) {
+  const angosta = useMedia(VENTANA_DE_TELEFONO);
   useEffect(() => {
     function alTeclear(evento: globalThis.KeyboardEvent) {
       if (evento.key === 'Escape' && document.querySelectorAll('[role="dialog"]').length === 1) alCerrar();
@@ -298,18 +356,29 @@ export function Ventana({
   }, [alCerrar]);
 
   const cierreConElFondo = useCierreConElFondo(alCerrar);
+  const botones = [
+    hayAlgo(accion) && (
+      <div
+        key="accion"
+        className="max-md:basis-full max-md:[&>button]:h-10 max-md:[&>button]:w-full max-md:[&>button]:justify-center md:-ml-0.5 md:flex md:items-center md:self-stretch"
+      >
+        {accion}
+      </div>
+    ),
+    <BotonIcono key="cerrar" icono="cerrar" etiqueta="Cerrar" className="size-10 md:size-8" onClick={alCerrar} />,
+  ];
 
   return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/25 p-6" {...cierreConElFondo}>
+    <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/25 p-2 md:p-6" {...cierreConElFondo}>
       <div
         role="dialog"
         aria-modal="true"
         aria-label={etiqueta}
-        className="dialogo-entrando flex max-h-full w-full max-w-5xl flex-col rounded-[14px] bg-panel shadow-2xl shadow-black/20"
+        className="dialogo-entrando flex max-h-full w-full max-w-5xl flex-col rounded-[14px] bg-panel shadow-2xl shadow-black/20 max-md:h-full"
       >
-        <div className="flex items-start gap-4 px-6 pt-5 pb-4">
+        <div className="flex items-start gap-x-2 gap-y-3 px-4 pt-3 pb-3 max-md:flex-wrap md:gap-4 md:px-6 md:pt-5 md:pb-4">
           <div className="min-w-0 flex-1">{encabezado}</div>
-          <BotonIcono icono="cerrar" etiqueta="Cerrar" onClick={alCerrar} />
+          {angosta ? botones.toReversed() : botones}
         </div>
         <div className="min-h-0 flex-1 overflow-auto">{children}</div>
       </div>
@@ -325,11 +394,13 @@ export function Pestanas<T extends string>({
   pestanas,
   activa,
   alCambiar,
+  repartidas = false,
   children,
 }: {
   pestanas: readonly Pestana<T>[];
   activa: T;
   alCambiar: (id: T) => void;
+  repartidas?: boolean;
   children: ReactNode;
 }) {
   const base = useId();
@@ -346,7 +417,11 @@ export function Pestanas<T extends string>({
 
   return (
     <>
-      <div role="tablist" className="flex gap-1 border-b border-borde-fuerte px-4 md:px-6" onKeyDown={moverConFlechas}>
+      <div
+        role="tablist"
+        className={`flex gap-1 border-b border-borde-fuerte px-4 md:px-6 ${repartidas ? 'max-md:gap-0 max-md:px-2' : ''}`}
+        onKeyDown={moverConFlechas}
+      >
         {pestanas.map((pestana) => {
           const elegida = pestana.id === activa;
           return (
@@ -359,9 +434,9 @@ export function Pestanas<T extends string>({
               aria-controls={`${base}-panel`}
               tabIndex={elegida ? 0 : -1}
               onClick={() => alCambiar(pestana.id)}
-              className={`-mb-px flex items-center gap-1.5 border-b px-1.5 py-2.5 font-medium ${enfoque} ${elegida ? 'border-texto text-texto' : 'border-transparent text-apagado hover:text-texto'}`}
+              className={`-mb-px flex items-center gap-1.5 border-b px-1.5 py-2.5 font-medium ${enfoque} ${repartidas ? 'max-md:flex-1 max-md:justify-center' : ''} ${elegida ? 'border-texto text-texto' : 'border-transparent text-apagado hover:text-texto'}`}
             >
-              <Icono nombre={pestana.icono} />
+              <Icono nombre={pestana.icono} className={repartidas ? 'size-4 max-md:hidden' : 'size-4'} />
               {pestana.texto}
             </button>
           );

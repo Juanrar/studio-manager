@@ -18,14 +18,14 @@ export function MesAMes({ meses }: { meses: Mes[] }) {
   const mes = meses.find((m) => m.mes === elegido) ?? meses[meses.length - 1];
   if (mes === undefined) return null;
   return (
-    <div className="mt-6 grid grid-cols-[minmax(0,1fr)_19rem] gap-8 border-t border-borde pt-5">
+    <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 border-t border-borde pt-5 lg:grid-cols-[minmax(0,1fr)_19rem] lg:gap-8">
       <section>
         <h3 className="mb-2.5 text-[15px] font-semibold">Mes a mes</h3>
         <GraficoPorMes meses={meses} elegido={mes.mes} alElegir={setElegido} />
       </section>
       <section
         aria-label={formatearMes(mes.mes)}
-        className="max-h-64 overflow-auto rounded-md border border-borde p-3"
+        className="rounded-md border border-borde p-3 lg:max-h-64 lg:overflow-auto"
       >
         <ResumenDelMes mes={mes} />
         <div className="mt-2">
@@ -48,8 +48,9 @@ function GraficoPorMes({
   const maximo = Math.max(1, ...meses.map((mes) => mes.tomadas + mes.vencidas));
   return (
     <div>
-      <div className="flex items-end gap-1.5">
-        {meses.map((mes) => {
+      <div className="max-md:flex max-md:flex-row-reverse max-md:overflow-x-auto max-md:p-0.5">
+        <div className="flex grow items-end gap-1.5 max-md:shrink-0">
+          {meses.map((mes) => {
           const activo = mes.mes === elegido;
           return (
             <button
@@ -59,7 +60,7 @@ function GraficoPorMes({
               aria-label={`${formatearMes(mes.mes)}: ${textoDeClases(mes.tomadas)}`}
               title={mes.compras.length > 0 ? textoDeCompras(mes.compras) : undefined}
               onClick={() => alElegir(mes.mes)}
-              className={`group flex min-w-0 flex-1 flex-col items-center rounded-md px-0.5 pt-1 pb-1.5 ${activo ? 'bg-elevado' : 'hover:bg-elevado/60'}`}
+              className={`group flex min-w-0 flex-1 flex-col items-center rounded-md px-0.5 pt-1 pb-1.5 max-md:w-12 max-md:flex-none ${activo ? 'bg-elevado' : 'hover:bg-elevado/60'}`}
             >
               <span className={`text-xs ${activo ? 'text-texto' : 'text-apagado'}`}>{mes.tomadas}</span>
               <span className="mt-1 flex w-full max-w-7 flex-col justify-end" style={{ height: ALTO_DEL_GRAFICO }}>
@@ -83,6 +84,7 @@ function GraficoPorMes({
             </button>
           );
         })}
+        </div>
       </div>
       <div className="mt-2 flex gap-4 text-xs text-apagado">
         <span className="flex items-center gap-1.5">

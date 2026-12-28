@@ -5,6 +5,7 @@ import { esErrorDeDominio } from '../lib/errores.ts';
 export function registrarManejoDeErrores(app: FastifyInstance, { sirveFrontend = false } = {}): void {
   app.setErrorHandler((error, request, reply) => {
     if (esErrorDeDominio(error)) {
+      if (error.segundosDeEspera !== undefined) reply.header('retry-after', error.segundosDeEspera);
       return reply
         .status(error.codigoHttp)
         .send(error.codigo === undefined ? { error: error.message } : { error: error.message, codigo: error.codigo });

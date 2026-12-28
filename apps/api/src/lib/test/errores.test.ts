@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DemasiadosIntentosError,
   esErrorDeDominio,
   NoEncontradoError,
   ReglaDeNegocioError,
@@ -32,6 +33,23 @@ describe('errores de dominio', () => {
     expect(error.codigo).toBe('MODELO_SATURADO');
     expect(error.message).toBe('El asistente está saturado');
     expect(error.name).toBe('ServicioNoDisponibleError');
+  });
+
+  it('DemasiadosIntentosError usa el código 429 y dice en cuántos minutos, redondeando hacia arriba', () => {
+    const error = new DemasiadosIntentosError(61);
+
+    expect(error.codigoHttp).toBe(429);
+    expect(error.codigo).toBe('DEMASIADOS_INTENTOS');
+    expect(error.segundosDeEspera).toBe(61);
+    expect(error.message).toBe('Demasiados intentos fallidos. Probá de nuevo en 2 minutos.');
+    expect(error.name).toBe('DemasiadosIntentosError');
+  });
+
+  it('DemasiadosIntentosError nunca pide esperar menos de 1 segundo ni de 1 minuto', () => {
+    const error = new DemasiadosIntentosError(-30);
+
+    expect(error.segundosDeEspera).toBe(1);
+    expect(error.message).toBe('Demasiados intentos fallidos. Probá de nuevo en 1 minuto.');
   });
 
   it('esErrorDeDominio distingue los errores propios de los demás', () => {

@@ -16,8 +16,8 @@ export function ResumenDelAlumno({ datos }: { datos: FichaDeAlumno }) {
     return <div className="p-6">{resumen.isError ? <Aviso>{mensajeDeError(resumen.error)}</Aviso> : <Cargando />}</div>;
   }
   return (
-    <div className="p-6">
-      <div className="grid grid-cols-[13rem_minmax(0,1fr)_19rem] gap-8">
+    <div className="p-4 md:p-6">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 md:grid-cols-[13rem_minmax(0,1fr)] md:gap-8 lg:grid-cols-[13rem_minmax(0,1fr)_19rem]">
         <section>
           <Titulo>Contacto</Titulo>
           <Contacto datos={datos} />
@@ -33,11 +33,11 @@ export function ResumenDelAlumno({ datos }: { datos: FichaDeAlumno }) {
         </section>
         <section>
           <Titulo>Actividad</Titulo>
-          <div className="grid grid-cols-3 gap-x-6 gap-y-4">
+          <div className="grid grid-cols-2 gap-x-6 gap-y-4 md:grid-cols-3">
             <Indicadores resumen={resumen.data} />
           </div>
         </section>
-        <section>
+        <section className="md:col-span-2 lg:col-span-1">
           <Titulo>Toma clases con</Titulo>
           <Profesores profesores={resumen.data.profesores} />
         </section>
@@ -62,7 +62,7 @@ function Contacto({ datos }: { datos: FichaDeAlumno }) {
       {filas.map(([icono, valor]) => (
         <li key={icono} className="flex items-center gap-2 text-tenue">
           <Icono nombre={icono} className="size-3.5 flex-none text-apagado" />
-          <span className="truncate">{valor ?? <span className="text-apagado">Vacío</span>}</span>
+          <span className="min-w-0 truncate max-md:break-words max-md:whitespace-normal">{valor ?? <span className="text-apagado">Vacío</span>}</span>
         </li>
       ))}
     </ul>
@@ -73,7 +73,7 @@ function Indicador({ etiqueta, valor, nota }: { etiqueta: string; valor: ReactNo
   return (
     <div className="min-w-0">
       <div className="text-apagado">{etiqueta}</div>
-      <div className="mt-0.5 text-[15px] font-semibold">{valor}</div>
+      <div className="mt-0.5 text-[15px] font-semibold [&>span]:h-auto [&>span]:min-h-5 [&>span]:whitespace-normal">{valor}</div>
       {nota !== undefined && <div className="text-xs text-apagado">{nota}</div>}
     </div>
   );
@@ -111,7 +111,7 @@ function Indicadores({ resumen }: { resumen: ResumenDeAlumno }) {
 function Profesores({ profesores }: { profesores: ResumenDeAlumno['profesores'] }) {
   if (profesores.length === 0) return <p className="text-apagado">Todavía no tomó clases</p>;
   return (
-    <ul className="grid grid-cols-2 gap-3">
+    <ul className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2">
       {profesores.map((profesor) => (
         <li key={profesor.id} className="flex min-w-0 items-center gap-2.5">
           <span className="[&>span]:size-8 [&>span]:text-sm">

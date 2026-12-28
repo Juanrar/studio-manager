@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { crearProfesorSchema, porcentajeBpSchema, type Profesor } from '@studio/shared';
-import { Aviso, Boton, Campo, Entrada } from '../../components/ui/index.tsx';
+import { Aviso, Boton, Campo, Dialogo, Entrada, salvoMientrasGuarda } from '../../components/ui/index.tsx';
 import { textoAPorcentajeBp } from '../../lib/formato.ts';
 import { mostrarErrorDeApi } from '../../lib/formularios.ts';
 import { useActualizarProfesor, useCrearProfesor } from './api.ts';
@@ -41,7 +41,7 @@ function valoresIniciales(profesor?: Profesor) {
   };
 }
 
-export function NuevoProfesorForm({ alTerminar }: { alTerminar: () => void }) {
+export function NuevoProfesor({ alTerminar }: { alTerminar: () => void }) {
   const crear = useCrearProfesor();
   const formulario = useForm({
     resolver: zodResolver(nuevoProfesorSchema),
@@ -59,24 +59,26 @@ export function NuevoProfesorForm({ alTerminar }: { alTerminar: () => void }) {
   });
 
   return (
-    <form onSubmit={enviar} className="flex flex-col gap-3" noValidate>
-      {errors.root?.message !== undefined && <Aviso>{errors.root.message}</Aviso>}
-      <div className="grid gap-3 sm:grid-cols-2">
-        {CAMPOS_PERSONALES.map(({ campo, etiqueta }) => (
-          <Campo key={campo} etiqueta={etiqueta} error={errors[campo]?.message}>
-            {(id) => <Entrada id={id} {...formulario.register(campo)} />}
+    <Dialogo titulo="Nuevo profesor" abierto alCerrar={salvoMientrasGuarda(crear.isPending, alTerminar)}>
+      <form onSubmit={enviar} className="flex flex-col gap-3" noValidate>
+        {errors.root?.message !== undefined && <Aviso>{errors.root.message}</Aviso>}
+        <div className="grid gap-3 sm:grid-cols-2">
+          {CAMPOS_PERSONALES.map(({ campo, etiqueta }) => (
+            <Campo key={campo} etiqueta={etiqueta} error={errors[campo]?.message}>
+              {(id) => <Entrada id={id} {...formulario.register(campo)} />}
+            </Campo>
+          ))}
+          <Campo etiqueta="Porcentaje por alumno (%)" error={errors.porcentaje?.message}>
+            {(id) => <Entrada id={id} inputMode="decimal" placeholder="50" {...formulario.register('porcentaje')} />}
           </Campo>
-        ))}
-        <Campo etiqueta="Porcentaje por alumno (%)" error={errors.porcentaje?.message}>
-          {(id) => <Entrada id={id} inputMode="decimal" placeholder="50" {...formulario.register('porcentaje')} />}
-        </Campo>
-      </div>
-      <BotonesDeFormulario enviando={isSubmitting} alCancelar={alTerminar} />
-    </form>
+        </div>
+        <BotonesDeFormulario enviando={isSubmitting} alCancelar={alTerminar} />
+      </form>
+    </Dialogo>
   );
 }
 
-export function EditarProfesorForm({ profesor, alTerminar }: { profesor: Profesor; alTerminar: () => void }) {
+export function EditarProfesor({ profesor, alTerminar }: { profesor: Profesor; alTerminar: () => void }) {
   const actualizar = useActualizarProfesor();
   const formulario = useForm({
     resolver: zodResolver(datosProfesorSchema),
@@ -94,24 +96,26 @@ export function EditarProfesorForm({ profesor, alTerminar }: { profesor: Profeso
   });
 
   return (
-    <form onSubmit={enviar} className="flex flex-col gap-3" noValidate>
-      {errors.root?.message !== undefined && <Aviso>{errors.root.message}</Aviso>}
-      <div className="grid gap-3 sm:grid-cols-2">
-        {CAMPOS_PERSONALES.map(({ campo, etiqueta }) => (
-          <Campo key={campo} etiqueta={etiqueta} error={errors[campo]?.message}>
-            {(id) => <Entrada id={id} {...formulario.register(campo)} />}
-          </Campo>
-        ))}
-      </div>
-      <BotonesDeFormulario enviando={isSubmitting} alCancelar={alTerminar} />
-    </form>
+    <Dialogo titulo="Editar profesor" abierto alCerrar={salvoMientrasGuarda(actualizar.isPending, alTerminar)}>
+      <form onSubmit={enviar} className="flex flex-col gap-3" noValidate>
+        {errors.root?.message !== undefined && <Aviso>{errors.root.message}</Aviso>}
+        <div className="grid gap-3 sm:grid-cols-2">
+          {CAMPOS_PERSONALES.map(({ campo, etiqueta }) => (
+            <Campo key={campo} etiqueta={etiqueta} error={errors[campo]?.message}>
+              {(id) => <Entrada id={id} {...formulario.register(campo)} />}
+            </Campo>
+          ))}
+        </div>
+        <BotonesDeFormulario enviando={isSubmitting} alCancelar={alTerminar} />
+      </form>
+    </Dialogo>
   );
 }
 
 function BotonesDeFormulario({ enviando, alCancelar }: { enviando: boolean; alCancelar: () => void }) {
   return (
     <div className="flex justify-end gap-2">
-      <Boton variante="secundario" onClick={alCancelar}>
+      <Boton variante="secundario" disabled={enviando} onClick={alCancelar}>
         Cancelar
       </Boton>
       <Boton type="submit" disabled={enviando}>

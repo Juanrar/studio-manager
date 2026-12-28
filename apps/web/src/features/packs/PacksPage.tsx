@@ -33,6 +33,7 @@ export function PacksPage() {
   const packs = usePacks({ incluirInactivos });
   const actualizar = useActualizarPack();
   const [editando, setEditando] = useState<Pack | 'nuevo' | null>(null);
+  const cerrarElAbierto = () => setEditando((actual) => (actual === editando ? null : actual));
 
   return (
     <Pagina
@@ -73,8 +74,8 @@ export function PacksPage() {
         </Tabla>
       )}
 
-      {editando === 'nuevo' && <NuevoPack alTerminar={() => setEditando(null)} />}
-      {editando !== null && editando !== 'nuevo' && <EditarPack pack={editando} alTerminar={() => setEditando(null)} />}
+      {editando === 'nuevo' && <NuevoPack alTerminar={cerrarElAbierto} />}
+      {editando !== null && editando !== 'nuevo' && <EditarPack key={editando.id} pack={editando} alTerminar={cerrarElAbierto} />}
     </Pagina>
   );
 }
