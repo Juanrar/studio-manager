@@ -25,7 +25,7 @@ export function MesAMes({ meses }: { meses: Mes[] }) {
       </section>
       <section
         aria-label={formatearMes(mes.mes)}
-        className="rounded-md border border-borde p-3 lg:max-h-64 lg:overflow-auto"
+        className="rounded-lg bg-elevado p-3 lg:max-h-64 lg:overflow-auto"
       >
         <ResumenDelMes mes={mes} />
         <div className="mt-2">
@@ -132,8 +132,8 @@ function ClasesDelMes({ mes }: { mes: Mes }) {
       </thead>
       <tbody>
         {mes.clases.map((clase, indice) => (
-          <tr key={indice} className="border-t border-borde">
-            <td className="h-7 pr-3 text-tenue">{formatearFecha(clase.fecha).slice(0, 5)}</td>
+          <tr key={indice} className="border-t border-borde-fuerte">
+            <td className="h-7 pr-3 tabular-nums text-tenue">{formatearFecha(clase.fecha).slice(0, 5)}</td>
             <td className="h-7 pr-3">{clase.estilo}</td>
             <td className="h-7 text-tenue">
               {clase.profesor.nombre} {clase.profesor.apellido}

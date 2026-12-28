@@ -86,6 +86,34 @@ describe('/alumnos', () => {
     expect(screen.getByText('4 alumnos · 1 con el pack vigente')).toBeInTheDocument();
   });
 
+  it('en el teléfono, los datos del renglón que no se entienden solos llevan su etiqueta', async () => {
+    conSesion(RECEPCION);
+    const martina = unAlumnoEnListado({
+      id: 10,
+      nombre: 'Martina',
+      apellido: 'García',
+      dni: '38555666',
+      estadoPack: 'vigente',
+      pagoActual: { pack: 'Pack x8', cantidadClases: 8, clasesRestantes: 6, venceEl: '2026-04-01' },
+      ultimaClase: '2026-03-03',
+    });
+    servidor.use(http.get('/api/alumnos', () => HttpResponse.json(unListadoDeAlumnos([martina]))));
+    renderizarEn('/alumnos');
+
+    const fila = (await screen.findByRole('link', { name: 'García, Martina' })).closest('tr')!;
+
+    expect(within(fila).getAllByRole('cell').map((celda) => celda.dataset.etiqueta ?? null)).toEqual([
+      null,
+      null,
+      null,
+      'Clases',
+      'Vence',
+      null,
+      'DNI',
+      'Última clase',
+    ]);
+  });
+
   it('"Mostrar dados de baja" es un interruptor que suma a los dados de baja', async () => {
     conSesion(RECEPCION);
     const martina = unAlumnoEnListado({ id: 10, nombre: 'Martina', apellido: 'García' });
@@ -194,6 +222,20 @@ describe('/alumnos', () => {
     expect(await screen.findByRole('link', { name: 'Ferreyra, Lucía' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(cuerpoRecibido).toMatchObject({ nombre: 'Lucía', apellido: 'Ferreyra' });
+  });
+
+  it('el alta no le ofrece a recepción autocompletar con sus propios datos, y el DNI pide el teclado numérico', async () => {
+    conSesion(RECEPCION);
+    servidor.use(http.get('/api/alumnos', () => HttpResponse.json(unListadoDeAlumnos([]))));
+    const { usuario } = renderizarEn('/alumnos');
+
+    await usuario.click(await screen.findByRole('button', { name: 'Nuevo alumno' }));
+    const dialogo = within(screen.getByRole('dialog', { name: 'Nuevo alumno' }));
+
+    for (const etiqueta of ['Nombre', 'Apellido', 'DNI', 'Teléfono', 'Email', 'Fecha de nacimiento', 'Contacto de emergencia']) {
+      expect(dialogo.getByLabelText(etiqueta)).toHaveAttribute('autocomplete', 'off');
+    }
+    expect(dialogo.getByLabelText('DNI')).toHaveAttribute('inputmode', 'numeric');
   });
 
   it('mientras guarda un alta, el diálogo no se cierra con "Cancelar" ni con el fondo', async () => {
