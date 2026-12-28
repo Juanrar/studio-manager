@@ -11,7 +11,7 @@ import { cerrarSesion, iniciarSesion } from './auth.service.ts';
 export async function rutasAuth(app: FastifyInstance): Promise<void> {
   app.post('/api/auth/login', async (request, reply) => {
     const { email, password } = loginSchema.parse(request.body);
-    const sesion = await iniciarSesion(email, password, app.reloj());
+    const sesion = await iniciarSesion(email, password, app.reloj(), app.intentosDeLogin);
     reply.setCookie(COOKIE_SESION, sesion.sesionId, opcionesCookieSesion(sesion.expiraEn));
     return sesion.usuario;
   });

@@ -10,6 +10,7 @@ import type { ModeloDeLenguaje } from './modules/asistente/modelo.ts';
 import { rutasAsistente } from './modules/asistente/asistente.routes.ts';
 import { rutasAsistencias } from './modules/asistencias/asistencias.routes.ts';
 import { rutasAuth } from './modules/auth/auth.routes.ts';
+import { crearContadorDeIntentos, type ContadorDeIntentos } from './modules/auth/auth.service.ts';
 import { rutasHorarios } from './modules/horarios/horarios.routes.ts';
 import { rutasClases } from './modules/clases/clases.routes.ts';
 import { rutasLiquidaciones } from './modules/liquidaciones/liquidaciones.routes.ts';
@@ -31,6 +32,7 @@ declare module 'fastify' {
   interface FastifyInstance {
     reloj: () => Date;
     hoy: () => FechaDia;
+    intentosDeLogin: ContadorDeIntentos;
   }
 }
 
@@ -41,6 +43,7 @@ export function buildApp(opciones: OpcionesApp = {}): FastifyInstance {
 
   const reloj = opciones.reloj ?? (() => new Date());
   app.decorate('reloj', reloj);
+  app.decorate('intentosDeLogin', crearContadorDeIntentos());
   app.decorate('hoy', () => hoyEnEstudio(reloj(), config.tzEstudio));
   registrarManejoDeErrores(app, { sirveFrontend: opciones.directorioWeb !== undefined });
   if (opciones.directorioWeb !== undefined) {
