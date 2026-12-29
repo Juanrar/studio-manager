@@ -1,4 +1,4 @@
-import { act, cleanup, screen } from '@testing-library/react';
+import { act, cleanup, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Clase, ClasesDelRango } from '@studio/shared';
@@ -52,7 +52,7 @@ function grillaCon(clases: Clase[]) {
   return pedidos;
 }
 
-const desplazamientoDeLaGrilla = () => screen.getByRole('group', { name: /^Martes/ }).closest('.overflow-auto')!.scrollTop;
+const desplazamientoDeLaGrilla = () => screen.getByRole('group', { name: /^Martes \d+$/ }).closest('.overflow-auto')!.scrollTop;
 
 describe('/grilla en el teléfono', () => {
   it('sin "vista" en la dirección abre el día de hoy, sin escribirla', async () => {
@@ -125,6 +125,30 @@ describe('/grilla al abrir', () => {
     await screen.findByRole('button', { name: /09:00 a 10:00/ });
 
     expect(desplazamientoDeLaGrilla()).toBe(antes);
+  });
+
+  it('al pasar del mes a un día espera las clases de ese día y no usa las del mes', async () => {
+    grillaCon([
+      unaClase({ id: 61, fecha: '2026-03-03', horaInicio: '08:30', horaFin: '09:30' }),
+      unaClase({ id: 62, fecha: '2026-03-17', horaInicio: '20:00', horaFin: '21:00' }),
+    ]);
+    const { usuario } = renderizarEn('/grilla?vista=mes');
+
+    await usuario.click(await screen.findByRole('button', { name: 'Martes 17, 1 clase' }));
+    await screen.findByRole('button', { name: /20:00 a 21:00/ });
+
+    await waitFor(() => expect(desplazamientoDeLaGrilla()).toBe((19 * 60 + 30 - 8 * 60) * 1.05));
+  });
+
+  it('una vez abierta en una semana sin clases, llegar a una con clases no la mueve', async () => {
+    grillaCon([unaClase({ id: 60, fecha: '2026-03-17', horaInicio: '19:00', horaFin: '20:00' })]);
+    const { usuario } = renderizarEn('/grilla');
+    await waitFor(() => expect(desplazamientoDeLaGrilla()).toBe((10 * 60 + 30 - 8 * 60) * 1.05));
+
+    await usuario.click(screen.getByRole('button', { name: 'Semana siguiente' }));
+    await screen.findByRole('button', { name: /19:00 a 20:00/ });
+
+    expect(desplazamientoDeLaGrilla()).toBe((10 * 60 + 30 - 8 * 60) * 1.05);
   });
 
   it('avisa que está cargando mientras las clases no llegan', async () => {

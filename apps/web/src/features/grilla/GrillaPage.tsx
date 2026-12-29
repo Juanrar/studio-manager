@@ -31,6 +31,7 @@ import { AvisoDeCambio, type ContenidoDelAviso } from './AvisoDeCambio.tsx';
 import { EditorDeClase, type Borrador } from './EditorDeClase.tsx';
 import { FIN_GRILLA, INICIO_GRILLA, PASO, PX_POR_MINUTO, aHora, aMinutos } from './minutos.ts';
 import { useArrastre } from './useArrastre.ts';
+import { useDesplazamientoAlAbrir } from './useDesplazamientoAlAbrir.ts';
 import { VistaDelMes } from './VistaDelMes.tsx';
 import { VistaDeSemana } from './VistaDeSemana.tsx';
 
@@ -186,6 +187,8 @@ export function GrillaPage() {
   const volver = `Volver a ${periodo.actual.toLowerCase()}`;
 
   const columnas = useRef<HTMLDivElement>(null);
+  const envoltura = useRef<HTMLDivElement>(null);
+  useDesplazamientoAlAbrir({ envoltura, clases: items, fechas, hoy, llegaronLosDatos: clases.isSuccess && !clases.isPlaceholderData });
   const [editor, setEditor] = useState<Editor | null>(null);
   const editorAbajo = telefono && editor !== null && estaArriba(editor.ancla);
   const [avisos, setAvisos] = useState<AvisoEnPantalla[]>([]);
@@ -421,7 +424,7 @@ export function GrillaPage() {
           <Cargando />
         </div>
       )}
-      <div className="min-h-0 flex-1">
+      <div ref={envoltura} className="min-h-0 flex-1">
       {vista === 'mes' && (
         <VistaDelMes
           semanas={periodo.semanas}

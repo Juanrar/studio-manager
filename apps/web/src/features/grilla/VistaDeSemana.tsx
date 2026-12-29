@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type PointerEvent, type RefObject } from 'react';
+import type { PointerEvent, RefObject } from 'react';
 import { Link } from 'react-router';
 import { diaSemanaIso, horaEnEstudio, type Clase } from '@studio/shared';
 import { colorDeNombre, superficie } from '../../components/ui/index.tsx';
@@ -8,8 +8,6 @@ import { FIN_GRILLA, INICIO_GRILLA, PX_POR_MINUTO, aHora, aMinutos } from './min
 import type { Fantasma } from './useArrastre.ts';
 
 const SANGRIA = 10;
-const MINUTOS_ANTES_DE_LA_PRIMERA = 30;
-const MINUTOS_ANTES_DE_AHORA = 90;
 const COLUMNAS_CON_HORAS = 'grid grid-cols-[64px_minmax(0,1fr)] max-md:grid-cols-[40px_minmax(0,1fr)]';
 
 const colorDeTexto = (color: string) => `color-mix(in oklab, ${color} 55%, black)`;
@@ -54,23 +52,6 @@ export function VistaDeSemana({ fechas, clases, hoy, interacciones, incrustada, 
   const ahora = !incrustada && fechas.includes(hoy) ? aMinutos(horaEnEstudio()) : null;
   const horasConEtiqueta = horas.filter((minutos) => ahora === null || Math.abs(minutos - ahora) >= 15);
 
-  const desplazable = useRef<HTMLDivElement>(null);
-  const alAbrir = useRef<{ conClases: boolean; top: number } | null>(null);
-  useLayoutEffect(() => {
-    if (incrustada) return;
-    const contenedor = desplazable.current!;
-    const conClases = clases.length > 0;
-    const anterior = alAbrir.current;
-    if (anterior && (anterior.conClases || !conClases || contenedor.scrollTop !== anterior.top)) return;
-    const referencias = [
-      ...(conClases ? [Math.min(...clases.map((clase) => aMinutos(clase.horaInicio))) - MINUTOS_ANTES_DE_LA_PRIMERA] : []),
-      ...(fechas.includes(hoy) ? [aMinutos(horaEnEstudio()) - MINUTOS_ANTES_DE_AHORA] : []),
-    ];
-    if (referencias.length === 0) return;
-    contenedor.scrollTop = Math.max(0, (Math.max(...referencias) - inicioDelRango) * PX_POR_MINUTO);
-    alAbrir.current = { conClases, top: contenedor.scrollTop };
-  });
-
   return (
     <div className={`isolate flex flex-col ${incrustada ? '' : `${superficie} h-full overflow-hidden`}`}>
       <div className={`${COLUMNAS_CON_HORAS} flex-none border-b border-borde`}>
@@ -89,7 +70,7 @@ export function VistaDeSemana({ fechas, clases, hoy, interacciones, incrustada, 
         </div>
       </div>
 
-      <div ref={desplazable} className={incrustada ? undefined : 'min-h-0 flex-1 overflow-auto'}>
+      <div data-desplazable={incrustada ? undefined : true} className={incrustada ? undefined : 'min-h-0 flex-1 overflow-auto'}>
         <div className={`${COLUMNAS_CON_HORAS} pt-2 ${incrustada ? 'pb-2' : 'pb-16'}`}>
           <div className="relative" style={{ height: alto }}>
             {horasConEtiqueta.map((minutos) => (
@@ -230,14 +211,14 @@ function ClaseEnLaGrilla({
       {clase.tieneCambios && !cancelada && (
         <span
           title="Cambio solo de esta semana"
-          className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-amber-600 @max-[64px]:top-auto @max-[64px]:right-0.5 @max-[64px]:bottom-0.5"
+          className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-amber-600 @max-[52px]:top-auto @max-[52px]:right-0.5 @max-[52px]:bottom-0.5"
         />
       )}
-      <div className={`${alto >= 22 ? 'py-1' : ''} pl-[3px] @min-[40px]:pl-[5px] @min-[64px]:pr-1.5 @min-[64px]:pl-2.5`}>
-        <p className="hidden truncate font-medium @min-[64px]:block">{clase.estilo}</p>
+      <div className={`${alto >= 22 ? 'py-1' : ''} pl-[3px] @min-[40px]:pl-[5px] @min-[52px]:pr-1.5 @min-[52px]:pl-2 @min-[64px]:pl-2.5`}>
+        <p className={`hidden truncate font-medium @min-[52px]:block ${clase.tieneCambios && !cancelada ? 'pr-2.5' : ''}`}>{clase.estilo}</p>
         <p
           className={`overflow-hidden text-[10px] whitespace-nowrap tabular-nums @max-[15px]:hidden @min-[34px]:text-[11px] @min-[64px]:text-xs ${
-            entraElHorario ? '' : '@min-[64px]:hidden'
+            entraElHorario ? '' : '@min-[52px]:hidden'
           } ${atenuado}`}
         >
           {clase.horaInicio.slice(0, 2)}
