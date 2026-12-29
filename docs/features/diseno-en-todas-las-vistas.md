@@ -1,6 +1,6 @@
 # Diseño en todas las vistas
 
-**Estado:** en curso  
+**Estado:** lista  
 **Depende de:** tema-claro, ficha-del-alumno-en-el-telefono, dialogos-mientras-guardan  
 **Listo cuando:** `pnpm test`, `pnpm typecheck` y `pnpm e2e` pasan, y todas las rutas del mapa, a 390 y a 1280 px, siguen las reglas de abajo sin textos cortados ni encimados.
 
@@ -62,20 +62,33 @@ Decisiones al hacerla (2026-12-28):
 
 Van en paralelo, cada una en su copia. Cada una toca solo su carpeta. Si le falta algo en `components/ui`, lo resuelve en su carpeta y lo informa.
 
-- [ ] **Tarea 2, Agenda y asistencia** (`features/agenda`). A 390 px el título "Asistencia · Hip-Hop" se parte y compite con "Agenda" y el lápiz. La lista de asistencias usa renglones. El mostrador para anotar es la acción principal de la pantalla.
-- [ ] **Tarea 3, Grilla** (`features/grilla`). A 390 px la semana muestra "H…", "1…", "L…": en el teléfono la vista inicial es Día, y en Semana una clase muestra lo que entra entero. En Mes el horario se corta: puntos con color o la cantidad. El arrastre, los avisos y los tests de arrastre no cambian. La línea de "ahora" es del mismo color que su etiqueta.
-- [ ] **Tarea 4, ficha del alumno y pagos** (`features/alumnos`, `features/pagos`). La tabla de Pagos en renglones en el teléfono. Los indicadores del Resumen con la misma forma que los de Liquidaciones. Alumnos en el teléfono sin columnas escondidas.
-- [ ] **Tarea 5, profesores y horarios** (`features/profesores`, `features/horarios`). El nombre del profesor aparece dos veces. En la ficha a 390 px el "+" tapa la duración. En Horarios a 390 px no se ven profesor, estado ni botones. Los días sin clases ocupan tanto como los demás. El listado de Profesores usa la misma fila que Alumnos.
-- [ ] **Tarea 6, packs, usuarios y login** (`features/packs`, `features/usuarios`, `features/auth`). En Packs a 390 px los botones quedan cortados.
-- [ ] **Tarea 7, Liquidaciones** (`features/liquidaciones`). A 390 px el título ocupa dos líneas y el mes queda suelto. "— contra el mes anterior" se repite siete veces sin decir nada. Hay una tarjeta sola en su fila. El ranking esconde columnas en el teléfono. La lista de profesores y el detalle se leen como maestro y detalle.
-- [ ] **Tarea 8, Asistente** (`features/asistente`). A 390 px el aviso de Google desborda su etiqueta. Las tarjetas de propuesta usan las piezas compartidas.
+- [x] **Tarea 2, Agenda y asistencia** (`features/agenda`). A 390 px el título "Asistencia · Hip-Hop" se parte y compite con "Agenda" y el lápiz. La lista de asistencias usa renglones. El mostrador para anotar es la acción principal de la pantalla.
+- [x] **Tarea 3, Grilla** (`features/grilla`). A 390 px la semana muestra "H…", "1…", "L…": en el teléfono la vista inicial es Día, y en Semana una clase muestra lo que entra entero. En Mes el horario se corta: puntos con color o la cantidad. El arrastre, los avisos y los tests de arrastre no cambian. La línea de "ahora" es del mismo color que su etiqueta.
+- [x] **Tarea 4, ficha del alumno y pagos** (`features/alumnos`, `features/pagos`). La tabla de Pagos en renglones en el teléfono. Los indicadores del Resumen con la misma forma que los de Liquidaciones. Alumnos en el teléfono sin columnas escondidas.
+- [x] **Tarea 5, profesores y horarios** (`features/profesores`, `features/horarios`). El nombre del profesor aparece dos veces. En la ficha a 390 px el "+" tapa la duración. En Horarios a 390 px no se ven profesor, estado ni botones. Los días sin clases ocupan tanto como los demás. El listado de Profesores usa la misma fila que Alumnos.
+- [x] **Tarea 6, packs, usuarios y login** (`features/packs`, `features/usuarios`, `features/auth`). En Packs a 390 px los botones quedan cortados.
+- [x] **Tarea 7, Liquidaciones** (`features/liquidaciones`). A 390 px el título ocupa dos líneas y el mes queda suelto. "— contra el mes anterior" se repite siete veces sin decir nada. Hay una tarjeta sola en su fila. El ranking esconde columnas en el teléfono. La lista de profesores y el detalle se leen como maestro y detalle.
+- [x] **Tarea 8, Asistente** (`features/asistente`). A 390 px el aviso de Google desborda su etiqueta. Las tarjetas de propuesta usan las piezas compartidas.
+
+Decisiones de las vistas (2026-12-29):
+
+- **Grilla.** En el teléfono, sin `vista` en la dirección, abre en Día; elegir una vista la escribe en la dirección. Al abrir se desplaza una vez hasta la primera clase o la hora actual, con los datos del período pedido y no con los provisorios. Lo que muestra una clase depende de su ancho: hasta 52 px, solo la hora.
+- **Agenda.** El aviso de anotado va debajo del buscador, para que se vea con el teclado abierto. Al escribir desaparece.
+- **Alumnos.** Un pago anulado lleva el pack y el monto tachados. El contacto de emergencia conserva su borde ámbar, porque es un dato de seguridad.
+- **Profesores.** El nombre aparece una vez, en el `h1`. El "+" de cada día va al lado del nombre del día.
+- **Login.** El formulario se muestra siempre, aunque `/api/auth/yo` no responda. La primera versión esperaba la sesión y dejaba la pantalla en "Cargando…" sin fin. Después de un error, el foco va a la contraseña; en el teléfono va al aviso, para no abrir el teclado encima.
+- **Liquidaciones.** El dinero va primero. Por debajo de 1024 px se ve la lista o el detalle, y elegir un profesor suma una entrada al historial. Los montos no se parten nunca. Al cerrar o pagar, el foco va al título y no al botón siguiente, para que un Enter de más no pague.
+- **Asistente.** La conversación baja sola solo si ya estaba al final y el foco no está en una tarjeta.
+- La espera del texto en `auth.test.tsx` pasó de `getByText` a `findByText`, porque `Cargando` tarda 300 ms en aparecer. La ficha del profesor exige un solo encabezado con el nombre, porque el `h2` repetido se fue.
+- Los filtros "Mostrar…" se buscan por el rol `switch` y no `checkbox`, porque ahora son un `Interruptor`.
+- `grilla-vistas.test.tsx` espera "1 más" por texto y después busca los días por rol. Buscar por rol en las 42 celdas del mes cuesta unos 250 ms por intento, y repetirlo mientras llegan los datos superaba el segundo de `findByRole` con la máquina cargada.
 
 ## Tarea 9: ajustes de las piezas después de las vistas
 
 Las siete vistas pidieron lo mismo a `components/ui`.
 
 - [x] **`Tabla enRenglones` según su lugar, no según la pantalla.** A 768 y 1024 px, con el menú a la vista, la tabla tiene 488 y 744 px y los botones quedan fuera. Una tabla pasa a renglones cuando no entra en su contenedor. A 1280 px nada cambia. Una tabla que entra entera sigue siendo tabla.
-- [ ] **Una sola acción al lado del título.** Con 15 alumnos en una clase, "Quitar" en su propia línea baja de 10 a 3 las filas a la vista. Una opción deja la acción a la derecha del renglón. La usa la lista de asistencias.
+- [x] **Una sola acción al lado del título.** Con 15 alumnos en una clase, "Quitar" en su propia línea baja de 10 a 3 las filas a la vista. Una opción deja la acción a la derecha del renglón. La usa la lista de asistencias.
 - [x] `Insignia` parte un texto largo en vez de salirse. Se sacan los arreglos sueltos de las pantallas.
 - [x] `prefers-contrast: more` marca también los bloques `bg-elevado`.
 - [x] La fila de contacto, repetida en las fichas del alumno y del profesor, pasa a `components/ui`.
@@ -84,8 +97,7 @@ Las siete vistas pidieron lo mismo a `components/ui`.
 Notas de la Tarea 9:
 
 - `enRenglones` recibe el corte en rem (27, 41, 46.5, 56 o 58). Sale de medir desde qué ancho de contenedor cada tabla deja de desbordar con datos largos.
-- La opción de una sola acción es `accionAlLado`. Queda hecha y medida con la lista de asistencias transformada fuera del repositorio. El checkbox se marca cuando `ClasePage` la use: `<Tabla enRenglones accionAlLado columnas={['Alumno', 'Pack', '']}>`, con `en-tabla:whitespace-normal` en lugar de `md:whitespace-normal` en sus celdas.
-- Falta sacar el arreglo suelto de `Insignia` en `EditarClase.tsx` al integrar Agenda.
+- La opción de una sola acción es `accionAlLado`. La usa la lista de asistencias: con 15 alumnos a 390x844 se ven 7 filas enteras al abrir. Con "Quitar" en su propia línea eran 3, y con la tabla de una sola línea, 10.
 - La aserción de Horarios sobre `md:table-fixed` pasó a `en-tabla:table-fixed`, porque la tabla fija ya no depende de la pantalla. La del título de la ficha del profesor exige ahora que el `h1` diga solo el nombre.
 
 ## Tests
@@ -102,38 +114,27 @@ Notas de la Tarea 9:
 | `Flotante` entra entero en la pantalla | Volver a una posición fija |
 | `Vacio` muestra el título, el detalle y la acción | Perder qué se puede hacer |
 | `Cargando` no aparece en una carga corta y sí en una larga | Mostrarlo siempre, o nunca |
+| `Tabla` pasa a renglones en cada corte | Volver a depender del ancho de la pantalla |
+| `FilaDeContacto` con y sin dato | Ofrecer una acción sobre un dato vacío |
+| Clase que no carga: título, error y vuelta a la agenda | Volver a mostrar solo el aviso |
+| Foco después de elegir una alumna, quitar una asistencia y cancelar la clase | Dejar el foco en `body` |
+| Grilla en el teléfono: abre en Día, y Semana sobrevive a recargar y girar | Omitir `vista=semana`, o depender del ancho después de elegir |
+| Grilla al abrir: primera clase, hora actual, datos del período pedido y sin moverse después | Calcular con los datos del período anterior, o en cada cambio |
+| Etiquetas de los renglones de Alumnos y Pagos, y pago anulado tachado | Sacar una etiqueta, o que un anulado se vea como uno vigente |
+| Alta de alumno sin autocompletar y con DNI numérico | Quitar `autoComplete` o `inputMode` |
+| Ficha del profesor: aviso si fallan los porcentajes y un solo encabezado con el nombre | Quitar el aviso, o repetir el nombre |
+| Packs vacíos y ayuda de la contraseña | Mostrar una tabla sin filas, o avisar el cierre de sesión en otra persona |
+| Login: foco inicial, "Entrando…", `/yo` sin responder y foco después de un error | Esperar la sesión para mostrar el formulario, o abrir el teclado solo |
+| Liquidaciones: historial, foco y mes al ir y volver entre lista y detalle | Reemplazar en vez de sumar historial, o perder el mes elegido |
+| Liquidaciones: comparación una sola vez, máximos con su unidad y foco al cerrar y pagar | Repetir la comparación vacía, o llevar el foco al botón que paga |
+| Asistente: último mensaje a la vista, sin arrastrar a quien lee ni a quien completa una tarjeta | Bajar siempre al llegar una respuesta |
+| Asistente: lista de clases del alta y entrada solo de los mensajes nuevos | Confirmar un alta sin ver sus horas, o animar al volver |
 
 jsdom no calcula distribución: las medidas (desbordes, textos encimados, 40 px) van en Chromium, a 360, 390, 768, 1024 y 1280 px, con datos comunes y largos.
 
 ## Verificación
 
-- [ ] `pnpm test`, `pnpm typecheck` y `pnpm e2e` pasan con todo integrado.
-- [ ] `pnpm mirar` con todas las rutas del mapa a 1280 y a 390 px, como admin y como recepción, sin errores.
-- [ ] Una revisión final compara las capturas entre sí: mismos espacios, títulos, renglones y botones en todas.
+- [x] `pnpm test`, `pnpm typecheck` y `pnpm e2e` pasan con todo integrado.
+- [x] `pnpm mirar` con todas las rutas del mapa a 1280 y a 390 px, como admin y como recepción, sin errores.
+- [x] Una revisión final compara las capturas entre sí: mismos espacios, títulos, renglones y botones en todas.
 
-## Dónde quedó (2026-12-28)
-
-Nada de esto está integrado todavía en `feature/diseno-en-todas-las-vistas`. Cada parte está en su rama local, sin subir, y todas salen de `feature/diseno-piezas`.
-
-| Rama | Estado |
-|---|---|
-| `feature/diseno-piezas` (`0aac662`) | Tarea 1, revisada y corregida |
-| `feature/diseno-profesores` (`894fd0b`) | Tarea 5, aprobada |
-| `feature/diseno-alumnos` (`9664baa`) | Tarea 4, aprobada y corregida |
-| `feature/diseno-asistente` (`896d788`) | Tarea 8, corregida después de la revisión |
-| `feature/diseno-liquidaciones` (`8dbeef7`) | Tarea 7, corrección pedida: el sueldo grande se parte en dos líneas |
-| `feature/diseno-packs` (`34b9af3`) | Tarea 6, corrección pedida: el login queda en "Cargando…" si `/api/auth/yo` no responde |
-| `feature/diseno-agenda` (`43ffc7f`) | Tarea 2, revisión pedida, sin resultado |
-| `feature/diseno-grilla` (`6b81f7f`) | Tarea 3, revisión pedida, sin resultado |
-
-Falta, en este orden:
-
-1. Ver si Liquidaciones y Packs tienen un commit de corrección más nuevo, y cerrar las revisiones de Agenda y Grilla.
-2. Grilla: a 1280 px, dos clases superpuestas muestran solo la hora; tiene que volver el nombre.
-3. Integrar las ramas.
-4. `Tabla`: renglones según el ancho disponible, para que a 768 y 1024 px no queden botones fuera de la vista, y una opción para poner una sola acción al lado del título (asistencias).
-5. `prefers-contrast: more` para los bloques `bg-elevado`; `Insignia` que parta textos largos.
-6. Completar la tabla de tests con los tests nuevos de cada tarea, anotar por qué cambiaron las aserciones de la ficha del profesor y de Horarios, y actualizar la fila de `/grilla` en `docs/mapa-de-pantallas.md`.
-7. La verificación de abajo, el cierre en el índice y el PR.
-
-Problemas previos, para otra feature: el asistente puede crear dos veces si se sale y se vuelve mientras guarda, y no muestra el nivel en la propuesta; después de entrar siempre se abre la Agenda.
