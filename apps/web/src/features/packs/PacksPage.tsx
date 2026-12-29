@@ -65,7 +65,7 @@ export function PacksPage() {
                 <Celda className={apagado}>
                   <span className={TEXTO_LARGO}>{pack.nombre}</span>
                 </Celda>
-                <Celda etiqueta="Clases:" className={`tabular-nums ${apagado}`}>
+                <Celda etiqueta="Clases" className={`tabular-nums ${apagado}`}>
                   {pack.cantidadClases}
                 </Celda>
                 <Celda className={`tabular-nums ${apagado}`}>{formatearPesos(pack.precio)}</Celda>
@@ -76,7 +76,7 @@ export function PacksPage() {
                   </Boton>
                   <Boton
                     variante="secundario"
-                    className="justify-center md:w-32"
+                    className="justify-center en-tabla:w-32"
                     onClick={() => actualizar.mutate({ id: pack.id, datos: { activo: !pack.activo } })}
                   >
                     {pack.activo ? 'Dejar de vender' : 'Volver a vender'}

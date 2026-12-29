@@ -56,7 +56,7 @@ export function PagosDelAlumno({ alumnoId }: { alumnoId: number }) {
       {pagos.isError && <Aviso>{mensajeDeError(pagos.error)}</Aviso>}
       {pagos.data && pagos.data.length === 0 && <Vacio incrustado titulo="Todavía no tiene pagos." />}
       {pagos.data && pagos.data.length > 0 && (
-        <Tabla incrustada enRenglones={56} columnas={COLUMNAS}>
+        <Tabla incrustada enRenglones={58} columnas={COLUMNAS}>
           {pagos.data.map((pago) => (
             <FilaDePago key={pago.id} pago={pago} alAnular={() => setAnulando(pago)} />
           ))}
