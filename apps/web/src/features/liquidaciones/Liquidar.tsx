@@ -1,6 +1,6 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { ClaseDelMes, FilaDelRanking, Liquidacion } from '@studio/shared';
-import { Aviso, Boton, Cargando, Dialogo, Icono, Insignia, salvoMientrasGuarda, PieDeDialogo } from '../../components/ui/index.tsx';
+import { Aviso, Boton, Cargando, Dialogo, Icono, Insignia, salvoMientrasGuarda, PieDeDialogo, enfoque } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
 import { formatearFecha, formatearPesos, formatearPorcentaje } from '../../lib/formato.ts';
 import { useCerrarLiquidacion, useMarcarPagada, useTableroDelProfesor } from './api.ts';
@@ -57,6 +57,19 @@ export function Liquidar({ tablero, periodo, profesorId, alElegir, alVolver }: P
   );
 }
 
+function useFocoAlAvanzar(estado: EstadoDeLiquidacion, confirmando: boolean) {
+  const titulo = useRef<HTMLHeadingElement>(null);
+  const estadoVisto = useRef(estado);
+
+  useEffect(() => {
+    if (confirmando || estadoVisto.current === estado) return;
+    estadoVisto.current = estado;
+    if (document.activeElement === document.body) titulo.current?.focus();
+  }, [estado, confirmando]);
+
+  return titulo;
+}
+
 function LiquidacionDelProfesor({ fila, periodo }: { fila: FilaDelRanking; periodo: string }) {
   const ficha = useTableroDelProfesor(fila.profesor.id, periodo);
   const pagar = useMarcarPagada(periodo);
@@ -67,12 +80,15 @@ function LiquidacionDelProfesor({ fila, periodo }: { fila: FilaDelRanking; perio
   const sueldo = sueldoDe(fila);
   const textoCalculadoHoy = calculadoHoy(fila);
   const porcentajeBp = ficha.data?.profesor.porcentajeBp ?? null;
+  const titulo = useFocoAlAvanzar(estado, confirmando);
 
   return (
     <div className="@container flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-2">
-          <h2 className="text-lg font-semibold">{nombre}</h2>
+          <h2 ref={titulo} tabIndex={-1} className={`rounded-sm text-lg font-semibold ${enfoque}`}>
+            {nombre}
+          </h2>
           <Pasos estado={estado} />
         </div>
         <div className="flex flex-wrap gap-2">
@@ -90,13 +106,13 @@ function LiquidacionDelProfesor({ fila, periodo }: { fila: FilaDelRanking; perio
         </div>
       </div>
       {pagar.isError && <Aviso>{mensajeDeError(pagar.error)}</Aviso>}
-      <div className="grid grid-cols-2 gap-3 rounded-lg bg-elevado p-3 tabular-nums @xl:grid-cols-4">
-        <Dato nombre="Sueldo" valor={formatearPesos(sueldo)} grande className="col-span-full @xl:col-span-1">
+      <div className="grid grid-cols-2 gap-3 rounded-lg bg-elevado p-3 tabular-nums @xl:grid-cols-3">
+        <Dato nombre="Sueldo" valor={formatearPesos(sueldo)} grande className="col-span-full">
           {textoCalculadoHoy !== null && <p className="text-xs text-amber-800">{textoCalculadoHoy}</p>}
         </Dato>
         <Dato nombre="Clases dictadas" valor={ficha.data === undefined ? SIN_DATO : String(ficha.data.clasesDictadas)} />
         <Dato nombre="Porcentaje" valor={porcentajeBp === null ? SIN_DATO : formatearPorcentaje(porcentajeBp)} />
-        <Dato nombre="Alias o CBU" valor={ficha.data?.profesor.aliasCbu ?? SIN_DATO} className="col-span-full @xl:col-span-1" />
+        <Dato nombre="Alias o CBU" valor={ficha.data?.profesor.aliasCbu ?? SIN_DATO} className="col-span-full wrap-anywhere @xl:col-span-1" />
       </div>
       {ficha.isPending && <Cargando />}
       {ficha.isError && <Aviso>{mensajeDeError(ficha.error)}</Aviso>}
@@ -187,9 +203,9 @@ function Dato({
   children?: ReactNode;
 }) {
   return (
-    <div role="group" aria-label={nombre} className={`min-w-0 wrap-anywhere ${className}`}>
+    <div role="group" aria-label={nombre} className={`min-w-0 ${className}`}>
       <p className="text-xs text-apagado">{nombre}</p>
-      <p className={grande ? 'text-2xl font-semibold' : 'text-base'}>{valor}</p>
+      <p className={grande ? 'text-2xl font-semibold whitespace-nowrap' : 'text-base'}>{valor}</p>
       {children}
     </div>
   );

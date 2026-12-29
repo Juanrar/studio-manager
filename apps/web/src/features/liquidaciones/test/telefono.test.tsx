@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Indicadores, TableroDelMes, TableroDelProfesor } from '@studio/shared';
 import { simularPantallaAngosta } from '../../../../test/pantalla.ts';
 import { ADMIN, conSesion, renderizarEn } from '../../../../test/render.tsx';
@@ -72,6 +72,10 @@ function volverALaLista() {
   return screen.getByRole('button', { name: 'Volver a la lista' });
 }
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe('lista y detalle en el teléfono', () => {
   it('elegir un profesor suma una entrada al historial y lleva el foco a "Volver a la lista"', async () => {
     const { router, usuario } = abrirEnElTelefono(LIQUIDAR);
@@ -117,6 +121,20 @@ describe('lista y detalle en el teléfono', () => {
     expect(router.state.historyAction).toBe('REPLACE');
   });
 
+  it('al volver al mes en que se eligió, "Volver a la lista" vuelve atrás sin duplicar la entrada', async () => {
+    const { router, usuario } = abrirEnElTelefono(LIQUIDAR);
+    await usuario.click(await filaDeIaru());
+    for (const mes of ['2026-02', '2026-03']) {
+      fireEvent.change(screen.getByLabelText('Mes'), { target: { value: mes } });
+      await screen.findByRole('heading', { name: 'Iaru Speroni' });
+    }
+
+    await usuario.click(volverALaLista());
+
+    expect(router.state.historyAction).toBe('POP');
+    expect(router.state.location.search).toBe('?periodo=2026-03&solapa=liquidar');
+  });
+
   it('entrando con el profesor en la dirección, "Volver a la lista" lo saca sin sumar historial', async () => {
     const { router, usuario } = abrirEnElTelefono(`${LIQUIDAR}&profesor=2`);
 
@@ -133,12 +151,13 @@ describe('lista y detalle en el teléfono', () => {
   });
 
   it('el título conserva su texto y "mes en curso" se ve junto al selector', async () => {
-    const hoy = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Argentina/Buenos_Aires' }).format(Date.now());
-    abrirEnElTelefono(`/liquidaciones?periodo=${hoy.slice(0, 7)}`);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-03-15T15:00:00Z'));
+    abrirEnElTelefono('/liquidaciones?periodo=2026-03');
 
     await screen.findByRole('group', { name: 'Asistencias' });
 
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/^Liquidaciones de \p{L}+ de \d{4}mes en curso$/u);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Liquidaciones de marzo de 2026mes en curso');
     expect(screen.getAllByText('mes en curso')).toHaveLength(2);
   });
 });
@@ -157,8 +176,20 @@ describe('Resumen', () => {
 
     const actividad = within(await screen.findByRole('region', { name: 'Actividad diaria' }));
 
-    expect(actividad.getByText('máximo 4')).toBeInTheDocument();
-    expect(actividad.getByText('máximo $6.700')).toBeInTheDocument();
+    expect(actividad.getByText('máximo 4 asistencias')).toBeInTheDocument();
+    expect(actividad.getByText('máximo $6.700 cobrados')).toBeInTheDocument();
+  });
+
+  it('con una sola asistencia en el mejor día lo dice en singular', async () => {
+    abrir('/liquidaciones?periodo=2026-03', { ...TABLERO, porDia: [{ fecha: '2026-03-01', asistencias: 1, cobrado: 0 }] });
+
+    expect(await screen.findByText('máximo 1 asistencia')).toBeInTheDocument();
+  });
+
+  it('el gráfico de sueldos dice que el máximo es un sueldo', async () => {
+    abrir('/liquidaciones?periodo=2026-03&solapa=estadisticas&profesor=2');
+
+    expect(await screen.findByText('máximo $0 de sueldo')).toBeInTheDocument();
   });
 
   it('sin profesores, el ranking lo dice', async () => {
@@ -168,5 +199,55 @@ describe('Resumen', () => {
 
     await waitFor(() => expect(ranking.getByText('No hay profesores en este mes.')).toBeInTheDocument());
     expect(ranking.queryByRole('table')).not.toBeInTheDocument();
+  });
+});
+
+describe('foco después de avanzar la liquidación', () => {
+  const liquidacion = { id: 70, profesorId: 2, periodo: '2026-03', monto: 4000, pagadoEn: null };
+  const pagada = { ...liquidacion, pagadoEn: '2026-04-02T15:00:00.000Z' };
+  const con = (datos: typeof liquidacion | typeof pagada): TableroDelMes => ({
+    ...TABLERO,
+    profesores: [{ ...TABLERO.profesores[0]!, liquidacion: datos }],
+  });
+  const titulo = () => screen.getByRole('heading', { name: 'Iaru Speroni' });
+
+  it('después de "Cerrar liquidación" queda en el título del detalle', async () => {
+    const { usuario } = abrir(`${LIQUIDAR}&profesor=2`);
+    servidor.use(
+      http.post('/api/liquidaciones', () => {
+        servidor.use(http.get('/api/tablero', () => HttpResponse.json(con(liquidacion))));
+        return HttpResponse.json(liquidacion, { status: 201 });
+      }),
+    );
+
+    await usuario.click(await screen.findByRole('button', { name: 'Cerrar liquidación' }));
+    await usuario.click(
+      within(screen.getByRole('dialog', { name: 'Cerrar liquidación' })).getByRole('button', { name: 'Cerrar liquidación' }),
+    );
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(titulo()).toHaveFocus());
+  });
+
+  it('después de "Marcar como pagada" queda en el título del detalle', async () => {
+    const { usuario } = abrir(`${LIQUIDAR}&profesor=2`, con(liquidacion));
+    servidor.use(
+      http.post('/api/liquidaciones/70/pagar', () => {
+        servidor.use(http.get('/api/tablero', () => HttpResponse.json(con(pagada))));
+        return HttpResponse.json(pagada);
+      }),
+    );
+
+    await usuario.click(await screen.findByRole('button', { name: 'Marcar como pagada' }));
+
+    await waitFor(() => expect(titulo()).toHaveFocus());
+  });
+
+  it('al abrir un detalle el título no toma el foco', async () => {
+    abrir(`${LIQUIDAR}&profesor=2`, con(liquidacion));
+
+    await screen.findByRole('button', { name: 'Marcar como pagada' });
+
+    expect(titulo()).not.toHaveFocus();
   });
 });

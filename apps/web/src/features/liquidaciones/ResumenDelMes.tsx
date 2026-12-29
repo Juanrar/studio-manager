@@ -30,7 +30,10 @@ function ActividadDiaria({ porDia }: { porDia: TableroDelMes['porDia'] }) {
   const masCobrado = Math.max(0, ...porDia.map((dia) => dia.cobrado));
   return (
     <Panel id="titulo-actividad" titulo="Actividad diaria">
-      <Escala barras={`máximo ${masAsistencias}`} linea={`máximo ${formatearPesos(masCobrado)}`} />
+      <Escala
+        barras={`máximo ${masAsistencias} ${masAsistencias === 1 ? 'asistencia' : 'asistencias'}`}
+        linea={`máximo ${formatearPesos(masCobrado)} cobrados`}
+      />
       <BarrasConLinea
         etiqueta="Asistencias y cobrado por día"
         unidadBarra="asistencias"
@@ -119,7 +122,9 @@ function Indicador({
   return (
     <div role="group" aria-label={nombre} className={`${superficie} p-4 tabular-nums`}>
       <p className="text-apagado">{nombre}</p>
-      <p className={`font-semibold ${principal ? 'text-3xl' : 'text-2xl'} ${negativo ? 'text-red-700' : ''}`}>{valor}</p>
+      <p className={`font-semibold whitespace-nowrap ${principal ? 'text-3xl @2xl:text-2xl @3xl:text-3xl' : 'text-2xl'} ${negativo ? 'text-red-700' : ''}`}>
+        {valor}
+      </p>
       {detalle !== undefined && <p className="text-tenue">{detalle}</p>}
       {comparacion !== undefined && (
         <p className="text-xs text-apagado">

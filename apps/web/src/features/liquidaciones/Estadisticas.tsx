@@ -106,7 +106,7 @@ function Contenido({ ficha }: { ficha: TableroDelProfesor }) {
         <Indicador nombre="Suplencias recibidas" valor={String(ficha.suplenciasRecibidas)} />
       </div>
       <Panel incrustado id="titulo-sueldo-mensual" titulo="Sueldo de los últimos 6 meses">
-        <Escala barras={`máximo ${formatearPesos(Math.max(0, ...ficha.sueldoPorMes.map((mes) => mes.monto)))}`} />
+        <Escala barras={`máximo ${formatearPesos(Math.max(0, ...ficha.sueldoPorMes.map((mes) => mes.monto)))} de sueldo`} />
         <Barras
           etiqueta="Sueldo por mes"
           textoBarra={formatearPesos}
