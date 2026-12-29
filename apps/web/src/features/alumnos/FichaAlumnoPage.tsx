@@ -80,7 +80,7 @@ function Ficha({ datos, alCerrar }: { datos: FichaDeAlumno; alCerrar: () => void
               {pestana === 'actividad' && <Actividad alumnoId={datos.id} />}
               {pestana === 'datos' && <DatosDelAlumno datos={datos} />}
               {pestana === 'pagos' && (
-                <div className="px-4 py-4 max-md:[&_tbody_button]:h-10 md:px-6">
+                <div className="p-4 md:p-6">
                   <PagosDelAlumno alumnoId={datos.id} />
                 </div>
               )}
@@ -115,7 +115,7 @@ function Actividad({ alumnoId }: { alumnoId: number }) {
     meses.set(mes, [...(meses.get(mes) ?? []), hecho]);
   }
   return (
-    <div className="px-4 pb-6 md:px-6">
+    <div className="flex flex-col gap-2 p-4 md:p-6">
       {[...meses].map(([mes, hechos]) => (
         <MesDeActividad key={mes} mes={mes} hechos={hechos} />
       ))}
@@ -127,7 +127,7 @@ function MesDeActividad({ mes, hechos }: { mes: string; hechos: EventoDeAlumno[]
   const idTitulo = useId();
   return (
     <section aria-labelledby={idTitulo}>
-      <h3 id={idTitulo} className="pt-4 pb-2 font-medium text-apagado">
+      <h3 id={idTitulo} className="mb-2.5 text-[15px] font-semibold">
         {formatearMes(mes)}
       </h3>
       <ol>

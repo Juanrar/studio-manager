@@ -23,7 +23,7 @@ export function EstadoDelAlumno({ activo, estadoPack }: { activo: boolean; estad
 export function ClasesRestantes({ pago }: { pago: PagoActual }) {
   const porcentaje = (pago.clasesRestantes / pago.cantidadClases) * 100;
   return (
-    <span className="flex items-center gap-[9px] tabular-nums">
+    <span className="flex items-center gap-[9px] tabular-nums max-md:inline-flex max-md:align-middle renglones:inline-flex renglones:align-middle">
       <span aria-hidden="true" className="h-[5px] w-12 flex-none overflow-hidden rounded-full bg-resalte">
         <span
           className={`block h-full rounded-full ${pago.clasesRestantes <= 1 ? 'bg-serie-ambar' : 'bg-acento'}`}

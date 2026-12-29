@@ -10,7 +10,9 @@ import {
   Icono,
   Insignia,
   Pagina,
+  Vacio,
   colorDeNombre,
+  enfoque,
   superficie,
 } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
@@ -52,10 +54,8 @@ export function AgendaPage() {
     >
       {agenda.isPending && <Cargando />}
       {agenda.isError && <Aviso>{mensajeDeError(agenda.error)}</Aviso>}
-      {fueraDelHorizonte && <p className="text-apagado">La grilla de ese día todavía no está armada.</p>}
-      {agenda.data && !fueraDelHorizonte && agenda.data.items.length === 0 && (
-        <p className="text-apagado">No hay clases este día.</p>
-      )}
+      {fueraDelHorizonte && <Vacio titulo="La grilla de ese día todavía no está armada." />}
+      {agenda.data && !fueraDelHorizonte && agenda.data.items.length === 0 && <Vacio titulo="No hay clases este día." />}
       {agenda.data && agenda.data.items.length > 0 && (
         <ol aria-label="Clases del día" className={`${superficie} px-4 py-1`}>
           {renglonesDelDia(agruparPorHora(agenda.data.items), hora, lineaDeAhora)}
@@ -96,13 +96,13 @@ function RenglonDeGrupo({ grupo, hora }: { grupo: GrupoDeClases; hora: string | 
   const terminado = hora !== null && grupo.horaFin <= hora;
   return (
     <li
-      className={`flex gap-4 py-3 ${activo ? '-mx-3 rounded-lg bg-elevado px-3' : 'border-b border-borde last:border-b-0'} ${terminado ? 'text-apagado grayscale' : ''}`}
+      className={`flex gap-3 py-3 ${activo ? '-mx-3 rounded-lg bg-elevado px-3' : 'border-b border-borde last:border-b-0'} ${terminado ? 'text-apagado grayscale' : ''}`}
     >
       <div className="w-14 flex-none">
-        <p className="text-[15px] font-semibold tabular-nums">{grupo.horaInicio}</p>
-        <p className="text-xs text-apagado">a {grupo.horaFin}</p>
+        <p className="text-lg leading-6 font-bold tabular-nums">{grupo.horaInicio}</p>
+        <p className="text-xs text-apagado tabular-nums">a {grupo.horaFin}</p>
       </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-3">
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
         {grupo.clases.map((clase) => (
           <ClaseDeLista key={clase.id} clase={clase} hora={hora} />
         ))}
@@ -118,26 +118,27 @@ function ClaseDeLista({ clase, hora }: { clase: Clase; hora: string | null }) {
   const nombreDelProfesor = `${clase.profesor.nombre} ${clase.profesor.apellido}`;
 
   return (
-    <Link to={`/clases/${clase.id}`} className="flex items-stretch gap-3">
+    <Link
+      to={`/clases/${clase.id}`}
+      className={`se-aprieta -mx-1.5 flex items-stretch gap-3 rounded-lg px-1.5 py-1 hover:bg-resalte/50 active:bg-resalte ${enfoque}`}
+    >
       <span
         aria-hidden="true"
         className={`w-[3px] flex-none rounded-full ${cancelada ? 'bg-borde-fuerte' : ''}`}
         style={cancelada ? undefined : { backgroundColor: colorDeNombre(clase.estilo) }}
       />
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5 wrap-anywhere">
         <span className={`text-[15px] font-semibold ${tachado}`}>{clase.estilo}</span>
-        <span className="flex items-center gap-1.5 text-tenue">
-          <Avatar nombre={clase.profesor.nombre} />
-          <span className={tachado}>{nombreDelProfesor}</span>
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-tenue">
+          <span className="flex min-w-0 items-center gap-1.5">
+            <Avatar nombre={clase.profesor.nombre} />
+            <span className={`min-w-0 ${tachado}`}>{nombreDelProfesor}</span>
+          </span>
           {esSuplente && <Insignia tono="ambar">suplente</Insignia>}
           {cancelada && <Insignia tono="rojo">cancelada</Insignia>}
+          {hora !== null && enCurso(clase, hora) && <Insignia tono="verde">en curso</Insignia>}
         </span>
       </span>
-      {hora !== null && enCurso(clase, hora) && (
-        <span className="flex items-center">
-          <Insignia tono="verde">en curso</Insignia>
-        </span>
-      )}
       <span className="flex items-center text-apagado">
         <Icono nombre="siguiente" />
       </span>

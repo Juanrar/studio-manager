@@ -1,13 +1,15 @@
 import { useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { hoyEnEstudio, periodoDe, sumarMeses, type TableroDelMes } from '@studio/shared';
 import { Aviso, Cargando, Entrada, Pagina, Pestanas, type Pestana } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
 import { periodoValido } from '../../lib/direccion.ts';
 import { formatearPeriodo } from '../../lib/formato.ts';
+import { useMedia, useTelefono } from '../../lib/useMedia.ts';
 import { useTablero } from './api.ts';
 import { Estadisticas } from './Estadisticas.tsx';
 import { Liquidar } from './Liquidar.tsx';
+import { LISTA_O_DETALLE } from './ListaDeProfesores.tsx';
 import { ResumenDelMes } from './ResumenDelMes.tsx';
 
 export type PropsDeSolapa = {
@@ -15,6 +17,7 @@ export type PropsDeSolapa = {
   periodo: string;
   profesorId: number | null;
   alElegir: (id: number) => void;
+  alVolver: () => void;
 };
 
 type IdSolapa = 'resumen' | 'liquidar' | 'estadisticas';
@@ -34,6 +37,12 @@ function periodoPorDefecto(solapa: IdSolapa): string {
   return periodoDe(solapa === 'resumen' ? hoy : sumarMeses(hoy, -1));
 }
 
+function laEntradaAnteriorEsLaLista(estado: unknown, periodo: string): boolean {
+  return typeof estado === 'object' && estado !== null && 'listaDe' in estado && estado.listaDe === periodo;
+}
+
+const ESTILO_DE_MES_EN_CURSO = 'ml-2 text-sm font-normal tracking-normal text-apagado';
+
 function profesorDe(valor: string | null): number | null {
   const id = Number(valor);
   return valor !== null && Number.isInteger(id) && id > 0 ? id : null;
@@ -51,7 +60,7 @@ function SelectorDeMes({ periodo, alElegir }: { periodo: string; alElegir: (peri
     <Entrada
       type="month"
       aria-label="Mes"
-      className="w-auto"
+      className="w-auto max-md:w-52"
       value={escrito}
       onChange={(evento) => {
         setEscrito(evento.target.value);
@@ -70,32 +79,63 @@ export function LiquidacionesPage() {
   const profesorId = profesorDe(parametros.get('profesor'));
   const tablero = useTablero(periodo);
   const esMesEnCurso = periodo === periodoDe(hoyEnEstudio());
+  const telefono = useTelefono();
+  const listaODetalle = useMedia(LISTA_O_DETALLE);
+  const navigate = useNavigate();
+  const estadoDeLaEntrada: unknown = useLocation().state;
 
-  function cambiar(nombre: string, valor: string, reemplazar = false) {
+  function escribir(editar: (parametros: URLSearchParams) => void, reemplazar: boolean, state: unknown) {
     setParametros(
       (actuales) => {
         const siguientes = new URLSearchParams(actuales);
-        siguientes.set(nombre, valor);
+        editar(siguientes);
         return siguientes;
       },
-      { replace: reemplazar },
+      { replace: reemplazar, state },
     );
   }
 
-  function propsDeSolapa(datos: TableroDelMes): PropsDeSolapa {
-    return { tablero: datos, periodo, profesorId, alElegir: (id) => cambiar('profesor', String(id), true) };
+  function cambiar(nombre: string, valor: string, reemplazar = false) {
+    escribir((siguientes) => siguientes.set(nombre, valor), reemplazar, reemplazar ? estadoDeLaEntrada : null);
   }
+
+  function elegirProfesor(id: number) {
+    if (listaODetalle && profesorId === null) {
+      escribir((siguientes) => siguientes.set('profesor', String(id)), false, { listaDe: periodo });
+    } else cambiar('profesor', String(id), true);
+  }
+
+  function volverALaLista() {
+    if (laEntradaAnteriorEsLaLista(estadoDeLaEntrada, periodo)) void navigate(-1);
+    else escribir((siguientes) => siguientes.delete('profesor'), true, null);
+  }
+
+  function propsDeSolapa(datos: TableroDelMes): PropsDeSolapa {
+    return { tablero: datos, periodo, profesorId, alElegir: elegirProfesor, alVolver: volverALaLista };
+  }
+
+  const selectorDeMes = <SelectorDeMes periodo={periodo} alElegir={(elegido) => cambiar('periodo', elegido, true)} />;
 
   return (
     <Pagina
       titulo={
         <>
-          Liquidaciones de {formatearPeriodo(periodo)}
-          {esMesEnCurso && <span className="ml-2 text-sm font-normal tracking-normal text-apagado">mes en curso</span>}
+          Liquidaciones de <span className="whitespace-nowrap">{formatearPeriodo(periodo)}</span>
+          {esMesEnCurso && <span className={telefono ? 'sr-only' : ESTILO_DE_MES_EN_CURSO}>mes en curso</span>}
         </>
       }
-      acciones={
-        <SelectorDeMes periodo={periodo} alElegir={(elegido) => cambiar('periodo', elegido, true)} />
+      acciones={telefono ? undefined : selectorDeMes}
+      barra={
+        telefono && (
+          <>
+            {selectorDeMes}
+            {esMesEnCurso && (
+              <span aria-hidden="true" className="text-apagado">
+                mes en curso
+              </span>
+            )}
+          </>
+        )
       }
     >
       <div className="-mx-4 md:-mx-6">

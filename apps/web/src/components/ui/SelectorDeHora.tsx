@@ -212,7 +212,7 @@ export function SelectorDeHora({ valor, alCambiar, etiqueta, id }: Props) {
           onFocus={alEnfocar}
           onChange={alEscribir}
           onKeyDown={alTeclear}
-          className="w-14 bg-transparent py-1.5 pl-2.5 text-texto tabular-nums outline-none"
+          className="w-14 bg-transparent py-1.5 pl-2.5 text-texto tabular-nums outline-none max-md:min-h-10 max-md:w-18 max-md:text-base"
         />
         <button
           type="button"
@@ -222,7 +222,7 @@ export function SelectorDeHora({ valor, alCambiar, etiqueta, id }: Props) {
           aria-expanded={abierta}
           onMouseDown={(evento) => evento.preventDefault()}
           onClick={alternar}
-          className="grid w-8 flex-none place-items-center self-stretch text-tenue hover:bg-resalte hover:text-texto"
+          className="grid w-8 flex-none place-items-center self-stretch text-tenue hover:bg-resalte hover:text-texto active:bg-resalte max-md:w-10"
         >
           <Icono nombre="reloj" />
         </button>
@@ -245,7 +245,7 @@ export function SelectorDeHora({ valor, alCambiar, etiqueta, id }: Props) {
                   role="option"
                   aria-selected={franja === franjaMarcada}
                   onClick={() => elegir(franja)}
-                  className={`px-2.5 py-1 tabular-nums hover:bg-resalte hover:text-texto ${franja === franjaMarcada ? 'bg-resalte text-texto' : 'text-tenue'}`}
+                  className={`px-2.5 py-1 tabular-nums max-md:py-2.5 hover:bg-resalte hover:text-texto ${franja === franjaMarcada ? 'bg-resalte text-texto' : 'text-tenue'}`}
                 >
                   {franja}
                 </li>

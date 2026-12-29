@@ -15,8 +15,8 @@ import {
   Interruptor,
   PaginaDeListado,
   Tabla,
+  Vacio,
   salvoMientrasGuarda,
-  superficie,
 } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
 import { formatearFechaCorta } from '../../lib/formato.ts';
@@ -65,7 +65,7 @@ export function AlumnosPage() {
           />
         }
         acciones={
-          <Boton className="max-md:h-10" onClick={() => setCreando(true)}>
+          <Boton onClick={() => setCreando(true)}>
             Nuevo alumno
           </Boton>
         }
@@ -75,9 +75,9 @@ export function AlumnosPage() {
         {alumnos.data && (
           <>
             {alumnos.data.items.length === 0 ? (
-              <p className={`px-4 py-12 text-center text-tenue ${superficie}`}>No hay alumnos que coincidan con la búsqueda.</p>
+              <Vacio titulo="No hay alumnos que coincidan con la búsqueda." />
             ) : (
-              <Tabla columnas={COLUMNAS}>
+              <Tabla enRenglones={58} columnas={COLUMNAS}>
                 {alumnos.data.items.map((alumno) => (
                   <FilaDeAlumno
                     key={alumno.id}
@@ -131,10 +131,11 @@ function NuevoAlumno({ alTerminar }: { alTerminar: () => void }) {
 
 function FilaDeAlumno({ alumno, hoy, abierto }: { alumno: AlumnoEnListado; hoy: string; abierto: boolean }) {
   const { pagoActual: pago } = alumno;
+  const soloEnAncha = (dato: unknown) => (dato === null ? 'renglones:sr-only' : '');
 
   return (
     <FilaConEnlace elegida={abierto}>
-      <Celda className="w-[24%] max-w-0 min-w-47">
+      <Celda className="w-[24%] max-w-0 min-w-47 renglones:[&_span.truncate]:whitespace-normal">
         <span className="flex items-center gap-2.5">
           <Avatar nombre={alumno.nombre} mediano />
           <EnlaceDeFila a={`/alumnos/${alumno.id}`} texto={`${alumno.apellido}, ${alumno.nombre}`} />
@@ -143,16 +144,22 @@ function FilaDeAlumno({ alumno, hoy, abierto }: { alumno: AlumnoEnListado; hoy: 
       <Celda>
         <EstadoDelAlumno activo={alumno.activo} estadoPack={alumno.estadoPack} />
       </Celda>
-      <Celda>{pago?.pack ?? '—'}</Celda>
-      <Celda>{pago === null ? '—' : <ClasesRestantes pago={pago} />}</Celda>
-      <Celda>{pago === null ? '—' : formatearFechaCorta(pago.venceEl, hoy)}</Celda>
-      <Celda>
+      <Celda className={`en-tabla:whitespace-normal ${soloEnAncha(pago)}`}>{pago?.pack ?? '—'}</Celda>
+      <Celda etiqueta="Clases" className={soloEnAncha(pago)}>
+        {pago === null ? '—' : <ClasesRestantes pago={pago} />}
+      </Celda>
+      <Celda etiqueta="Vence" className={soloEnAncha(pago)}>
+        {pago === null ? '—' : formatearFechaCorta(pago.venceEl, hoy)}
+      </Celda>
+      <Celda className={soloEnAncha(alumno.telefono)}>
         <Copiable texto={alumno.telefono} />
       </Celda>
-      <Celda>
+      <Celda etiqueta="DNI" className={soloEnAncha(alumno.dni)}>
         <Copiable texto={alumno.dni} />
       </Celda>
-      <Celda>{alumno.ultimaClase === null ? '—' : formatearFechaCorta(alumno.ultimaClase, hoy)}</Celda>
+      <Celda etiqueta="Última clase" className={soloEnAncha(alumno.ultimaClase)}>
+        {alumno.ultimaClase === null ? '—' : formatearFechaCorta(alumno.ultimaClase, hoy)}
+      </Celda>
     </FilaConEnlace>
   );
 }

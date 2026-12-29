@@ -32,6 +32,18 @@ async function completarNuevoPack(usuario: ReturnType<typeof renderizarEn>['usua
 }
 
 describe('/packs', () => {
+  it('sin packs a la venta lo dice, y distinto si tampoco hay de los que ya no se venden', async () => {
+    const { usuario } = packsDelEstudio([]);
+
+    expect(await screen.findByText('No hay packs a la venta')).toBeInTheDocument();
+    expect(screen.queryByRole('table')).toBeNull();
+
+    await usuario.click(screen.getByRole('switch', { name: 'Mostrar los que ya no se venden' }));
+
+    expect(await screen.findByText('Todavía no hay packs')).toBeInTheDocument();
+    expect(screen.queryByRole('table')).toBeNull();
+  });
+
   it('crear un pack manda la cantidad y el precio como números, y lo muestra', async () => {
     const { cuerpos, usuario } = packsDelEstudio([unPack({ id: 1, nombre: 'Clase suelta', cantidadClases: 1, precio: 1500 })]);
 

@@ -46,7 +46,8 @@ describe('/grilla: vistas de día y de mes', () => {
     const pedidos = grillaCon([...DEL_MARTES, DEL_JUEVES]);
     renderizarEn('/grilla?vista=mes&fecha=2026-03-10');
 
-    const martes = await screen.findByRole('button', { name: 'Martes 10, 5 clases' });
+    await screen.findByText('1 más');
+    const martes = screen.getByRole('button', { name: 'Martes 10, 5 clases' });
 
     expect(pedidos).toEqual(['?desde=2026-02-23&hasta=2026-04-05']);
     expect(within(martes).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
@@ -64,7 +65,8 @@ describe('/grilla: vistas de día y de mes', () => {
     const pedidos = grillaCon([...DEL_MARTES, DEL_JUEVES]);
     const { usuario, router } = renderizarEn('/grilla?vista=mes&fecha=2026-03-10');
 
-    await usuario.click(await screen.findByRole('button', { name: 'Jueves 12, 1 clase' }));
+    await screen.findByText('1 más');
+    await usuario.click(screen.getByRole('button', { name: 'Jueves 12, 1 clase' }));
 
     expect(await screen.findByRole('button', { name: /^Ballet, 10:00 a 11:00/ })).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Jueves 12' })).toBeInTheDocument();

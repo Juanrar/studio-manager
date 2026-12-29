@@ -13,20 +13,25 @@ import {
   Boton,
   Campo,
   Cargando,
-  Casilla,
+  Interruptor,
   Celda,
   CeldaDeAcciones,
   Dialogo,
   Entrada,
+  Fila,
   Insignia,
   Pagina,
   Tabla,
+  PieDeDialogo,
+  Vacio,
   salvoMientrasGuarda,
 } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
 import { formatearPesos } from '../../lib/formato.ts';
 import { mostrarErrorDeApi } from '../../lib/formularios.ts';
 import { useActualizarPack, useCrearPack, usePacks } from './api.ts';
+
+const TEXTO_LARGO = 'en-tabla:block en-tabla:max-w-80 en-tabla:min-w-36 en-tabla:whitespace-normal en-tabla:wrap-anywhere';
 
 export function PacksPage() {
   const [incluirInactivos, setIncluirInactivos] = useState(false);
@@ -40,7 +45,7 @@ export function PacksPage() {
       titulo="Packs"
       acciones={<Boton onClick={() => setEditando('nuevo')}>Nuevo pack</Boton>}
       barra={
-        <Casilla
+        <Interruptor
           etiqueta="Mostrar los que ya no se venden"
           checked={incluirInactivos}
           onChange={(e) => setIncluirInactivos(e.target.checked)}
@@ -50,33 +55,52 @@ export function PacksPage() {
       {packs.isPending && <Cargando />}
       {packs.isError && <Aviso>{mensajeDeError(packs.error)}</Aviso>}
       {actualizar.isError && <Aviso>{mensajeDeError(actualizar.error)}</Aviso>}
-      {packs.data && (
-        <Tabla columnas={['Pack', 'Clases', 'Precio', 'Estado', '']}>
-          {packs.data.map((pack) => (
-            <tr key={pack.id}>
-              <Celda>{pack.nombre}</Celda>
-              <Celda>{pack.cantidadClases}</Celda>
-              <Celda>{formatearPesos(pack.precio)}</Celda>
-              <Celda>{pack.activo ? <Insignia tono="verde">Se vende</Insignia> : <Insignia>No se vende</Insignia>}</Celda>
-              <CeldaDeAcciones>
-                <Boton variante="secundario" onClick={() => setEditando(pack)}>
-                  Editar
-                </Boton>
-                <Boton
-                  variante="secundario"
-                  onClick={() => actualizar.mutate({ id: pack.id, datos: { activo: !pack.activo } })}
-                >
-                  {pack.activo ? 'Dejar de vender' : 'Volver a vender'}
-                </Boton>
-              </CeldaDeAcciones>
-            </tr>
-          ))}
+      {packs.data?.length === 0 && <SinPacks incluirInactivos={incluirInactivos} />}
+      {packs.data !== undefined && packs.data.length > 0 && (
+        <Tabla enRenglones={41} columnas={['Pack', 'Clases', 'Precio', 'Estado', '']}>
+          {packs.data.map((pack) => {
+            const apagado = pack.activo ? '' : 'text-apagado';
+            return (
+              <Fila key={pack.id}>
+                <Celda className={apagado}>
+                  <span className={TEXTO_LARGO}>{pack.nombre}</span>
+                </Celda>
+                <Celda etiqueta="Clases" className={`tabular-nums ${apagado}`}>
+                  {pack.cantidadClases}
+                </Celda>
+                <Celda className={`tabular-nums ${apagado}`}>{formatearPesos(pack.precio)}</Celda>
+                <Celda>{pack.activo ? <Insignia tono="verde">Se vende</Insignia> : <Insignia>No se vende</Insignia>}</Celda>
+                <CeldaDeAcciones>
+                  <Boton variante="secundario" onClick={() => setEditando(pack)}>
+                    Editar
+                  </Boton>
+                  <Boton
+                    variante="secundario"
+                    className="justify-center en-tabla:w-32"
+                    onClick={() => actualizar.mutate({ id: pack.id, datos: { activo: !pack.activo } })}
+                  >
+                    {pack.activo ? 'Dejar de vender' : 'Volver a vender'}
+                  </Boton>
+                </CeldaDeAcciones>
+              </Fila>
+            );
+          })}
         </Tabla>
       )}
 
       {editando === 'nuevo' && <NuevoPack alTerminar={cerrarElAbierto} />}
       {editando !== null && editando !== 'nuevo' && <EditarPack key={editando.id} pack={editando} alTerminar={cerrarElAbierto} />}
     </Pagina>
+  );
+}
+
+function SinPacks({ incluirInactivos }: { incluirInactivos: boolean }) {
+  return (
+    <Vacio titulo={incluirInactivos ? 'Todavía no hay packs' : 'No hay packs a la venta'}>
+      {incluirInactivos
+        ? 'Creá el primero con "Nuevo pack" para poder cobrarlo.'
+        : 'Creá uno con "Nuevo pack" o mostrá los que ya no se venden.'}
+    </Vacio>
   );
 }
 
@@ -150,6 +174,7 @@ function PackForm({
           <Entrada
             id={id}
             type="number"
+            inputMode="numeric"
             min={1}
             max={CLASES_POR_PACK_MAXIMO}
             {...formulario.register('cantidadClases', { valueAsNumber: true })}
@@ -161,20 +186,21 @@ function PackForm({
           <Entrada
             id={id}
             type="number"
+            inputMode="numeric"
             min={0}
             max={PRECIO_MAXIMO}
             {...formulario.register('precio', { valueAsNumber: true })}
           />
         )}
       </Campo>
-      <div className="flex justify-end gap-2">
+      <PieDeDialogo>
         <Boton variante="secundario" disabled={isSubmitting} onClick={alCancelar}>
           Cancelar
         </Boton>
         <Boton type="submit" disabled={isSubmitting}>
           Guardar
         </Boton>
-      </div>
+      </PieDeDialogo>
     </form>
   );
 }

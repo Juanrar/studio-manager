@@ -1,10 +1,18 @@
 import { Fragment, useState } from 'react';
 import type { AlumnoDeLaClase, FilaDelRanking, FilaPorHorario, TableroDelProfesor } from '@studio/shared';
-import { Aviso, Barras, Boton, Cargando, Celda, CeldaDeAcciones, Tabla } from '../../components/ui/index.tsx';
+import { Aviso, Barras, Boton, Cargando, Celda, CeldaDeAcciones, Fila, Tabla, Vacio } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
-import { formatearFecha, formatearMes, formatearPesos, formatearPorcentaje, nombreDelDia } from '../../lib/formato.ts';
+import {
+  formatearFecha,
+  formatearMes,
+  formatearPesos,
+  formatearPorcentaje,
+  nombreDelDia,
+  nombreDelMes,
+} from '../../lib/formato.ts';
 import { useTableroDelProfesor } from './api.ts';
 import { descargarCsv, detalleACsv, nombreDelCsv } from './csv.ts';
+import { Eje, Escala } from './Ejes.tsx';
 import type { PropsDeSolapa } from './LiquidacionesPage.tsx';
 import { ListaDeProfesores } from './ListaDeProfesores.tsx';
 import { Panel } from './Panel.tsx';
@@ -29,7 +37,7 @@ function cantidadDeAsistencias(cantidad: number): string {
   return `${cantidad} ${cantidad === 1 ? 'asistencia' : 'asistencias'}`;
 }
 
-export function Estadisticas({ tablero, periodo, profesorId, alElegir }: PropsDeSolapa) {
+export function Estadisticas({ tablero, periodo, profesorId, alElegir, alVolver }: PropsDeSolapa) {
   const elegida = tablero.profesores.find((fila) => fila.profesor.id === profesorId);
 
   return (
@@ -37,7 +45,8 @@ export function Estadisticas({ tablero, periodo, profesorId, alElegir }: PropsDe
       profesores={tablero.profesores}
       elegido={profesorId}
       alElegir={alElegir}
-      datoDe={(fila) => <span className="text-xs text-tenue">{cantidadDeAsistencias(fila.asistencias)}</span>}
+      alVolver={alVolver}
+      datoDe={(fila) => <span className="text-xs tabular-nums text-tenue">{cantidadDeAsistencias(fila.asistencias)}</span>}
       sinElegido="Elegí un profesor de la lista para ver sus estadísticas del mes."
     >
       {elegida === undefined ? (
@@ -76,17 +85,18 @@ function EstadisticasDelProfesor({ fila, periodo }: { fila: FilaDelRanking; peri
 function DatosDeCobro({ ficha }: { ficha: TableroDelProfesor }) {
   const { profesor } = ficha;
   const porcentaje = profesor.porcentajeBp === null ? SIN_DATO : formatearPorcentaje(profesor.porcentajeBp);
-  return <p className="text-tenue">{`Porcentaje: ${porcentaje} · Alias o CBU: ${profesor.aliasCbu ?? SIN_DATO}`}</p>;
+  return <p className="text-tenue tabular-nums wrap-anywhere">{`Porcentaje: ${porcentaje} · Alias o CBU: ${profesor.aliasCbu ?? SIN_DATO}`}</p>;
 }
 
 function Contenido({ ficha }: { ficha: TableroDelProfesor }) {
   return (
-    <div className="flex flex-col gap-6">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div className="@container flex flex-col gap-6">
+      <div className="grid grid-cols-2 gap-3 @xl:grid-cols-3">
         <Indicador
           nombre="Sueldo"
           valor={formatearPesos(sueldoDe(ficha))}
           detalle={calculadoHoy(ficha) ?? undefined}
+          principal
         />
         <Indicador nombre="Clases dictadas" valor={String(ficha.clasesDictadas)} />
         <Indicador nombre="Clases canceladas" valor={String(ficha.clasesCanceladas)} />
@@ -96,23 +106,29 @@ function Contenido({ ficha }: { ficha: TableroDelProfesor }) {
         <Indicador nombre="Suplencias recibidas" valor={String(ficha.suplenciasRecibidas)} />
       </div>
       <Panel incrustado id="titulo-sueldo-mensual" titulo="Sueldo de los últimos 6 meses">
+        <Escala barras={`máximo ${formatearPesos(Math.max(0, ...ficha.sueldoPorMes.map((mes) => mes.monto)))} de sueldo`} />
         <Barras
           etiqueta="Sueldo por mes"
           textoBarra={formatearPesos}
           datos={ficha.sueldoPorMes.map((mes) => ({ etiqueta: formatearMes(mes.periodo), barra: mes.monto }))}
         />
+        <Eje marcas={ficha.sueldoPorMes.map((mes) => ({ texto: nombreDelMes(mes.periodo).slice(0, 3) }))} />
       </Panel>
       <Panel incrustado id="titulo-por-horario" titulo="Por horario">
-        <Tabla incrustada columnas={['Horario', 'Clases dictadas', 'Asistentes por clase', 'Monto']}>
-          {ficha.porHorario.map((fila) => (
-            <tr key={claveDeFila(fila)}>
-              <Celda>{nombreDelHorario(fila)}</Celda>
-              <Celda>{fila.clases}</Celda>
-              <Celda>{asistentesPorClase(fila.asistencias, fila.clases)}</Celda>
-              <Celda>{formatearPesos(fila.monto)}</Celda>
-            </tr>
-          ))}
-        </Tabla>
+        {ficha.porHorario.length === 0 ? (
+          <Vacio incrustado titulo="No hay clases para agrupar por horario." />
+        ) : (
+            <Tabla enRenglones incrustada ajustada columnas={['Horario', 'Clases dictadas', 'Asistentes por clase', 'Monto']}>
+              {ficha.porHorario.map((fila) => (
+                <Fila key={claveDeFila(fila)}>
+                  <Celda>{nombreDelHorario(fila)}</Celda>
+                  <Celda etiqueta="Clases dictadas" className="tabular-nums">{fila.clases}</Celda>
+                  <Celda etiqueta="Asistentes por clase" className="tabular-nums">{asistentesPorClase(fila.asistencias, fila.clases)}</Celda>
+                  <Celda etiqueta="Monto" className="tabular-nums">{formatearPesos(fila.monto)}</Celda>
+                </Fila>
+              ))}
+            </Tabla>
+        )}
       </Panel>
       <Panel incrustado id="titulo-clases" titulo="Clases del mes">
         {ficha.clases.length === 0 && <p className="text-apagado">No dio clases con asistentes este mes.</p>}
@@ -135,25 +151,29 @@ function ClasesConDetalle({ clases }: { clases: TableroDelProfesor['clases'] }) 
   }
 
   return (
-    <Tabla incrustada columnas={['Fecha', 'Clase', 'Asistentes', 'Monto', '']}>
+    <Tabla enRenglones incrustada ajustada columnas={['Fecha', 'Clase', 'Asistentes', 'Monto', '']}>
       {clases.map((clase) => {
         const abierta = abiertas.has(clase.claseId);
         return (
           <Fragment key={clase.claseId}>
-            <tr>
-              <Celda>{formatearFecha(clase.fecha).slice(0, 5)}</Celda>
+            <Fila>
+              <Celda className="tabular-nums">{formatearFecha(clase.fecha).slice(0, 5)}</Celda>
               <Celda>{clase.estilo}</Celda>
-              <Celda>{clase.asistentes}</Celda>
-              <Celda>{formatearPesos(clase.monto)}</Celda>
+              <Celda etiqueta="Asistentes" className="tabular-nums">{clase.asistentes}</Celda>
+              <Celda etiqueta="Monto" className="tabular-nums">{formatearPesos(clase.monto)}</Celda>
               <CeldaDeAcciones>
                 <Boton variante="secundario" aria-expanded={abierta} onClick={() => alternar(clase.claseId)}>
                   {abierta ? 'Ocultar' : 'Detalle'}
                 </Boton>
               </CeldaDeAcciones>
-            </tr>
+            </Fila>
             {abierta && (
-              <tr>
-                <td colSpan={5} className="border-b border-borde bg-elevado px-6 py-3 [&_tbody>tr:hover]:bg-resalte! [&_td]:border-borde-fuerte">
+              <tr role="row" className="renglones:block">
+                <td
+                  role="cell"
+                  colSpan={5}
+                  className="border-b border-borde bg-elevado px-3 py-3 renglones:block renglones:px-0 renglones:py-0 [&_tbody>tr:hover]:bg-resalte! [&_td]:border-borde-fuerte"
+                >
                   <TablaDeAlumnos alumnos={clase.alumnos} />
                 </td>
               </tr>
@@ -167,24 +187,34 @@ function ClasesConDetalle({ clases }: { clases: TableroDelProfesor['clases'] }) 
 
 function TablaDeAlumnos({ alumnos }: { alumnos: AlumnoDeLaClase[] }) {
   return (
-    <Tabla incrustada columnas={['Alumno', 'Pack', 'Valor de la clase', 'Parte del profesor']}>
+    <Tabla enRenglones incrustada columnas={['Alumno', 'Pack', 'Valor de la clase', 'Parte del profesor']}>
       {alumnos.map((alumno) => (
-        <tr key={alumno.alumnoId}>
+        <Fila key={alumno.alumnoId}>
           <Celda>{`${alumno.nombre} ${alumno.apellido}`}</Celda>
-          <Celda>{alumno.pack}</Celda>
-          <Celda>{formatearPesos(alumno.valorClase)}</Celda>
-          <Celda>{formatearPesos(alumno.parte)}</Celda>
-        </tr>
+          <Celda etiqueta="Pack">{alumno.pack}</Celda>
+          <Celda etiqueta="Valor de la clase" className="tabular-nums">{formatearPesos(alumno.valorClase)}</Celda>
+          <Celda etiqueta="Parte del profesor" className="tabular-nums">{formatearPesos(alumno.parte)}</Celda>
+        </Fila>
       ))}
     </Tabla>
   );
 }
 
-function Indicador({ nombre, valor, detalle }: { nombre: string; valor: string; detalle?: string | undefined }) {
+function Indicador({
+  nombre,
+  valor,
+  detalle,
+  principal = false,
+}: {
+  nombre: string;
+  valor: string;
+  detalle?: string | undefined;
+  principal?: boolean;
+}) {
   return (
-    <div role="group" aria-label={nombre} className="rounded-lg bg-elevado p-3">
+    <div role="group" aria-label={nombre} className={`rounded-lg bg-elevado p-3 tabular-nums ${principal ? 'col-span-full' : ''}`}>
       <p className="text-apagado">{nombre}</p>
-      <p className="text-2xl font-semibold">{valor}</p>
+      <p className={`font-semibold ${principal ? 'text-3xl' : 'text-2xl'}`}>{valor}</p>
       {detalle !== undefined && <p className="text-xs text-amber-800">{detalle}</p>}
     </div>
   );

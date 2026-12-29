@@ -1,5 +1,62 @@
 @import "tailwindcss";
 
+/* El corte de cada tabla es el ancho en rem que necesita su lugar para verse como tabla. Los lista Corte, en Tabla.tsx. */
+@custom-variant renglones {
+  @container (width < 27rem) {
+    &:where([data-corte='27'] *) {
+      @slot;
+    }
+  }
+  @container (width < 41rem) {
+    &:where([data-corte='41'] *) {
+      @slot;
+    }
+  }
+  @container (width < 46.5rem) {
+    &:where([data-corte='46.5'] *) {
+      @slot;
+    }
+  }
+  @container (width < 56rem) {
+    &:where([data-corte='56'] *) {
+      @slot;
+    }
+  }
+  @container (width < 58rem) {
+    &:where([data-corte='58'] *) {
+      @slot;
+    }
+  }
+}
+
+@custom-variant en-tabla {
+  @container (width >= 27rem) {
+    &:where([data-corte='27'] *) {
+      @slot;
+    }
+  }
+  @container (width >= 41rem) {
+    &:where([data-corte='41'] *) {
+      @slot;
+    }
+  }
+  @container (width >= 46.5rem) {
+    &:where([data-corte='46.5'] *) {
+      @slot;
+    }
+  }
+  @container (width >= 56rem) {
+    &:where([data-corte='56'] *) {
+      @slot;
+    }
+  }
+  @container (width >= 58rem) {
+    &:where([data-corte='58'] *) {
+      @slot;
+    }
+  }
+}
+
 /*
   Colores y tipografía de la app. Se usan como clases de Tailwind: bg-panel, text-tenue, border-borde.
   La app es solo clara; color-scheme aclara también los controles nativos (fechas, selects, scroll).
@@ -37,29 +94,83 @@
   --color-menu-liquidaciones: #2b9a5c;
 
   --shadow-superficie: 0 1px 2px rgb(0 0 0 / 0.04);
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1); /* la curva de todo lo que responde o entra */
 }
 
 :root {
   color-scheme: light;
   accent-color: var(--color-acento);
+
+  --duracion-apretar: 100ms;
+  --duracion-fondo: 150ms;
+  --duracion-entrada: 200ms;
+  --duracion-hoja: 250ms;
+  --escala-apretada: 0.97;
+}
+
+/* Lo que se toca: cambia al apretar, no al soltar. */
+@utility se-aprieta {
+  transition-property: scale, filter;
+  transition-duration: var(--duracion-apretar);
+  transition-timing-function: var(--ease-out);
+
+  &:active:not(:disabled) {
+    scale: var(--escala-apretada);
+  }
 }
 
 body {
   @apply bg-fondo font-sans text-sm text-texto antialiased;
 }
 
+@keyframes aparecer {
+  from { opacity: 0; }
+}
+
+/* El velo de un diálogo o de la ventana. */
+.fondo-entrando::before {
+  animation: aparecer var(--duracion-fondo) var(--ease-out);
+}
+
 @keyframes dialogo-entrar {
   from { opacity: 0; transform: scale(0.97); }
 }
 
-.dialogo-entrando {
-  animation: dialogo-entrar 200ms cubic-bezier(0.23, 1, 0.32, 1);
+/* La etiqueta de un dato cuando la tabla se ve en renglones. El nombre accesible lo da el encabezado. */
+.con-etiqueta {
+  @variant renglones {
+    &::before {
+      content: attr(data-etiqueta);
+      content: attr(data-etiqueta) / '';
+      margin-right: 0.3em;
+      font-weight: 400;
+      color: var(--color-apagado);
+    }
+  }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .dialogo-entrando {
-    animation: none;
+.dialogo-entrando {
+  animation: dialogo-entrar var(--duracion-entrada) var(--ease-out);
+}
+
+/* En el teléfono el diálogo sale desde abajo. */
+@keyframes hoja-entrar {
+  from { translate: 0 100%; }
+}
+
+@media (width < 48rem) {
+  .hoja-entrando {
+    animation: hoja-entrar var(--duracion-hoja) var(--ease-out);
   }
+}
+
+@keyframes flotante-entrar {
+  from { opacity: 0; scale: 0.96; }
+}
+
+.flotante-entrando {
+  animation: flotante-entrar var(--duracion-fondo) var(--ease-out);
 }
 
 @keyframes grafico-crecer {
@@ -95,14 +206,6 @@ body {
   transition: opacity 150ms, stroke-width 150ms;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .grafico-barra,
-  .grafico-trazo,
-  .grafico-barrido {
-    animation: none;
-  }
-}
-
 @keyframes aviso-anotado-entrar {
   from { opacity: 0; transform: scale(0.6); }
 }
@@ -117,7 +220,39 @@ body {
   transition: opacity 300ms ease, transform 300ms ease;
 }
 
+/* Con más contraste, las superficies y los campos muestran su borde. */
+@media (prefers-contrast: more) {
+  :root {
+    --color-borde: #8e8e93;
+    --color-borde-fuerte: #5f5f65;
+  }
+
+  .shadow-superficie:not(:focus-visible),
+  [role='dialog'],
+  .bg-elevado,
+  input[type='search']:not(:focus) {
+    outline: 1px solid var(--color-borde-fuerte);
+  }
+}
+
+/* Único lugar para prefers-reduced-motion: se conservan los fundidos y no hay desplazamientos. */
 @media (prefers-reduced-motion: reduce) {
+  :root {
+    --escala-apretada: 1;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition-property: color, background-color, border-color, outline-color, box-shadow, filter, opacity !important;
+  }
+
+  .dialogo-entrando,
+  .hoja-entrando,
+  .flotante-entrando,
+  .grafico-barra,
+  .grafico-trazo,
+  .grafico-barrido,
   .aviso-anotado-entrando {
     animation: none;
   }

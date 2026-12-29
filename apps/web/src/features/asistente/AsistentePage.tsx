@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useRef, useState } from 'react';
 import { CONVERSACION_LARGA } from '@studio/shared';
 import { Aviso, Boton, Pagina } from '../../components/ui/index.tsx';
 import { ErrorDeApi, mensajeDeError } from '../../lib/api.ts';
@@ -7,21 +7,20 @@ import { Saludo, Sugerencias } from './Bienvenida.tsx';
 import { CajaDeMensaje } from './CajaDeMensaje.tsx';
 import { useConversacion } from './ConversacionDelAsistente.tsx';
 import { ListaDeMensajes } from './ListaDeMensajes.tsx';
+import { useSeguirElFinal } from './useSeguirElFinal.ts';
 
 export function AsistentePage() {
   const sesion = useSesion();
   const conversacion = useConversacion();
   const { mensajes, borrador, esperando, error } = conversacion;
-  const final = useRef<HTMLDivElement>(null);
   const campo = useRef<HTMLTextAreaElement>(null);
   const esAdmin = sesion.data?.rol === 'admin';
   const nombre = sesion.data?.nombre.split(' ')[0] ?? '';
   const vacia = mensajes.length === 0 && !esperando;
   const conversacionLarga = error instanceof ErrorDeApi && error.codigo === CONVERSACION_LARGA;
 
-  useEffect(() => {
-    final.current?.scrollIntoView?.({ block: 'end' });
-  }, [mensajes, esperando]);
+  const { contenido, pie } = useSeguirElFinal(mensajes, esperando, error);
+  const [yaEstaban] = useState(() => new Set(mensajes.map((mensaje) => mensaje.id)));
 
   function enviar() {
     conversacion.enviar();
@@ -56,7 +55,7 @@ export function AsistentePage() {
         )
       }
     >
-      <div className="relative flex min-h-full flex-col">
+      <div ref={contenido} className="relative flex min-h-full flex-col">
         <Resplandor visible={vacia} />
         <div
           className={`relative mx-auto flex w-full max-w-2xl flex-1 flex-col ${vacia ? 'justify-center gap-6 py-10' : ''}`}
@@ -65,16 +64,15 @@ export function AsistentePage() {
             <Saludo nombre={nombre} />
           ) : (
             <div className="flex flex-1 flex-col justify-end">
-              <ListaDeMensajes mensajes={mensajes} esperando={esperando} alCrearse={conversacion.marcarCreada} />
+              <ListaDeMensajes mensajes={mensajes} yaEstaban={yaEstaban} esperando={esperando} alCrearse={conversacion.marcarCreada} />
             </div>
           )}
-          <div className={vacia ? 'flex flex-col gap-6' : 'sticky -bottom-6 -mb-6 flex flex-col gap-2 bg-fondo pt-3 pb-6'}>
+          <div ref={pie} className={vacia ? 'flex flex-col gap-6' : 'sticky -bottom-6 -mb-6 flex flex-col gap-2 bg-fondo pt-3 pb-6'}>
             {!vacia && aviso}
             {caja(vacia)}
             {vacia && aviso}
           </div>
           {vacia && <Sugerencias esAdmin={esAdmin} alUsar={usarSugerencia} />}
-          {!vacia && <div ref={final} />}
         </div>
       </div>
     </Pagina>

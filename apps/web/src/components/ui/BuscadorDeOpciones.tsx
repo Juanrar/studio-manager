@@ -105,7 +105,7 @@ export function BuscadorDeOpciones({ opciones, valor, textoDelValor, alElegir, e
         onFocus={alEnfocar}
         onChange={alEscribir}
         onKeyDown={alTeclear}
-        className="w-full rounded-lg border border-borde-fuerte bg-panel py-1.5 pl-8 pr-2.5 text-texto placeholder:text-apagado focus:border-acento focus:outline-none focus:ring-1 focus:ring-acento"
+        className="w-full rounded-lg border border-borde-fuerte bg-panel py-1.5 pl-8 pr-2.5 text-texto placeholder:text-apagado focus:border-acento focus:outline-none focus:ring-1 focus:ring-acento max-md:min-h-10 max-md:text-base"
       />
       {abierta && (
         <ul
@@ -126,7 +126,7 @@ export function BuscadorDeOpciones({ opciones, valor, textoDelValor, alElegir, e
               aria-selected={indice === indiceMarcado}
               ref={indice === indiceMarcado ? (nodo) => nodo?.scrollIntoView?.({ block: 'nearest' }) : undefined}
               onClick={() => elegir(opcion)}
-              className={`cursor-pointer px-2.5 py-1 hover:bg-resalte hover:text-texto ${indice === indiceMarcado ? 'bg-resalte text-texto' : 'text-tenue'}`}
+              className={`cursor-pointer px-2.5 py-1 max-md:py-2.5 hover:bg-resalte hover:text-texto ${indice === indiceMarcado ? 'bg-resalte text-texto' : 'text-tenue'}`}
             >
               {opcion.texto}
             </li>

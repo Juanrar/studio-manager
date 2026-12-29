@@ -48,15 +48,15 @@ export function Saludo({ nombre }: { nombre: string }) {
 
 export function Sugerencias({ esAdmin, alUsar }: { esAdmin: boolean; alUsar: (frase: string) => void }) {
   return (
-    <div role="group" aria-label="Sugerencias" className="flex flex-wrap justify-center gap-2">
+    <div role="group" aria-label="Sugerencias" className="flex flex-wrap justify-center gap-2 max-md:grid max-md:grid-cols-[auto_auto] max-md:justify-normal md:mx-auto md:max-w-lg">
       {SUGERENCIAS.filter((sugerencia) => esAdmin || !sugerencia.soloAdmin).map((sugerencia) => (
         <button
           key={sugerencia.titulo}
           type="button"
           onClick={() => alUsar(sugerencia.frase)}
-          className={`inline-flex h-8 flex-none items-center gap-1.5 rounded-full border border-borde-fuerte bg-panel px-3 font-medium whitespace-nowrap text-tenue transition ${enfoque} hover:border-acento/50 hover:bg-resalte hover:text-texto`}
+          className={`se-aprieta inline-flex h-8 flex-none items-center justify-center gap-1.5 rounded-full border border-borde-fuerte bg-panel px-3 font-medium whitespace-nowrap text-tenue max-md:h-auto max-md:min-h-10 max-md:gap-1 max-md:px-2 max-md:leading-4 max-md:whitespace-normal max-md:last:odd:col-span-2 ${enfoque} hover:border-acento/50 hover:bg-resalte hover:text-texto`}
         >
-          <Icono nombre={sugerencia.icono} className="size-3.5" />
+          <Icono nombre={sugerencia.icono} className="size-3.5 flex-none" />
           {sugerencia.titulo}
         </button>
       ))}

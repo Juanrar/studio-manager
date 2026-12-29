@@ -10,7 +10,7 @@
 
 La feature 51 corrigió los diálogos de alumno, pack, horario y clase, y dejó estos afuera: Registrar pago, Anular pago, Nuevo profesor, Editar profesor, Nuevo usuario y Editar usuario. Si se cierran mientras guardan y se abre otro, la respuesta del primero cierra el segundo. En los pagos es peor: quien cierra cree que canceló, y el pago se registra igual.
 
-- Con el guardado en curso no cierran el fondo ni "Cancelar", y "Cancelar" queda deshabilitado. `Dialogo` no tiene cruz y nunca se cierra con Escape.
+- Con el guardado en curso no cierran el fondo ni "Cancelar", y "Cancelar" queda deshabilitado. `Dialogo` no tiene cruz. Desde la feature 57 se cierra con Escape, salvo mientras guarda.
 - El foco no sale de un `Dialogo` abierto (tarea 2).
 - Si el guardado falla, el diálogo sigue abierto con el error y se puede cerrar. Al abrirlo de nuevo, el error no está.
 - Se usa el patrón que ya existe: cada diálogo es un componente con su propia mutación, que se desmonta al cerrar, y `salvoMientrasGuarda`.

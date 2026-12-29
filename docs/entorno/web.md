@@ -28,6 +28,20 @@ Al abrir, el panel anima solo `translate`. Si `visibility` también está en la 
 
 Con Tailwind 4, una clase que se pasa a `Boton` gana sobre las de `claseDeBoton` solo si Tailwind la escribe después en el CSS. El orden dentro de `className` no importa. `h-10` le gana a `h-8` y `h-7` no: con `className="h-7"` el botón queda en 32 px. jsdom no aplica las clases, así que un test no lo ve: se mira en Chromium.
 
+## Piezas compartidas
+
+Qué pieza va en cada caso: "Piezas" en `docs/arquitectura frontend.md`.
+
+- `Cargando` no escribe nada durante 300 ms. Un test que espera "Cargando…" usa `findByText`, no `getByText`.
+- En una `Tabla` con `enRenglones`, las reglas de los renglones son las variantes `renglones:` y las de la tabla, `en-tabla:`. Las dos miran el ancho del contenedor de la tabla (`data-corte`), no el de la pantalla. Una clase de `Celda` que solo vale en uno de los dos modos usa la variante, nunca `max-md:` ni `md:`. Los 40 px para tocar siguen con `max-md:`.
+- Las variantes se definen en `index.css`, un bloque por corte. Un corte nuevo se agrega ahí, en las dos, y en el tipo `Corte` de `Tabla.tsx`.
+- Una tabla anidada usa el mismo corte que la de afuera: la de adentro también ve el `data-corte` de la de afuera.
+- Fuera de la tabla las variantes no hacen nada: el `div` que envuelve a `Tabla` no puede usarlas.
+- Para elegir un corte, forzá el ancho del contenedor en Chromium y buscá desde cuál deja de desbordar, con datos largos.
+- La etiqueta de una `Celda` es un `::before`: no está en el `textContent` ni en el nombre accesible.
+- Un `Interruptor` tiene rol `switch`, no `checkbox`.
+- jsdom no sabe qué es `inert`: `user.tab()` entra igual en lo inerte.
+
 ## Superficies, capas y animaciones
 
 - Una tarjeta apoyada sobre `fondo` usa `superficie` de `components/ui`. Dentro de algo blanco van `<Tabla incrustada>` y `<Panel incrustado>`.
@@ -37,8 +51,9 @@ Con Tailwind 4, una clase que se pasa a `Boton` gana sobre las de `claseDeBoton`
 
 ## Foco en `Dialogo`
 
-- `Dialogo` encierra el foco con dos topes enfocables antes y después de su contenido. Un test que cuenta Tabs ve el foco dar la vuelta, también adentro de una `Ventana`.
+- `Dialogo` y `Ventana` encierran el foco con dos topes enfocables antes y después de su contenido. Un test que cuenta Tabs ve el foco dar la vuelta, también adentro de una `Ventana`.
 - Con un guardado en curso y el botón enfocado deshabilitado, el foco pasa al diálogo.
+- Quien abrió se guarda al dibujar y se revisa en el efecto. Al cambiar un componente con `Ventana` por otro, al dibujar el segundo el foco está en el primero, y recién en el efecto ya volvió a quien lo abrió.
 - jsdom no reproduce las partes de un campo `time` ni su lista nativa: se prueban en Chromium.
 - `mutateAsync` resuelve aunque el componente se haya desmontado, y lo que sigue al `await` corre igual. Los callbacks que se pasan a `mutate` no corren. Por eso, cuando un mismo estado puede mostrar varios diálogos (editar una fila u otra), el que usa `mutateAsync` cierra solo si sigue siendo el abierto.
 
@@ -61,7 +76,7 @@ En Alumnos, `EnlaceDeFila` se estira con `::after` sobre toda la fila (`FilaConE
 - La ficha pide `/api/alumnos/:id` (se simula con `unaFichaDeAlumno`) y `/api/alumnos/:id/resumen` (`unResumenDeAlumno`), porque Resumen es la pestaña que se abre primero.
 - `/api/alumnos/:id/actividad` solo se pide al hacer clic en Actividad.
 - La tabla de pagos está en la pestaña Pagos: hacé clic en ella antes de buscar filas.
-- `Ventana` de `components/ui` es su contenedor: `role="dialog"`, tapa toda la pantalla (también el menú lateral) y cierra con el botón, Escape o un clic que empieza y termina en el fondo. Un `Dialogo` abierto adentro no la cierra. En un test se busca con `getByRole('dialog', { name: 'Ficha de ...' })`, y el e2e tiene que cerrarla antes de ir a otra pantalla.
+- `Ventana` de `components/ui` es su contenedor: `role="dialog"`, tapa toda la pantalla (también el menú lateral) y cierra con el botón, Escape o un clic que empieza y termina en el fondo. Con un `Dialogo` abierto adentro, Escape cierra solo el diálogo: corta la propagación y `Ventana`, que escucha en `document`, no lo recibe. Si `Dialogo` está guardando, Escape no cierra ninguno de los dos. En un test se busca con `getByRole('dialog', { name: 'Ficha de ...' })`, y el e2e tiene que cerrarla antes de ir a otra pantalla.
 
 ## Grilla y agenda
 

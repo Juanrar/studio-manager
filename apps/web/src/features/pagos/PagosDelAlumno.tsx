@@ -9,9 +9,12 @@ import {
   Celda,
   CeldaDeAcciones,
   Dialogo,
+  Fila,
   Insignia,
   Selector,
   Tabla,
+  PieDeDialogo,
+  Vacio,
   salvoMientrasGuarda,
 } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
@@ -51,39 +54,51 @@ export function PagosDelAlumno({ alumnoId }: { alumnoId: number }) {
     <>
       {pagos.isPending && <Cargando />}
       {pagos.isError && <Aviso>{mensajeDeError(pagos.error)}</Aviso>}
-      {pagos.data && pagos.data.length === 0 && <p className="text-apagado">Todavía no tiene pagos.</p>}
+      {pagos.data && pagos.data.length === 0 && <Vacio incrustado titulo="Todavía no tiene pagos." />}
       {pagos.data && pagos.data.length > 0 && (
-        <Tabla incrustada columnas={COLUMNAS}>
+        <Tabla incrustada enRenglones={58} columnas={COLUMNAS}>
           {pagos.data.map((pago) => (
-            <tr key={pago.id}>
-              <Celda>{pago.pack.nombre}</Celda>
-              <Celda>{formatearInstante(pago.fecha)}</Celda>
-              <Celda>{formatearFecha(pago.venceEl)}</Celda>
-              <Celda>
-                {pago.clasesRestantes} de {pago.cantidadClases}
-              </Celda>
-              <Celda>{formatearPesos(pago.monto)}</Celda>
-              <Celda>{NOMBRES_MEDIO_DE_PAGO[pago.medio]}</Celda>
-              <Celda>
-                <EstadoDelPago pago={pago} />
-                {pago.motivoAnulacion !== null && (
-                  <span className="ml-2 text-xs whitespace-normal text-apagado">{pago.motivoAnulacion}</span>
-                )}
-              </Celda>
-              <CeldaDeAcciones>
-                {!pago.anulado && (
-                  <Boton variante="secundario" onClick={() => setAnulando(pago)}>
-                    Anular
-                  </Boton>
-                )}
-              </CeldaDeAcciones>
-            </tr>
+            <FilaDePago key={pago.id} pago={pago} alAnular={() => setAnulando(pago)} />
           ))}
         </Tabla>
       )}
 
       {anulando !== null && <AnulacionDePago key={anulando.id} alumnoId={alumnoId} pago={anulando} alTerminar={() => setAnulando(null)} />}
     </>
+  );
+}
+
+function FilaDePago({ pago, alAnular }: { pago: Pago; alAnular: () => void }) {
+  const dato = pago.anulado ? 'tabular-nums text-apagado' : 'tabular-nums';
+  const tachado = pago.anulado ? 'line-through' : '';
+  return (
+    <Fila>
+      <Celda className={`renglones:-order-2 ${pago.anulado ? 'text-apagado' : ''} ${tachado}`}>{pago.pack.nombre}</Celda>
+      <Celda etiqueta="Compra" className={dato}>
+        {formatearInstante(pago.fecha)}
+      </Celda>
+      <Celda etiqueta="Vence" className={dato}>
+        {formatearFecha(pago.venceEl)}
+      </Celda>
+      <Celda etiqueta="Clases" className={dato}>
+        {pago.clasesRestantes} de {pago.cantidadClases}
+      </Celda>
+      <Celda className={`${dato} ${tachado}`}>{formatearPesos(pago.monto)}</Celda>
+      <Celda className={dato}>{NOMBRES_MEDIO_DE_PAGO[pago.medio]}</Celda>
+      <Celda className="renglones:-order-1 renglones:w-full">
+        <EstadoDelPago pago={pago} />
+        {pago.motivoAnulacion !== null && (
+          <span className="ml-2 text-xs whitespace-normal text-apagado">{pago.motivoAnulacion}</span>
+        )}
+      </Celda>
+      <CeldaDeAcciones>
+        {!pago.anulado && (
+          <Boton variante="secundario" onClick={alAnular}>
+            Anular
+          </Boton>
+        )}
+      </CeldaDeAcciones>
+    </Fila>
   );
 }
 
@@ -128,14 +143,14 @@ function NuevoPago({ alumnoId, alTerminar }: { alumnoId: number; alTerminar: () 
             </Selector>
           )}
         </Campo>
-        <div className="flex justify-end gap-2">
+        <PieDeDialogo>
           <Boton variante="secundario" disabled={registrar.isPending} onClick={alTerminar}>
             Cancelar
           </Boton>
           <Boton type="submit" disabled={packId === '' || registrar.isPending}>
             Registrar
           </Boton>
-        </div>
+        </PieDeDialogo>
       </form>
     </Dialogo>
   );
@@ -161,14 +176,14 @@ function AnulacionDePago({ alumnoId, pago, alTerminar }: { alumnoId: number; pag
         <Campo etiqueta="Motivo">
           {(id) => <AreaDeTexto id={id} value={motivo} onChange={(evento) => setMotivo(evento.target.value)} />}
         </Campo>
-        <div className="flex justify-end gap-2">
+        <PieDeDialogo>
           <Boton variante="secundario" disabled={anular.isPending} onClick={alTerminar}>
             Cancelar
           </Boton>
           <Boton type="submit" variante="peligro" disabled={motivo.trim() === '' || anular.isPending}>
             Anular pago
           </Boton>
-        </div>
+        </PieDeDialogo>
       </form>
     </Dialogo>
   );

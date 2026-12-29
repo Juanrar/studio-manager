@@ -11,9 +11,10 @@ import {
   type ActualizarHorarioInput,
   type Clase,
 } from '@studio/shared';
-import { Aviso, Boton, BotonIcono, Flotante, Icono, Pagina, type Ancla } from '../../components/ui/index.tsx';
+import { Aviso, Boton, BotonIcono, Cargando, Flotante, Icono, Pagina, Segmentado, type Ancla } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
 import { fechaValida } from '../../lib/direccion.ts';
+import { useTelefono } from '../../lib/useMedia.ts';
 import { useSesion } from '../auth/api.ts';
 import { formatearDiaYMes, formatearMes, nombreDelDia, nombreDelMes } from '../../lib/formato.ts';
 import {
@@ -30,6 +31,7 @@ import { AvisoDeCambio, type ContenidoDelAviso } from './AvisoDeCambio.tsx';
 import { EditorDeClase, type Borrador } from './EditorDeClase.tsx';
 import { FIN_GRILLA, INICIO_GRILLA, PASO, PX_POR_MINUTO, aHora, aMinutos } from './minutos.ts';
 import { useArrastre } from './useArrastre.ts';
+import { useDesplazamientoAlAbrir } from './useDesplazamientoAlAbrir.ts';
 import { VistaDelMes } from './VistaDelMes.tsx';
 import { VistaDeSemana } from './VistaDeSemana.tsx';
 
@@ -39,6 +41,17 @@ const VISTAS: { id: Vista; texto: string }[] = [
   { id: 'semana', texto: 'Semana' },
   { id: 'mes', texto: 'Mes' },
 ];
+
+const vistaValida = (valor: string | null): Vista | undefined => VISTAS.find((vista) => vista.id === valor)?.id;
+
+const MARGEN_DEL_EDITOR = 12;
+
+const estaArriba = (ancla: Ancla) => ancla.top < window.innerHeight / 2;
+
+function anclaEnElTelefono(ancla: Ancla, ancho: number): Ancla {
+  const izquierda = (window.innerWidth - ancho) / 2;
+  return { left: izquierda, right: izquierda - 8, top: estaArriba(ancla) ? window.innerHeight : 0 };
+}
 
 function rangoDeLaSemana(lunes: string): string {
   const domingo = sumarDias(lunes, 6);
@@ -152,17 +165,20 @@ export function GrillaPage() {
   const [parametros, setParametros] = useSearchParams();
   const hoy = hoyEnEstudio();
   const puedeEditar = useSesion().data?.rol === 'admin';
-  const pedida = parametros.get('vista');
-  const vista: Vista = pedida === 'dia' || pedida === 'mes' ? pedida : 'semana';
+  const telefono = useTelefono();
+  const pedida = vistaValida(parametros.get('vista'));
+  const vista: Vista = pedida ?? (telefono ? 'dia' : 'semana');
+  const ubicarEditor = (ancla: Ancla, ancho: number) => (telefono ? anclaEnElTelefono(ancla, ancho) : ancla);
+  const anchoDelEditor = (ancho: number) => (telefono ? window.innerWidth - 2 * MARGEN_DEL_EDITOR : ancho);
   const fecha = fechaValida(parametros.get('fecha')) ?? hoy;
   const periodo = periodoDe(vista, fecha);
   const { fechas } = periodo;
   const clases = useClasesDelRango(periodo.desde, periodo.hasta);
   const items = clases.data?.items ?? [];
   const ir = (destino: { vista?: Vista; fecha?: string | undefined }) => {
-    const nuevaVista = destino.vista ?? vista;
+    const nuevaVista = destino.vista ?? pedida;
     setParametros({
-      ...(nuevaVista === 'semana' ? {} : { vista: nuevaVista }),
+      ...(nuevaVista === undefined ? {} : { vista: nuevaVista }),
       ...(destino.fecha === undefined ? {} : { fecha: destino.fecha }),
     });
   };
@@ -171,7 +187,10 @@ export function GrillaPage() {
   const volver = `Volver a ${periodo.actual.toLowerCase()}`;
 
   const columnas = useRef<HTMLDivElement>(null);
+  const envoltura = useRef<HTMLDivElement>(null);
+  useDesplazamientoAlAbrir({ envoltura, clases: items, fechas, hoy, llegaronLosDatos: clases.isSuccess && !clases.isPlaceholderData });
   const [editor, setEditor] = useState<Editor | null>(null);
+  const editorAbajo = telefono && editor !== null && estaArriba(editor.ancla);
   const [avisos, setAvisos] = useState<AvisoEnPantalla[]>([]);
   const ultimoAviso = useRef(0);
   const cerrarAviso = useCallback((id: number) => setAvisos((anteriores) => anteriores.filter((aviso) => aviso.id !== id)), []);
@@ -355,26 +374,18 @@ export function GrillaPage() {
   return (
     <Pagina
       titulo={formatearMes(periodo.mes)}
-      acciones={
-        <>
-          <div className="flex rounded-lg bg-resalte p-0.5 xl:absolute xl:left-1/2 xl:-translate-x-1/2">
-            {VISTAS.map((opcion) => (
-              <button
-                key={opcion.id}
-                type="button"
-                aria-pressed={vista === opcion.id}
-                onClick={() => {
-                  setEditor(null);
-                  ir({ vista: opcion.id, fecha: fechaValida(parametros.get('fecha')) });
-                }}
-                className={`h-7 rounded-md px-2 font-medium sm:px-3.5 ${
-                  vista === opcion.id ? 'bg-panel text-texto shadow-sm shadow-black/15' : 'text-tenue hover:text-texto'
-                }`}
-              >
-                {opcion.texto}
-              </button>
-            ))}
-          </div>
+      controles={
+        <div className="ml-auto flex flex-wrap items-center gap-2 max-md:ml-0 max-md:w-full">
+          <Segmentado
+            etiqueta="Vista"
+            className="max-md:w-full max-md:[&>button]:flex-1 xl:absolute xl:left-1/2 xl:-translate-x-1/2"
+            opciones={VISTAS}
+            elegida={vista}
+            alElegir={(elegida) => {
+              setEditor(null);
+              ir({ vista: elegida, fecha: fechaValida(parametros.get('fecha')) });
+            }}
+          />
           {enElPresente ? (
             <span className="hidden h-8 items-center gap-1.5 px-2 text-apagado xl:flex">
               <span aria-hidden="true" className="size-1.5 rounded-full bg-acento" />
@@ -386,15 +397,15 @@ export function GrillaPage() {
               aria-label={volver}
               title={volver}
               onClick={() => ir({})}
-              className="flex h-8 items-center gap-1.5 rounded-lg bg-panel px-2 font-medium text-acento shadow-superficie hover:bg-elevado xl:px-2.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acento"
+              className="flex h-8 items-center justify-center gap-1.5 rounded-lg bg-panel px-2 font-medium max-md:min-h-10 max-md:min-w-10 text-acento shadow-superficie hover:bg-elevado xl:px-2.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acento"
             >
               <Icono nombre="historial" />
               <span className="hidden xl:inline">{volver}</span>
             </button>
           )}
-          <div className="flex items-center rounded-lg bg-panel shadow-superficie">
+          <div className="flex items-center rounded-lg bg-panel shadow-superficie max-md:flex-1">
             <BotonIcono icono="anterior" etiqueta={`${periodo.etiqueta} anterior`} onClick={() => ir({ fecha: periodo.anterior })} />
-            <span className="w-24 text-center font-medium whitespace-nowrap sm:w-32 tabular-nums">{periodo.rango}</span>
+            <span className="w-24 text-center font-medium whitespace-nowrap tabular-nums max-md:flex-1 sm:w-32">{periodo.rango}</span>
             <BotonIcono
               icono="siguiente"
               etiqueta={`${periodo.etiqueta} siguiente`}
@@ -403,10 +414,17 @@ export function GrillaPage() {
               className="disabled:pointer-events-none disabled:opacity-40"
             />
           </div>
-        </>
+        </div>
       }
     >
+      <div className="relative flex h-full flex-col gap-3">
       {clases.isError && <Aviso>{mensajeDeError(clases.error)}</Aviso>}
+      {clases.isPending && (
+        <div className="pointer-events-none absolute inset-x-0 top-1/3 z-10 flex justify-center">
+          <Cargando />
+        </div>
+      )}
+      <div ref={envoltura} className="min-h-0 flex-1">
       {vista === 'mes' && (
         <VistaDelMes
           semanas={periodo.semanas}
@@ -437,11 +455,13 @@ export function GrillaPage() {
           enlaceDeClase={puedeEditar ? undefined : (clase) => `/clases/${clase.id}`}
         />
       )}
+      </div>
+      </div>
 
       {editor !== null && editor.modo !== 'cancelada' && (
         <Flotante
-          ancla={editor.ancla}
-          ancho={340}
+          ancla={ubicarEditor(editor.ancla, anchoDelEditor(340))}
+          ancho={anchoDelEditor(340)}
           etiqueta={editor.modo === 'crear' ? 'Nueva clase' : tituloDe(editor.clase)}
           alCerrar={() => setEditor(null)}
         >
@@ -472,7 +492,9 @@ export function GrillaPage() {
       )}
 
       {editor?.modo === 'cancelada' && (
-        <Flotante ancla={editor.ancla} ancho={260} etiqueta={`${tituloDe(editor.clase)}, cancelada`} alCerrar={() => setEditor(null)}>
+        <Flotante
+          ancla={ubicarEditor(editor.ancla, anchoDelEditor(260))}
+          ancho={anchoDelEditor(260)} etiqueta={`${tituloDe(editor.clase)}, cancelada`} alCerrar={() => setEditor(null)}>
           <p className="mb-3 text-tenue">
             {editor.clase.estilo} no se dicta el {diaEnTexto(editor.clase.fecha)} {Number(editor.clase.fecha.slice(8))}.
           </p>
@@ -490,7 +512,7 @@ export function GrillaPage() {
       )}
 
       {avisos.length > 0 && (
-        <div className="pointer-events-none fixed bottom-6 left-1/2 z-20 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-col items-center gap-2">
+        <div className={`pointer-events-none fixed inset-x-4 z-20 flex flex-col items-center gap-2 ${editorAbajo ? 'top-4' : 'bottom-6'}`}>
           {avisos.map(({ id, claseId, contenido }) => (
             <AvisoDeCambio
               key={id}

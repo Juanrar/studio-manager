@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { unAlumnoEnListado, unListadoDeAlumnos } from '../../../../test/datos.ts';
+import { simularPantallaAngosta } from '../../../../test/pantalla.ts';
 import { ADMIN, RECEPCION, conAgendaVacia, conSesion, renderizarEn, sesionDelServidor } from '../../../../test/render.tsx';
 import { servidor } from '../../../../test/servidor.ts';
 
@@ -60,6 +61,81 @@ describe('login', () => {
       'Demasiados intentos fallidos. Probá de nuevo en 15 minutos.',
     );
     expect(router.state.location.pathname).toBe('/login');
+  });
+});
+
+describe('pantalla de entrada', () => {
+  it('en una pantalla ancha arranca en el email', async () => {
+    conSesion(null);
+    renderizarEn('/login');
+
+    expect(await screen.findByLabelText('Email')).toHaveFocus();
+  });
+
+  it('en el teléfono no enfoca ningún campo, para no abrir el teclado solo', async () => {
+    simularPantallaAngosta(true);
+    conSesion(null);
+    renderizarEn('/login');
+
+    await screen.findByLabelText('Email');
+    expect(document.body).toHaveFocus();
+  });
+
+  it('mientras entra, el botón lo dice y no deja mandar de nuevo', async () => {
+    conSesion(null);
+    servidor.use(
+      http.post('/api/auth/login', async () => {
+        await delay('infinite');
+        return sinSesion();
+      }),
+    );
+    const { usuario } = renderizarEn('/login');
+
+    await usuario.type(await screen.findByLabelText('Email'), 'ana@estudio.test');
+    await usuario.type(screen.getByLabelText('Contraseña'), 'clave-de-ana-1');
+    await usuario.click(screen.getByRole('button', { name: 'Entrar' }));
+
+    expect(await screen.findByRole('button', { name: 'Entrando…' })).toBeDisabled();
+  });
+
+  it('si la sesión no responde, el formulario está y se puede entrar', async () => {
+    servidor.use(
+      http.get('/api/auth/yo', async () => {
+        await delay('infinite');
+        return sinSesion();
+      }),
+      http.post('/api/auth/login', () => HttpResponse.json(ADMIN)),
+    );
+    conAgendaVacia();
+    const { router, usuario } = renderizarEn('/login');
+
+    await usuario.type(screen.getByLabelText('Email'), 'ana@estudio.test');
+    await usuario.type(screen.getByLabelText('Contraseña'), 'clave-de-ana-1');
+    await usuario.click(screen.getByRole('button', { name: 'Entrar' }));
+
+    expect(await screen.findByText('Ana Admin')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/agenda');
+  });
+
+  it.each([
+    ['en una pantalla ancha, después de un error el foco va a la contraseña', false],
+    ['en el teléfono, después de un error el foco va al aviso y no abre el teclado', true],
+  ])('%s', async (_caso, telefono) => {
+    simularPantallaAngosta(telefono);
+    conSesion(null);
+    servidor.use(
+      http.post('/api/auth/login', () =>
+        HttpResponse.json({ error: 'Email o contraseña incorrectos' }, { status: 401 }),
+      ),
+    );
+    const { usuario } = renderizarEn('/login');
+
+    await usuario.type(await screen.findByLabelText('Email'), 'ana@estudio.test');
+    await usuario.type(screen.getByLabelText('Contraseña'), 'clave-equivocada');
+    await usuario.click(screen.getByRole('button', { name: 'Entrar' }));
+
+    const aviso = await screen.findByRole('alert');
+    expect(telefono ? aviso.parentElement : screen.getByLabelText('Contraseña')).toHaveFocus();
   });
 });
 
@@ -219,7 +295,7 @@ describe('sesión', () => {
     await usuario.click(screen.getByRole('link', { name: 'Alumnos' }));
 
     expect(await screen.findByRole('heading', { name: 'Alumnos' })).toBeInTheDocument();
-    expect(screen.getByText('Cargando…')).toBeInTheDocument();
+    expect(await screen.findByText('Cargando…')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'García, Martina' })).not.toBeInTheDocument();
   });
 });

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router';
 import type { Profesor } from '@studio/shared';
 import {
@@ -6,12 +6,11 @@ import {
   Avatar,
   Boton,
   Cargando,
-  Icono,
+  FilaDeContacto,
   Insignia,
   Pagina,
   Pestanas,
   superficie,
-  type NombreIcono,
   type Pestana,
 } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
@@ -31,6 +30,7 @@ const PESTANAS: Pestana<IdPestana>[] = [
 ];
 
 const VOLVER = { ruta: '/profesores', texto: 'Profesores' };
+const TARJETA_DE_PESTANA = `${superficie} max-w-2xl p-4 md:p-6`;
 
 export function FichaProfesorPage() {
   const id = Number(useParams().id);
@@ -52,32 +52,33 @@ function Ficha({ profesor }: { profesor: Profesor }) {
   const nombre = `${profesor.nombre} ${profesor.apellido}`;
   const porSemana = horarios.data?.filter((horario) => horario.activo).length;
 
-  return (
-    <Pagina titulo={nombre} volverA={VOLVER}>
-      <div className="-mx-4 md:-mx-6">
-        <div className="flex items-center gap-3.5 px-4 pt-1 pb-3 md:px-6">
-          <Avatar nombre={profesor.nombre} grande />
-          <div className="min-w-0">
-            <h2 className="truncate text-lg font-semibold">{nombre}</h2>
-            <div className="mt-1 flex flex-wrap gap-1.5">
-              {profesor.activo ? <Insignia tono="verde">Activo</Insignia> : <Insignia>Dado de baja</Insignia>}
-              {profesor.porcentajeVigenteBp !== null && (
-                <Insignia tono="violeta">{formatearPorcentaje(profesor.porcentajeVigenteBp)} por alumno</Insignia>
-              )}
-              {porSemana !== undefined && (
-                <Insignia tono="azul">
-                  {porSemana} {porSemana === 1 ? 'clase' : 'clases'} por semana
-                </Insignia>
-              )}
-            </div>
-          </div>
-        </div>
+  const resumen = (
+    <div className="flex flex-wrap gap-1.5">
+      {profesor.activo ? <Insignia tono="verde">Activo</Insignia> : <Insignia>Dado de baja</Insignia>}
+      {profesor.porcentajeVigenteBp !== null && (
+        <Insignia tono="violeta">{formatearPorcentaje(profesor.porcentajeVigenteBp)} por alumno</Insignia>
+      )}
+      {porSemana !== undefined && (
+        <Insignia tono="azul">
+          {porSemana} {porSemana === 1 ? 'clase' : 'clases'} por semana
+        </Insignia>
+      )}
+    </div>
+  );
 
+  return (
+    <Pagina
+      titulo={<span className="wrap-anywhere">{nombre}</span>}
+      imagen={<Avatar nombre={profesor.nombre} grande />}
+      volverA={VOLVER}
+      barra={resumen}
+    >
+      <div className="-mx-4 md:-mx-6">
         <Pestanas pestanas={PESTANAS} activa={pestana} alCambiar={setPestana}>
           {pestana === 'horario' && <HorarioDelProfesor profesorId={profesor.id} />}
           {pestana === 'datos' && <Datos profesor={profesor} />}
           {pestana === 'porcentajes' && (
-            <div className={`${superficie} mx-4 mt-4 max-w-xl p-4 md:mx-6`}>
+            <div className={`${TARJETA_DE_PESTANA} mx-4 mt-4 md:mx-6`}>
               <HistorialDePorcentajes profesorId={profesor.id} />
             </div>
           )}
@@ -87,48 +88,59 @@ function Ficha({ profesor }: { profesor: Profesor }) {
   );
 }
 
+function Titulo({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <h2 id={id} className="text-[15px] font-semibold">
+      {children}
+    </h2>
+  );
+}
+
 function Datos({ profesor }: { profesor: Profesor }) {
   const actualizar = useActualizarProfesor();
   const [editando, setEditando] = useState(false);
-
-  const campos: [NombreIcono, string, string | null][] = [
-    ['documento', 'DNI', profesor.dni],
-    ['telefono', 'Teléfono', profesor.telefono],
-    ['correo', 'Email', profesor.email],
-    ['billetera', 'Alias o CBU', profesor.aliasCbu],
-  ];
+  const idContacto = useId();
+  const idIdentidad = useId();
 
   return (
-    <div className="flex flex-col gap-3 px-4 pt-4 md:px-6">
-      <div className="flex justify-end gap-2">
-        <Boton variante="secundario" onClick={() => setEditando(true)}>
-          Editar
-        </Boton>
-        <Boton
-          variante="secundario"
-          disabled={actualizar.isPending}
-          onClick={() => actualizar.mutate({ id: profesor.id, datos: { activo: !profesor.activo } })}
-        >
-          {profesor.activo ? 'Dar de baja' : 'Reactivar'}
-        </Boton>
-      </div>
-
-      {actualizar.isError && <Aviso>{mensajeDeError(actualizar.error)}</Aviso>}
-
-      <dl className={`${superficie} p-2`}>
-        {campos.map(([icono, etiqueta, valor]) => (
-          <div
-            key={etiqueta}
-            className="grid min-h-8 grid-cols-[10rem_minmax(0,1fr)] items-center gap-3 rounded px-2 hover:bg-elevado sm:grid-cols-[12rem_minmax(0,1fr)]"
-          >
-            <dt className="flex items-center gap-1.5 text-apagado">
-              <Icono nombre={icono} className="size-3.5" />
-              {etiqueta}
-            </dt>
-            <dd className="py-1.5 break-words">{valor ?? <span className="text-apagado">Vacío</span>}</dd>
+    <div className={`${TARJETA_DE_PESTANA} mx-4 mt-4 flex flex-col gap-6 md:mx-6`}>
+      <section aria-labelledby={idContacto}>
+        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+          <Titulo id={idContacto}>Contacto</Titulo>
+          <div className="flex gap-2">
+            <Boton variante="secundario" onClick={() => setEditando(true)}>
+              Editar
+            </Boton>
+            <Boton
+              variante="secundario"
+              disabled={actualizar.isPending}
+              onClick={() => actualizar.mutate({ id: profesor.id, datos: { activo: !profesor.activo } })}
+            >
+              {profesor.activo ? 'Dar de baja' : 'Reactivar'}
+            </Boton>
           </div>
-        ))}
-      </dl>
+        </div>
+        {actualizar.isError && (
+          <div className="mb-2.5">
+            <Aviso>{mensajeDeError(actualizar.error)}</Aviso>
+          </div>
+        )}
+        <ul className="flex flex-col divide-y divide-borde rounded-md border border-borde">
+          <FilaDeContacto icono="telefono" etiqueta="Teléfono" valor={profesor.telefono} />
+          <FilaDeContacto icono="correo" etiqueta="Email" valor={profesor.email} />
+          <FilaDeContacto icono="billetera" etiqueta="Alias o CBU" valor={profesor.aliasCbu} />
+        </ul>
+      </section>
+
+      <section aria-labelledby={idIdentidad}>
+        <div className="mb-2.5">
+          <Titulo id={idIdentidad}>Identidad</Titulo>
+        </div>
+        <dl>
+          <dt className="text-xs text-apagado">DNI</dt>
+          <dd className="mt-0.5 wrap-anywhere tabular-nums">{profesor.dni ?? <span className="text-apagado">Vacío</span>}</dd>
+        </dl>
+      </section>
 
       {editando && <EditarProfesor profesor={profesor} alTerminar={() => setEditando(false)} />}
     </div>

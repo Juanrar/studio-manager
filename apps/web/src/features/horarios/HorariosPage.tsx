@@ -7,15 +7,18 @@ import {
   Boton,
   Campo,
   Cargando,
-  Casilla,
+  Interruptor,
   Celda,
   CeldaDeAcciones,
   Dialogo,
   Entrada,
+  Fila,
   Insignia,
   Pagina,
   Selector,
   Tabla,
+  PieDeDialogo,
+  Vacio,
   salvoMientrasGuarda,
 } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
@@ -23,6 +26,8 @@ import { DIAS_DE_LA_SEMANA, nombreDelDia } from '../../lib/formato.ts';
 import { mostrarErrorDeApi } from '../../lib/formularios.ts';
 import { useProfesores } from '../profesores/api.ts';
 import { useActualizarHorario, useHorarios, useCrearHorario } from './api.ts';
+
+const DATO_QUE_PARTE = 'en-tabla:py-2 en-tabla:whitespace-normal en-tabla:wrap-anywhere';
 
 export function HorariosPage() {
   const [incluirInactivos, setIncluirInactivos] = useState(false);
@@ -38,7 +43,7 @@ export function HorariosPage() {
       titulo="Horario de clases"
       acciones={<Boton onClick={() => setEditando('nueva')}>Nueva clase</Boton>}
       barra={
-        <Casilla
+        <Interruptor
           etiqueta="Mostrar clases dadas de baja"
           checked={incluirInactivos}
           onChange={(e) => setIncluirInactivos(e.target.checked)}
@@ -48,22 +53,25 @@ export function HorariosPage() {
       {horarios.isPending && <Cargando />}
       {horarios.isError && <Aviso>{mensajeDeError(horarios.error)}</Aviso>}
       {actualizar.isError && <Aviso>{mensajeDeError(actualizar.error)}</Aviso>}
-      {horarios.data?.length === 0 && <p className="text-apagado">Todavía no hay clases en el horario.</p>}
+      {horarios.data?.length === 0 && <Vacio titulo="Todavía no hay clases en el horario." />}
       {[...porDia.entries()].map(([dia, delDia]) => (
         <div key={dia} className="mb-6">
           <h2 className="mb-2 text-base font-semibold">{nombreDelDia(dia)}</h2>
           <Tabla
+            enRenglones={56}
             columnas={['Horario', 'Estilo', 'Nivel', 'Profesor titular', 'Estado', '']}
             anchos={['14%', '16%', '14%', '22%', '14%', '20%']}
           >
             {delDia.map((horario) => (
-              <tr key={horario.id}>
-                <Celda>
+              <Fila key={horario.id}>
+                <Celda className="tabular-nums">
                   {horario.horaInicio} a {horario.horaFin}
                 </Celda>
-                <Celda>{horario.estilo}</Celda>
-                <Celda>{horario.nivel ?? '—'}</Celda>
-                <Celda>
+                <Celda className={DATO_QUE_PARTE}>{horario.estilo}</Celda>
+                <Celda etiqueta="Nivel" className={DATO_QUE_PARTE}>
+                  {horario.nivel ?? '—'}
+                </Celda>
+                <Celda etiqueta="Profesor" className={DATO_QUE_PARTE}>
                   {horario.profesor.nombre} {horario.profesor.apellido}
                 </Celda>
                 <Celda>{horario.activo ? <Insignia tono="verde">Activa</Insignia> : <Insignia>Dada de baja</Insignia>}</Celda>
@@ -78,7 +86,7 @@ export function HorariosPage() {
                     {horario.activo ? 'Dar de baja' : 'Reactivar'}
                   </Boton>
                 </CeldaDeAcciones>
-              </tr>
+              </Fila>
             ))}
           </Tabla>
         </div>
@@ -207,14 +215,14 @@ function HorarioForm({
           {(id) => <Entrada id={id} type="time" {...formulario.register('horaFin')} />}
         </Campo>
       </div>
-      <div className="flex justify-end gap-2">
+      <PieDeDialogo>
         <Boton variante="secundario" disabled={isSubmitting} onClick={alCancelar}>
           Cancelar
         </Boton>
         <Boton type="submit" disabled={isSubmitting}>
           Guardar
         </Boton>
-      </div>
+      </PieDeDialogo>
     </form>
   );
 }

@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { edadEn, hoyEnEstudio, type FichaDeAlumno } from '@studio/shared';
-import { Boton, Dialogo, Icono, claseDeBoton, salvoMientrasGuarda } from '../../components/ui/index.tsx';
+import { Boton, Dialogo, Icono, FilaDeContacto, claseDeBoton, salvoMientrasGuarda } from '../../components/ui/index.tsx';
 import { formatearFecha } from '../../lib/formato.ts';
 import { enlaceDeWhatsapp } from '../../lib/whatsapp.ts';
 import { AlumnoForm } from './AlumnoForm.tsx';
@@ -33,7 +33,7 @@ function BotonCopiar({ texto }: { texto: string }) {
   return (
     <Boton
       variante="secundario"
-      className="h-7 gap-1.5 px-2 max-md:h-10"
+      className="h-7 gap-1.5 px-2"
       onClick={() => {
         void navigator.clipboard.writeText(texto).then(() => setCopiado(true));
       }}
@@ -48,30 +48,17 @@ function BotonWhatsapp({ telefono }: { telefono: string }) {
   const enlace = enlaceDeWhatsapp(telefono);
   if (enlace === null) {
     return (
-      <Boton variante="secundario" className="h-7 gap-1.5 px-2 max-md:h-10" disabled title="Falta el código de área en el teléfono">
+      <Boton variante="secundario" className="h-7 gap-1.5 px-2" disabled title="Falta el código de área en el teléfono">
         <Icono nombre="whatsapp" className="size-3.5" />
         WhatsApp
       </Boton>
     );
   }
   return (
-    <a href={enlace} target="_blank" rel="noopener noreferrer" className={`${claseDeBoton('secundario')} h-7 gap-1.5 px-2 max-md:h-10`}>
+    <a href={enlace} target="_blank" rel="noopener noreferrer" className={`${claseDeBoton('secundario')} h-7 gap-1.5 px-2`}>
       <Icono nombre="whatsapp" className="size-3.5" />
       WhatsApp
     </a>
-  );
-}
-
-function FilaDeContacto({ icono, etiqueta, valor, accion }: { icono: 'telefono' | 'correo'; etiqueta: string; valor: string | null; accion?: ReactNode }) {
-  return (
-    <li className="flex items-center gap-3 p-3">
-      <Icono nombre={icono} className="size-4 flex-none text-apagado" />
-      <div className="min-w-0 flex-1">
-        <div className="text-xs text-apagado">{etiqueta}</div>
-        <div className="truncate max-md:break-words max-md:whitespace-normal">{valor ?? <span className="text-apagado">Vacío</span>}</div>
-      </div>
-      {valor !== null && accion}
-    </li>
   );
 }
 
@@ -88,11 +75,11 @@ export function DatosDelAlumno({ datos }: { datos: FichaDeAlumno }) {
         <section aria-labelledby={idContacto}>
           <div className="mb-2.5 flex items-center justify-between [&>h3]:mb-0">
             <Titulo id={idContacto}>Contacto</Titulo>
-            <Boton variante="secundario" className="max-md:h-10" onClick={() => setEditando(true)}>
+            <Boton variante="secundario" onClick={() => setEditando(true)}>
               Editar
             </Boton>
           </div>
-          <ul className="flex flex-col divide-y divide-borde rounded-md border border-borde">
+          <ul className="flex flex-col divide-y divide-borde-fuerte rounded-lg bg-elevado">
             <FilaDeContacto
               icono="telefono"
               etiqueta="Teléfono"
@@ -124,7 +111,7 @@ export function DatosDelAlumno({ datos }: { datos: FichaDeAlumno }) {
       <div className="flex min-w-0 flex-col gap-6">
         <section aria-labelledby={idEmergencia}>
           <Titulo id={idEmergencia}>En caso de emergencia</Titulo>
-          <div className="flex items-start gap-3 rounded-md border border-amber-500/40 bg-amber-500/10 p-3">
+          <div className="flex items-start gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3">
             <Icono nombre="botiquin" className="mt-0.5 size-4 flex-none text-amber-800" />
             <p className="min-w-0 break-words">
               {datos.contactoEmergencia ?? <span className="text-apagado">No cargó un contacto de emergencia.</span>}
@@ -133,7 +120,7 @@ export function DatosDelAlumno({ datos }: { datos: FichaDeAlumno }) {
         </section>
         <section aria-labelledby={idNotas} className="flex flex-1 flex-col">
           <Titulo id={idNotas}>Notas</Titulo>
-          <div className="min-h-24 flex-1 rounded-md border border-borde p-3 break-words whitespace-pre-wrap">
+          <div className="min-h-24 flex-1 rounded-lg bg-elevado p-3 break-words whitespace-pre-wrap">
             {datos.notas ?? <span className="text-apagado">Sin notas.</span>}
           </div>
         </section>
