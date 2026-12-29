@@ -83,7 +83,7 @@ describe('/horarios', () => {
       [...tabla.querySelectorAll('col')].map((columna) => columna.style.width);
 
     expect(tablas).toHaveLength(2);
-    expect(tablas.map((tabla) => tabla.classList.contains('md:table-fixed'))).toEqual([true, true]);
+    expect(tablas.map((tabla) => tabla.classList.contains('en-tabla:table-fixed'))).toEqual([true, true]);
     expect(anchosDe(tablas[0]!)).toEqual(['14%', '16%', '14%', '22%', '14%', '20%']);
     expect(anchosDe(tablas[1]!)).toEqual(['14%', '16%', '14%', '22%', '14%', '20%']);
   });

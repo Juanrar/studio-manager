@@ -9,7 +9,7 @@ import {
 } from '../../lib/formato.ts';
 import { Eje, Escala } from './Ejes.tsx';
 import type { PropsDeSolapa } from './LiquidacionesPage.tsx';
-import { Panel, TABLA_SIN_DESPLAZAR } from './Panel.tsx';
+import { Panel } from './Panel.tsx';
 import { calculadoHoy, sueldoDe } from './sueldo.ts';
 import { variacion } from './variacion.ts';
 
@@ -197,8 +197,7 @@ function Ranking({ profesores }: { profesores: FilaDelRanking[] }) {
       {profesores.length === 0 ? (
         <Vacio incrustado titulo="No hay profesores en este mes." />
       ) : (
-      <div className={TABLA_SIN_DESPLAZAR}>
-      <Tabla enRenglones incrustada columnas={['Profesor', 'Asistencias', 'Contra el mes anterior', 'Sueldo']}>
+      <Tabla enRenglones incrustada ajustada columnas={['Profesor', 'Asistencias', 'Contra el mes anterior', 'Sueldo']}>
         {profesores.map((fila) => {
           const textoCalculadoHoy = calculadoHoy(fila);
           return (
@@ -216,7 +215,6 @@ function Ranking({ profesores }: { profesores: FilaDelRanking[] }) {
           );
         })}
       </Tabla>
-      </div>
       )}
     </Panel>
   );

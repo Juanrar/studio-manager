@@ -56,13 +56,11 @@ export function PagosDelAlumno({ alumnoId }: { alumnoId: number }) {
       {pagos.isError && <Aviso>{mensajeDeError(pagos.error)}</Aviso>}
       {pagos.data && pagos.data.length === 0 && <Vacio incrustado titulo="Todavía no tiene pagos." />}
       {pagos.data && pagos.data.length > 0 && (
-        <div className="max-md:-mx-3.5">
-          <Tabla incrustada enRenglones columnas={COLUMNAS}>
-            {pagos.data.map((pago) => (
-              <FilaDePago key={pago.id} pago={pago} alAnular={() => setAnulando(pago)} />
-            ))}
-          </Tabla>
-        </div>
+        <Tabla incrustada enRenglones={56} columnas={COLUMNAS}>
+          {pagos.data.map((pago) => (
+            <FilaDePago key={pago.id} pago={pago} alAnular={() => setAnulando(pago)} />
+          ))}
+        </Tabla>
       )}
 
       {anulando !== null && <AnulacionDePago key={anulando.id} alumnoId={alumnoId} pago={anulando} alTerminar={() => setAnulando(null)} />}
@@ -75,7 +73,7 @@ function FilaDePago({ pago, alAnular }: { pago: Pago; alAnular: () => void }) {
   const tachado = pago.anulado ? 'line-through' : '';
   return (
     <Fila>
-      <Celda className={`max-md:-order-2 ${pago.anulado ? 'text-apagado' : ''} ${tachado}`}>{pago.pack.nombre}</Celda>
+      <Celda className={`renglones:-order-2 ${pago.anulado ? 'text-apagado' : ''} ${tachado}`}>{pago.pack.nombre}</Celda>
       <Celda etiqueta="Compra" className={dato}>
         {formatearInstante(pago.fecha)}
       </Celda>
@@ -87,7 +85,7 @@ function FilaDePago({ pago, alAnular }: { pago: Pago; alAnular: () => void }) {
       </Celda>
       <Celda className={`${dato} ${tachado}`}>{formatearPesos(pago.monto)}</Celda>
       <Celda className={dato}>{NOMBRES_MEDIO_DE_PAGO[pago.medio]}</Celda>
-      <Celda className="max-md:-order-1 max-md:w-full">
+      <Celda className="renglones:-order-1 renglones:w-full">
         <EstadoDelPago pago={pago} />
         {pago.motivoAnulacion !== null && (
           <span className="ml-2 text-xs whitespace-normal text-apagado">{pago.motivoAnulacion}</span>

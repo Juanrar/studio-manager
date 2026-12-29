@@ -27,7 +27,7 @@ import { mostrarErrorDeApi } from '../../lib/formularios.ts';
 import { useProfesores } from '../profesores/api.ts';
 import { useActualizarHorario, useHorarios, useCrearHorario } from './api.ts';
 
-const DATO_QUE_PARTE = 'md:py-2 md:whitespace-normal md:wrap-anywhere';
+const DATO_QUE_PARTE = 'en-tabla:py-2 en-tabla:whitespace-normal en-tabla:wrap-anywhere';
 
 export function HorariosPage() {
   const [incluirInactivos, setIncluirInactivos] = useState(false);
@@ -58,7 +58,7 @@ export function HorariosPage() {
         <div key={dia} className="mb-6">
           <h2 className="mb-2 text-base font-semibold">{nombreDelDia(dia)}</h2>
           <Tabla
-            enRenglones
+            enRenglones={56}
             columnas={['Horario', 'Estilo', 'Nivel', 'Profesor titular', 'Estado', '']}
             anchos={['14%', '16%', '14%', '22%', '14%', '20%']}
           >

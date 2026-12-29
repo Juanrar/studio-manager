@@ -31,7 +31,7 @@ import { formatearPesos } from '../../lib/formato.ts';
 import { mostrarErrorDeApi } from '../../lib/formularios.ts';
 import { useActualizarPack, useCrearPack, usePacks } from './api.ts';
 
-const TEXTO_LARGO = 'md:block md:max-w-80 md:min-w-36 md:whitespace-normal md:wrap-anywhere';
+const TEXTO_LARGO = 'en-tabla:block en-tabla:max-w-80 en-tabla:min-w-36 en-tabla:whitespace-normal en-tabla:wrap-anywhere';
 
 export function PacksPage() {
   const [incluirInactivos, setIncluirInactivos] = useState(false);
@@ -57,7 +57,7 @@ export function PacksPage() {
       {actualizar.isError && <Aviso>{mensajeDeError(actualizar.error)}</Aviso>}
       {packs.data?.length === 0 && <SinPacks incluirInactivos={incluirInactivos} />}
       {packs.data !== undefined && packs.data.length > 0 && (
-        <Tabla enRenglones columnas={['Pack', 'Clases', 'Precio', 'Estado', '']}>
+        <Tabla enRenglones={41} columnas={['Pack', 'Clases', 'Precio', 'Estado', '']}>
           {packs.data.map((pack) => {
             const apagado = pack.activo ? '' : 'text-apagado';
             return (

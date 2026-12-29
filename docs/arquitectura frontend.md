@@ -65,21 +65,32 @@ Todas salen de `components/ui/index.tsx`. Una pantalla no arma su propio botón,
 | Filtro "Mostrar…" que se prende y apaga | `Interruptor`. `Casilla` queda para marcar algo dentro de un formulario |
 | Elegir una entre dos o tres vistas | `Segmentado` |
 | Secciones de una pantalla | `Pestanas` |
-| Encabezado y cuerpo de una pantalla | `Pagina`, o `PaginaDeListado` para un listado con buscador |
+| Encabezado y cuerpo de una pantalla | `Pagina`, o `PaginaDeListado` para un listado con buscador. Un avatar va en `imagen`, no dentro de `titulo` |
 | Datos en filas | `Tabla` con `Fila`, `Celda` y `CeldaDeAcciones`; `FilaConEnlace` y `EnlaceDeFila` si la fila abre una ficha |
 | Lista sin datos | `Vacio` |
 | Esperando datos | `Cargando` |
 | Error o confirmación | `Aviso` |
+| Teléfono, email o alias en una ficha | `FilaDeContacto`, dentro de un `ul` |
+| Estado o etiqueta corta de un dato | `Insignia`. Un texto largo se parte solo |
 | Tarea corta que interrumpe | `Dialogo` con `PieDeDialogo` |
 | Ficha sobre un listado | `Ventana` |
 | Editor al lado de lo que se tocó | `Flotante` |
 | Bloque blanco sobre el fondo | la clase `superficie` |
 | Algo que se toca y no es `Boton` | la clase `se-aprieta` |
 
-`Tabla` con `enRenglones` muestra en el teléfono cada fila como un renglón: la primera celda es el título, las demás van debajo y las acciones quedan a la vista. Las filas se escriben con `Fila`, no con `<tr>`. `etiqueta` es el texto que va delante de un dato que no se entiende solo.
+`Tabla` con `enRenglones` muestra cada fila como un renglón cuando no entra en su lugar: la primera celda es el título, las demás van debajo y las acciones quedan a la vista. Las filas se escriben con `Fila`, no con `<tr>`. `etiqueta` es el texto que va delante de un dato que no se entiende solo.
+
+`enRenglones` recibe el corte: los rem de ancho que la tabla necesita para verse como tabla. Sin número son 27. Los que hay son 27, 41, 46.5, 56 y 58.
+
+Props que la acompañan:
+
+- `accionAlLado`: la última celda queda a la derecha del título en vez de debajo. Para una sola acción con un texto corto, en una lista larga.
+- `ajustada`: como tabla, parte los textos y achica el relleno para no desplazarse de costado.
+
+Una tabla `incrustada` en renglones compensa sola el relleno de su panel.
 
 ```tsx
-<Tabla enRenglones columnas={['Pack', 'Clases', 'Precio', '']}>
+<Tabla enRenglones={41} columnas={['Pack', 'Clases', 'Precio', '']}>
   <Fila key={pack.id}>
     <Celda>{pack.nombre}</Celda>
     <Celda etiqueta="Clases">{pack.cantidadClases}</Celda>

@@ -140,6 +140,7 @@ export const hayAlgo = (nodo: ReactNode) => nodo !== undefined && nodo !== null 
 
 export function Pagina({
   titulo,
+  imagen,
   volverA,
   acciones,
   controles,
@@ -147,12 +148,16 @@ export function Pagina({
   children,
 }: {
   titulo: ReactNode;
+  imagen?: ReactNode;
   volverA?: { ruta: string; texto: string };
   acciones?: ReactNode;
   controles?: ReactNode;
   barra?: ReactNode;
   children: ReactNode;
 }) {
+  const encabezado = (
+    <h1 className="min-w-0 flex-1 basis-44 text-[22px] leading-tight font-bold tracking-[-0.018em] max-md:text-xl">{titulo}</h1>
+  );
   return (
     <section className="flex min-h-0 flex-1 flex-col">
       <header className="relative flex flex-none flex-wrap items-center gap-x-4 gap-y-2 px-4 pt-3 pb-2 max-md:gap-x-2 md:px-6 md:pt-4.5">
@@ -162,7 +167,14 @@ export function Pagina({
             <span className="max-md:sr-only">{volverA.texto}</span>
           </Link>
         )}
-        <h1 className="min-w-0 flex-1 basis-44 text-[22px] leading-tight font-bold tracking-[-0.018em] max-md:text-xl">{titulo}</h1>
+        {hayAlgo(imagen) ? (
+          <div className="flex min-w-0 flex-1 basis-58 items-center gap-3">
+            {imagen}
+            {encabezado}
+          </div>
+        ) : (
+          encabezado
+        )}
         {hayAlgo(acciones) && <div className="ml-auto flex flex-wrap items-center gap-2">{acciones}</div>}
         {controles}
       </header>
@@ -242,6 +254,29 @@ export function Pestanas<T extends string>({
   );
 }
 
+export function FilaDeContacto({
+  icono,
+  etiqueta,
+  valor,
+  accion,
+}: {
+  icono: NombreIcono;
+  etiqueta: string;
+  valor: string | null;
+  accion?: ReactNode;
+}) {
+  return (
+    <li className="flex items-center gap-3 p-3">
+      <Icono nombre={icono} className="size-4 flex-none text-apagado" />
+      <div className="min-w-0 flex-1">
+        <div className="text-xs text-apagado">{etiqueta}</div>
+        <div className="wrap-anywhere">{valor ?? <span className="text-apagado">Vacío</span>}</div>
+      </div>
+      {valor !== null && accion}
+    </li>
+  );
+}
+
 export type TonoInsignia = 'gris' | 'verde' | 'rojo' | 'ambar' | 'azul' | 'violeta';
 
 const estilosInsignia: Record<TonoInsignia, string> = {
@@ -255,7 +290,7 @@ const estilosInsignia: Record<TonoInsignia, string> = {
 
 export function Insignia({ children, tono = 'gris' }: { children: ReactNode; tono?: TonoInsignia }) {
   return (
-    <span className={`inline-flex h-5 items-center rounded px-1.5 text-xs font-medium whitespace-nowrap ${estilosInsignia[tono]}`}>
+    <span className={`inline-flex min-h-5 max-w-full items-center rounded px-1.5 py-0.5 text-xs font-medium wrap-anywhere ${estilosInsignia[tono]}`}>
       {children}
     </span>
   );

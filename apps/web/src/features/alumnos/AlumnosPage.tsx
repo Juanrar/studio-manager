@@ -77,7 +77,7 @@ export function AlumnosPage() {
             {alumnos.data.items.length === 0 ? (
               <Vacio titulo="No hay alumnos que coincidan con la búsqueda." />
             ) : (
-              <Tabla enRenglones columnas={COLUMNAS}>
+              <Tabla enRenglones={58} columnas={COLUMNAS}>
                 {alumnos.data.items.map((alumno) => (
                   <FilaDeAlumno
                     key={alumno.id}
@@ -131,11 +131,11 @@ function NuevoAlumno({ alTerminar }: { alTerminar: () => void }) {
 
 function FilaDeAlumno({ alumno, hoy, abierto }: { alumno: AlumnoEnListado; hoy: string; abierto: boolean }) {
   const { pagoActual: pago } = alumno;
-  const soloEnAncha = (dato: unknown) => (dato === null ? 'max-md:sr-only' : '');
+  const soloEnAncha = (dato: unknown) => (dato === null ? 'renglones:sr-only' : '');
 
   return (
     <FilaConEnlace elegida={abierto}>
-      <Celda className="w-[24%] max-w-0 min-w-47 max-md:[&_span.truncate]:whitespace-normal">
+      <Celda className="w-[24%] max-w-0 min-w-47 renglones:[&_span.truncate]:whitespace-normal">
         <span className="flex items-center gap-2.5">
           <Avatar nombre={alumno.nombre} mediano />
           <EnlaceDeFila a={`/alumnos/${alumno.id}`} texto={`${alumno.apellido}, ${alumno.nombre}`} />
@@ -144,7 +144,7 @@ function FilaDeAlumno({ alumno, hoy, abierto }: { alumno: AlumnoEnListado; hoy: 
       <Celda>
         <EstadoDelAlumno activo={alumno.activo} estadoPack={alumno.estadoPack} />
       </Celda>
-      <Celda className={soloEnAncha(pago)}>{pago?.pack ?? '—'}</Celda>
+      <Celda className={`en-tabla:whitespace-normal ${soloEnAncha(pago)}`}>{pago?.pack ?? '—'}</Celda>
       <Celda etiqueta="Clases" className={soloEnAncha(pago)}>
         {pago === null ? '—' : <ClasesRestantes pago={pago} />}
       </Celda>
