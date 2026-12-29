@@ -154,6 +154,42 @@ describe('pagos del alumno', () => {
     expect(screen.getByRole('dialog', { name: 'Anular pago' })).toBe(dialogo);
   });
 
+  it('en el teléfono, cada renglón etiqueta compra, vencimiento y clases', async () => {
+    const { usuario } = fichaDeMartina([unPago()]);
+    const ficha = await laFicha();
+    await usuario.click(within(ficha).getByRole('tab', { name: 'Pagos' }));
+
+    const fila = await within(ficha).findByRole('row', { name: /Pack x8/ });
+
+    expect(within(fila).getAllByRole('cell').map((celda) => celda.dataset.etiqueta ?? null)).toEqual([
+      null,
+      'Compra',
+      'Vence',
+      'Clases',
+      null,
+      null,
+      null,
+      null,
+    ]);
+  });
+
+  it('un pago anulado tacha el pack y el monto, y uno vigente no', async () => {
+    const { usuario } = fichaDeMartina([
+      unPago({ id: 100, monto: 9600 }),
+      unPago({ id: 101, monto: 5200, pack: { id: 2, nombre: 'Pack x4' }, anulado: true, motivoAnulacion: 'Se cargó dos veces' }),
+    ]);
+    const ficha = await laFicha();
+    await usuario.click(within(ficha).getByRole('tab', { name: 'Pagos' }));
+
+    const anulado = await within(ficha).findByRole('row', { name: /Pack x4/ });
+    const vigente = within(ficha).getByRole('row', { name: /Pack x8/ });
+
+    expect(within(anulado).getByRole('cell', { name: 'Pack x4' })).toHaveClass('line-through');
+    expect(within(anulado).getByRole('cell', { name: '$5.200' })).toHaveClass('line-through');
+    expect(within(vigente).getByRole('cell', { name: 'Pack x8' })).not.toHaveClass('line-through');
+    expect(within(vigente).getByRole('cell', { name: '$9.600' })).not.toHaveClass('line-through');
+  });
+
   it('mientras registra un pago, Tab y Shift+Tab no llegan a la cruz de la ficha', async () => {
     let responder = () => {};
     const respuesta = new Promise<void>((resolver) => {

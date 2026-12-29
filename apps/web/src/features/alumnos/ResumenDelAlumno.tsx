@@ -33,7 +33,7 @@ export function ResumenDelAlumno({ datos }: { datos: FichaDeAlumno }) {
         </section>
         <section>
           <Titulo>Actividad</Titulo>
-          <div className="grid grid-cols-2 gap-x-6 gap-y-4 md:grid-cols-3">
+          <div className="grid grid-cols-6 gap-2">
             <Indicadores resumen={resumen.data} />
           </div>
         </section>
@@ -62,18 +62,34 @@ function Contacto({ datos }: { datos: FichaDeAlumno }) {
       {filas.map(([icono, valor]) => (
         <li key={icono} className="flex items-center gap-2 text-tenue">
           <Icono nombre={icono} className="size-3.5 flex-none text-apagado" />
-          <span className="min-w-0 truncate max-md:break-words max-md:whitespace-normal">{valor ?? <span className="text-apagado">Vacío</span>}</span>
+          <span className="min-w-0 break-words">{valor ?? <span className="text-apagado">Vacío</span>}</span>
         </li>
       ))}
     </ul>
   );
 }
 
-function Indicador({ etiqueta, valor, nota }: { etiqueta: string; valor: ReactNode; nota?: string }) {
+function Indicador({
+  etiqueta,
+  valor,
+  nota,
+  ancho,
+  numero = false,
+}: {
+  etiqueta: string;
+  valor: ReactNode;
+  nota?: string;
+  ancho: string;
+  numero?: boolean;
+}) {
   return (
-    <div className="min-w-0">
-      <div className="text-apagado">{etiqueta}</div>
-      <div className="mt-0.5 text-[15px] font-semibold [&>span]:h-auto [&>span]:min-h-5 [&>span]:whitespace-normal">{valor}</div>
+    <div className={`min-w-0 rounded-lg bg-elevado p-2.5 ${ancho}`}>
+      <div className="text-xs text-apagado">{etiqueta}</div>
+      <div
+        className={`mt-0.5 font-semibold break-words tabular-nums [&>span]:h-auto [&>span]:min-h-5 [&>span]:max-w-full [&>span]:wrap-anywhere [&>span]:whitespace-normal ${numero ? 'text-xl' : 'text-[15px]'}`}
+      >
+        {valor}
+      </div>
       {nota !== undefined && <div className="text-xs text-apagado">{nota}</div>}
     </div>
   );
@@ -86,24 +102,31 @@ function textoSueleVenir({ diasSemana, horaInicio }: NonNullable<ResumenDeAlumno
 
 function Indicadores({ resumen }: { resumen: ResumenDeAlumno }) {
   const porSemana = (resumen.clasesEnOchoSemanas / 8).toLocaleString('es-AR', { maximumFractionDigits: 1 });
+  const tercio = 'col-span-3 md:col-span-2';
+  const medioOTercio = resumen.totalPagado === null ? tercio : 'col-span-3';
   return (
     <>
-      <Indicador etiqueta="Clases tomadas" valor={resumen.clasesTomadas} nota="desde el alta" />
-      <Indicador etiqueta="Por semana" valor={porSemana} nota="últimas 8 semanas" />
+      <Indicador ancho={tercio} numero etiqueta="Clases tomadas" valor={resumen.clasesTomadas} nota="desde el alta" />
+      <Indicador ancho={tercio} numero etiqueta="Por semana" valor={porSemana} nota="últimas 8 semanas" />
+      <Indicador ancho={tercio} numero etiqueta="Vencidas sin usar" valor={resumen.vencidasSinUsar} nota="últimos 12 meses" />
       <Indicador
+        ancho={medioOTercio}
         etiqueta="Última clase"
         valor={resumen.ultimaClase === null ? SIN_DATO : haceCuanto(resumen.ultimaClase, resumen.hoy)}
       />
       <Indicador
+        ancho={medioOTercio}
         etiqueta="Estilo que más toma"
         valor={resumen.estiloMasTomado === null ? SIN_DATO : <Insignia tono="verde">{resumen.estiloMasTomado}</Insignia>}
       />
       <Indicador
+        ancho={medioOTercio}
         etiqueta="Suele venir"
         valor={resumen.sueleVenir === null ? SIN_DATO : textoSueleVenir(resumen.sueleVenir)}
       />
-      <Indicador etiqueta="Vencidas sin usar" valor={resumen.vencidasSinUsar} nota="últimos 12 meses" />
-      {resumen.totalPagado !== null && <Indicador etiqueta="Total pagado" valor={formatearPesos(resumen.totalPagado)} />}
+      {resumen.totalPagado !== null && (
+        <Indicador ancho="col-span-6 md:col-span-3" numero etiqueta="Total pagado" valor={formatearPesos(resumen.totalPagado)} />
+      )}
     </>
   );
 }
@@ -118,7 +141,7 @@ function Profesores({ profesores }: { profesores: ResumenDeAlumno['profesores'] 
             <Avatar nombre={profesor.nombre} grande />
           </span>
           <span className="min-w-0">
-            <span className="block truncate font-medium">
+            <span className="block font-medium break-words">
               {profesor.nombre} {profesor.apellido}
             </span>
             <span className="block text-xs text-apagado">
