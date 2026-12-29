@@ -6,6 +6,25 @@ import { servidor } from '../../../../test/servidor.ts';
 import { celdasDe } from '../../../../test/tabla.ts';
 
 describe('/usuarios', () => {
+  it('el formulario avisa el largo mínimo de la contraseña, y que cambiar la propia cierra la sesión', async () => {
+    conSesion(ADMIN);
+    servidor.use(http.get('/api/usuarios', () => HttpResponse.json({ items: [ADMIN, RECEPCION] })));
+    const { usuario } = renderizarEn('/usuarios');
+
+    await usuario.click(await screen.findByRole('button', { name: 'Nuevo usuario' }));
+    expect(screen.getByLabelText('Contraseña')).toHaveAccessibleDescription('Al menos 8 caracteres.');
+    await usuario.keyboard('{Escape}');
+
+    await usuario.click(within(screen.getByRole('row', { name: /Ana Admin/ })).getByRole('button', { name: 'Editar' }));
+    expect(screen.getByLabelText('Contraseña nueva (opcional)')).toHaveAccessibleDescription(
+      'Al menos 8 caracteres. Si la cambiás, vas a tener que volver a entrar.',
+    );
+    await usuario.keyboard('{Escape}');
+
+    await usuario.click(within(screen.getByRole('row', { name: /Rita Recepción/ })).getByRole('button', { name: 'Editar' }));
+    expect(screen.getByLabelText('Contraseña nueva (opcional)')).toHaveAccessibleDescription('Al menos 8 caracteres.');
+  });
+
   it('crear un usuario manda el rol elegido', async () => {
     conSesion(ADMIN);
     let cuerpoRecibido: unknown;
