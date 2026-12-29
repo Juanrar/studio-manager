@@ -42,7 +42,7 @@ export function VistaDelMes({
                 type="button"
                 aria-label={`${nombreDelDia(diaSemanaIso(fecha))} ${numero}, ${cantidad(delDia.length)}`}
                 onClick={() => alElegirDia(fecha)}
-                className={`flex min-w-0 flex-col gap-0.5 overflow-hidden border-borde p-1.5 text-left ${desplazamiento < 6 ? 'border-r' : ''} ${
+                className={`se-aprieta flex min-w-0 flex-col gap-0.5 overflow-hidden border-borde p-1.5 text-left max-md:p-1 ${desplazamiento < 6 ? 'border-r' : ''} ${
                   lunes === semanas.at(-1) ? '' : 'border-b'
                 } ${esDelMes ? 'hover:bg-elevado' : 'bg-fondo hover:bg-resalte'}`}
               >
@@ -53,7 +53,7 @@ export function VistaDelMes({
                 >
                   {numero}
                 </span>
-                <ul className="flex min-w-0 flex-col gap-0.5">
+                <ul className="flex min-w-0 flex-col gap-0.5 max-md:flex-row max-md:flex-wrap">
                   {delDia.slice(0, POR_DIA).map((clase) => {
                     const color = colorDeNombre(clase.estilo);
                     const cancelada = clase.estado === 'cancelada';
@@ -68,11 +68,12 @@ export function VistaDelMes({
                           className={`size-1.5 flex-none rounded-full ${cancelada ? 'border border-current' : ''}`}
                           style={cancelada ? undefined : { backgroundColor: color }}
                         />
-                        <span className={`${gris} tabular-nums`}>{clase.horaInicio}</span> <span className="truncate">{clase.estilo}</span>
+                        <span className={`tabular-nums max-md:hidden ${gris}`}>{clase.horaInicio}</span>{' '}
+                        <span className="truncate max-md:hidden">{clase.estilo}</span>
                       </li>
                     );
                   })}
-                  {delDia.length > POR_DIA && <li className={`pl-3 text-[11px] ${gris}`}>{delDia.length - POR_DIA} más</li>}
+                  {delDia.length > POR_DIA && <li className={`text-[11px] whitespace-nowrap max-md:basis-full md:pl-3 ${gris}`}>{delDia.length - POR_DIA} más</li>}
                 </ul>
               </button>
             );
