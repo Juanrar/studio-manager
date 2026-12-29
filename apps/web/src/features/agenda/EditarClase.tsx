@@ -58,11 +58,7 @@ export function ProfesorDeLaClase({ clase }: { clase: Clase }) {
         <Icono nombre="profesores" className="size-4 text-apagado" />
         {nombreDe(clase.profesor)}
       </span>
-      {esSuplencia(clase) && (
-        <span className="min-w-0 wrap-anywhere [&>span]:h-auto [&>span]:py-0.5 [&>span]:whitespace-normal">
-          <Insignia tono="ambar">suplente de {nombreDe(titularDe(clase))}</Insignia>
-        </span>
-      )}
+      {esSuplencia(clase) && <Insignia tono="ambar">suplente de {nombreDe(titularDe(clase))}</Insignia>}
     </span>
   );
 }

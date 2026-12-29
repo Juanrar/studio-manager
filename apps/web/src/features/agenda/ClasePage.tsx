@@ -102,10 +102,10 @@ function ListaDeAsistencias({ claseId }: { claseId: number }) {
       {quitar.isError && <Aviso>{mensajeDeError(quitar.error)}</Aviso>}
       {asistencias.data?.length === 0 && <Vacio titulo="Todavía no hay asistencias." />}
       {asistencias.data && asistencias.data.length > 0 && (
-        <Tabla enRenglones columnas={['Alumno', 'Pack', '']}>
+        <Tabla enRenglones accionAlLado columnas={['Alumno', 'Pack', '']}>
           {asistencias.data.map((asistencia) => (
             <Fila key={asistencia.id}>
-              <Celda className="md:whitespace-normal">
+              <Celda className="en-tabla:whitespace-normal">
                 <span className="flex items-center gap-2.5">
                   <Avatar nombre={asistencia.alumno.nombre} mediano />
                   <span className="min-w-0 font-medium">
@@ -113,7 +113,7 @@ function ListaDeAsistencias({ claseId }: { claseId: number }) {
                   </span>
                 </span>
               </Celda>
-              <Celda className="text-tenue md:whitespace-normal">{asistencia.pack}</Celda>
+              <Celda className="text-tenue en-tabla:whitespace-normal">{asistencia.pack}</Celda>
               <CeldaDeAcciones>
                 <Boton variante="secundario" disabled={quitar.isPending} onClick={() => quitar.mutate(asistencia.id)}>
                   Quitar
