@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
   MEDIOS_PAGO,
   type AlumnoEnListado,
@@ -36,6 +36,10 @@ export function FichaParaAnotar({
   alCobrar: (cobro: CobroElegido) => void;
 }) {
   const idNombre = useId();
+  const nombre = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (!pendiente && document.activeElement === document.body) nombre.current?.focus();
+  }, [pendiente, fechaSinClases, fechaConClasesNuevas]);
   const pago = fechaConClasesNuevas !== null && !tieneClases(alumno) ? null : alumno.pagoActual;
   const puedeAnotar =
     fechaConClasesNuevas !== null || (fechaSinClases === null && tieneClases(alumno) && pago !== null);
@@ -49,7 +53,12 @@ export function FichaParaAnotar({
       <div className="flex items-center gap-3">
         <Avatar nombre={alumno.nombre} grande />
         <div className="flex min-w-0 flex-1 flex-col items-start">
-          <h3 id={idNombre} className="max-w-full text-lg leading-6 font-semibold wrap-anywhere">
+          <h3
+            ref={nombre}
+            id={idNombre}
+            tabIndex={-1}
+            className={`max-w-full rounded-sm text-lg leading-6 font-semibold wrap-anywhere ${enfoque}`}
+          >
             {alumno.nombre} {alumno.apellido}
           </h3>
           <button

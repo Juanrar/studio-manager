@@ -959,6 +959,51 @@ describe('/clases/:id', () => {
     expect(within(screen.getByRole('main')).getByRole('link', { name: 'Agenda' })).toHaveAttribute('href', '/agenda');
   });
 
+  it('al elegir a una alumna, el foco pasa al nombre de su ficha', async () => {
+    const { usuario } = claseDeHipHop([]);
+    const panel = await panelParaAnotar();
+
+    await buscarYElegirAMartina(usuario);
+
+    expect(within(panel).getByRole('heading', { level: 3, name: 'Martina García' })).toHaveFocus();
+  });
+
+  it('al quitar una asistencia, el foco pasa al título "Asistencias" y no al buscador', async () => {
+    const asistencias = [unaAsistencia({ id: 900 })];
+    servidor.use(
+      http.delete('/api/asistencias/:id', () => {
+        asistencias.pop();
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const { usuario } = claseDeHipHop(asistencias);
+    const fila = await screen.findByRole('row', { name: /García, Martina/ });
+
+    await usuario.click(within(fila).getByRole('button', { name: 'Quitar' }));
+
+    await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'Asistencias' })).toHaveFocus());
+  });
+
+  it('al cancelar la clase, el foco pasa a su título', async () => {
+    let clase: Clase = HIP_HOP_DEL_10;
+    const { usuario } = claseDeHipHop([]);
+    servidor.use(
+      http.get('/api/clases/50', () => HttpResponse.json(clase)),
+      http.patch('/api/clases/50', () => {
+        clase = { ...HIP_HOP_DEL_10, estado: 'cancelada' };
+        return HttpResponse.json(clase);
+      }),
+    );
+
+    await usuario.click(await screen.findByRole('button', { name: 'Editar clase' }));
+    await usuario.click(screen.getByRole('menuitem', { name: 'Cancelar clase…' }));
+    await usuario.click(screen.getByRole('button', { name: 'Sí, cancelar la clase' }));
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Editar clase' })).toBeNull());
+    const titulo = screen.getByRole('heading', { level: 1, name: 'Asistencia · Hip-Hop' });
+    await waitFor(() => expect(titulo).toContainElement(document.activeElement as HTMLElement));
+  });
+
   it('la barra muestra el profesor que da la clase', async () => {
     claseDeHipHop([]);
 

@@ -129,7 +129,6 @@ export function MostradorDeAsistencia({ clase }: { clase: Clase }) {
       <h2 id={idTitulo} className="text-base font-semibold wrap-anywhere">
         Anotar en {clase.estilo}
       </h2>
-      {hecho !== null && <AvisoDeAnotado key={hecho.numero} anotado={hecho} alTerminar={() => setHecho(null)} />}
       {error !== null && <Aviso>{mensajeDeError(error)}</Aviso>}
       {elegido === null ? (
         <>
@@ -145,6 +144,7 @@ export function MostradorDeAsistencia({ clase }: { clase: Clase }) {
               disabled={asistencias.isError}
               onChange={(evento) => escribir(evento.target.value)}
             />
+            {hecho !== null && <AvisoDeAnotado key={hecho.numero} anotado={hecho} alTerminar={() => setHecho(null)} />}
           </div>
           {errorDeBusqueda !== null && <Aviso>{mensajeDeError(errorDeBusqueda)}</Aviso>}
           {buscado.length >= 2 && (

@@ -1,4 +1,6 @@
+import { useEffect, useRef } from 'react';
 import { useParams } from 'react-router';
+import type { EstadoClase } from '@studio/shared';
 import {
   Avatar,
   Aviso,
@@ -11,6 +13,7 @@ import {
   Pagina,
   Tabla,
   Vacio,
+  enfoque,
 } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
 import { formatearFechaLarga } from '../../lib/formato.ts';
@@ -21,6 +24,7 @@ import { MostradorDeAsistencia } from './MostradorDeAsistencia.tsx';
 export function ClasePage() {
   const id = Number(useParams().id);
   const clase = useDetalleDeClase(id);
+  const titulo = useFocoAlCancelar(clase.data?.estado);
 
   if (clase.isPending || clase.isError) {
     return (
@@ -36,7 +40,7 @@ export function ClasePage() {
     <Pagina
       volverA={{ ruta: `/agenda?fecha=${datos.fecha}`, texto: 'Agenda' }}
       titulo={
-        <span className="wrap-anywhere">
+        <span ref={titulo} tabIndex={-1} className={`rounded-sm wrap-anywhere ${enfoque}`}>
           <span className="max-md:sr-only">Asistencia ·</span>{' '}
           {datos.estilo}
         </span>
@@ -66,14 +70,31 @@ export function ClasePage() {
   );
 }
 
+function useFocoAlCancelar(estado: EstadoClase | undefined) {
+  const titulo = useRef<HTMLSpanElement>(null);
+  const anterior = useRef(estado);
+  useEffect(() => {
+    const seCancelo = anterior.current !== undefined && anterior.current !== 'cancelada' && estado === 'cancelada';
+    anterior.current = estado;
+    if (seCancelo && document.activeElement === document.body) titulo.current?.focus();
+  }, [estado]);
+  return titulo;
+}
+
 function ListaDeAsistencias({ claseId }: { claseId: number }) {
   const asistencias = useAsistencias(claseId);
   const quitar = useQuitarAsistencia(claseId);
+  const titulo = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if ((quitar.isSuccess || quitar.isError) && document.activeElement === document.body) titulo.current?.focus();
+  }, [quitar.isSuccess, quitar.isError]);
 
   return (
     <div>
       <div className="mb-2 flex items-baseline gap-2">
-        <h2 className="text-base font-semibold">Asistencias</h2>
+        <h2 ref={titulo} tabIndex={-1} className={`rounded-sm text-base font-semibold ${enfoque}`}>
+          Asistencias
+        </h2>
         {asistencias.data && <span className="text-apagado tabular-nums">{asistencias.data.length}</span>}
       </div>
       {asistencias.isPending && <Cargando />}

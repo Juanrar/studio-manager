@@ -44,7 +44,7 @@ export function AvisoDeAnotado({ anotado, alTerminar }: { anotado: Anotado; alTe
       title={anotado.sinCobrar ? 'Ya tenía clases para esa fecha' : undefined}
       onMouseEnter={entrarConElMouse}
       onMouseLeave={salirConElMouse}
-      className={`absolute -top-3 right-3 z-10 inline-flex max-w-[calc(100%-1.5rem)] items-center gap-1.5 rounded-full border py-1 pr-3 pl-2 font-medium shadow-superficie ${
+      className={`absolute top-full right-0 z-10 mt-2 inline-flex max-w-full items-center gap-1.5 rounded-full border py-1 pr-3 pl-2 font-medium shadow-superficie pointer-coarse:pointer-events-none ${
         anotado.sinCobrar ? TONOS.sinCobrar : TONOS.cobrado
       } ${saliendo ? 'aviso-anotado-saliendo' : 'aviso-anotado-entrando'}`}
     >

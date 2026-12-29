@@ -275,13 +275,13 @@ function ElegirProfesor({
           </p>
         )}
         {candidatos.length > 0 && (
-          <ul className="flex flex-col overflow-hidden rounded-lg bg-elevado">
+          <ul className="flex flex-col rounded-lg bg-elevado [&>li:first-child>button]:rounded-t-lg [&>li:last-child>button]:rounded-b-lg">
             {aLaVista.map((persona) => (
               <li key={persona.id} className="border-b border-borde-fuerte last:border-b-0">
                 <button
                   type="button"
                   onClick={() => alElegir(persona)}
-                  className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left wrap-anywhere hover:bg-resalte active:bg-resalte max-md:min-h-11 ${enfoque} focus-visible:-outline-offset-2`}
+                  className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left wrap-anywhere hover:bg-resalte active:bg-resalte max-md:min-h-11 ${enfoque} focus-visible:-outline-offset-2!`}
                 >
                   {nombreDe(persona)}
                   {persona.id === titular.id && <Insignia>titular</Insignia>}
