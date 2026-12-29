@@ -2,6 +2,7 @@ import type { InputHTMLAttributes, ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useMedia } from '../../lib/useMedia.ts';
 import { Icono, Pagina, enfoque } from './index.tsx';
+import { useClaseDeRenglon } from './Tabla.tsx';
 
 const NO_ENTRA_EN_UNA_FILA = '(width < 1100px)';
 
@@ -55,12 +56,12 @@ export function Interruptor({
   ...props
 }: Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'role' | 'className'> & { etiqueta: string }) {
   return (
-    <label className="flex min-h-8 cursor-pointer items-center gap-2 whitespace-nowrap text-tenue">
+    <label className="flex min-h-8 cursor-pointer items-center gap-2 whitespace-nowrap text-tenue max-md:min-h-10">
       {etiqueta}
       <input
         type="checkbox"
         role="switch"
-        className={`h-5 w-[34px] flex-none cursor-pointer appearance-none rounded-full bg-apagado/80 p-0.5 before:block before:size-4 before:rounded-full before:bg-white before:shadow-sm before:transition-transform before:duration-200 before:ease-out checked:bg-acento checked:before:translate-x-3.5 motion-reduce:before:transition-none ${enfoque}`}
+        className={`h-5 w-[34px] flex-none cursor-pointer appearance-none rounded-full bg-apagado/80 p-0.5 before:block before:size-4 before:rounded-full before:bg-white before:shadow-sm before:transition-transform before:duration-200 before:ease-out checked:bg-acento checked:before:translate-x-3.5 ${enfoque}`}
         {...props}
       />
     </label>
@@ -68,9 +69,11 @@ export function Interruptor({
 }
 
 export function FilaConEnlace({ elegida, children }: { elegida: boolean; children: ReactNode }) {
+  const renglon = useClaseDeRenglon();
   return (
     <tr
-      className={`relative isolate after:pointer-events-none after:absolute after:right-0 after:bottom-0 after:left-[50px] after:h-px after:bg-borde last:after:hidden has-[a:focus-visible]:after:hidden [&>td]:border-b-0 ${elegida ? 'bg-acento-fondo' : 'has-[a:active]:bg-borde!'}`}
+      role="row"
+      className={`${renglon} relative isolate after:pointer-events-none after:absolute after:right-0 after:bottom-0 after:left-[50px] after:h-px after:bg-borde last:after:hidden has-[a:focus-visible]:after:hidden [&>td]:border-b-0 ${elegida ? 'bg-acento-fondo' : 'has-[a:active]:bg-borde!'}`}
     >
       {children}
     </tr>

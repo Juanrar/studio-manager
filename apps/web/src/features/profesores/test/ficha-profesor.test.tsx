@@ -291,7 +291,7 @@ describe('/profesores/:id', () => {
     await screen.findByRole('region', { name: 'Lunes' });
     expect(clasesDe('Lunes')).toEqual([['18:00 – 19:30', '1 h 30 min', 'Salsa', '—']]);
 
-    await usuario.click(screen.getByRole('checkbox', { name: 'Mostrar clases dadas de baja' }));
+    await usuario.click(screen.getByRole('switch', { name: 'Mostrar clases dadas de baja' }));
 
     await waitFor(() =>
       expect(clasesDe('Lunes')).toEqual([
@@ -318,7 +318,7 @@ describe('/profesores/:id', () => {
     await usuario.click(within(elDia('Jueves')).getByRole('button', { name: 'Agregar una clase el jueves' }));
     await usuario.type(within(filasDe('Jueves')[0]!).getByRole('textbox', { name: 'Estilo' }), 'Jazz');
 
-    await usuario.click(screen.getByRole('checkbox', { name: 'Mostrar clases dadas de baja' }));
+    await usuario.click(screen.getByRole('switch', { name: 'Mostrar clases dadas de baja' }));
 
     await waitFor(() =>
       expect(clasesDe('Lunes')).toEqual([

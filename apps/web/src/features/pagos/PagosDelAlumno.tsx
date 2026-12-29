@@ -12,6 +12,7 @@ import {
   Insignia,
   Selector,
   Tabla,
+  PieDeDialogo,
   salvoMientrasGuarda,
 } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
@@ -128,14 +129,14 @@ function NuevoPago({ alumnoId, alTerminar }: { alumnoId: number; alTerminar: () 
             </Selector>
           )}
         </Campo>
-        <div className="flex justify-end gap-2">
+        <PieDeDialogo>
           <Boton variante="secundario" disabled={registrar.isPending} onClick={alTerminar}>
             Cancelar
           </Boton>
           <Boton type="submit" disabled={packId === '' || registrar.isPending}>
             Registrar
           </Boton>
-        </div>
+        </PieDeDialogo>
       </form>
     </Dialogo>
   );
@@ -161,14 +162,14 @@ function AnulacionDePago({ alumnoId, pago, alTerminar }: { alumnoId: number; pag
         <Campo etiqueta="Motivo">
           {(id) => <AreaDeTexto id={id} value={motivo} onChange={(evento) => setMotivo(evento.target.value)} />}
         </Campo>
-        <div className="flex justify-end gap-2">
+        <PieDeDialogo>
           <Boton variante="secundario" disabled={anular.isPending} onClick={alTerminar}>
             Cancelar
           </Boton>
           <Boton type="submit" variante="peligro" disabled={motivo.trim() === '' || anular.isPending}>
             Anular pago
           </Boton>
-        </div>
+        </PieDeDialogo>
       </form>
     </Dialogo>
   );

@@ -13,7 +13,7 @@ import {
   Boton,
   Campo,
   Cargando,
-  Casilla,
+  Interruptor,
   Celda,
   CeldaDeAcciones,
   Dialogo,
@@ -21,6 +21,7 @@ import {
   Insignia,
   Pagina,
   Tabla,
+  PieDeDialogo,
   salvoMientrasGuarda,
 } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
@@ -40,7 +41,7 @@ export function PacksPage() {
       titulo="Packs"
       acciones={<Boton onClick={() => setEditando('nuevo')}>Nuevo pack</Boton>}
       barra={
-        <Casilla
+        <Interruptor
           etiqueta="Mostrar los que ya no se venden"
           checked={incluirInactivos}
           onChange={(e) => setIncluirInactivos(e.target.checked)}
@@ -167,14 +168,14 @@ function PackForm({
           />
         )}
       </Campo>
-      <div className="flex justify-end gap-2">
+      <PieDeDialogo>
         <Boton variante="secundario" disabled={isSubmitting} onClick={alCancelar}>
           Cancelar
         </Boton>
         <Boton type="submit" disabled={isSubmitting}>
           Guardar
         </Boton>
-      </div>
+      </PieDeDialogo>
     </form>
   );
 }

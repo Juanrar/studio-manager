@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import type { ClaseDelMes, FilaDelRanking, Liquidacion } from '@studio/shared';
-import { Aviso, Boton, Cargando, Dialogo, Icono, Insignia, salvoMientrasGuarda } from '../../components/ui/index.tsx';
+import { Aviso, Boton, Cargando, Dialogo, Icono, Insignia, salvoMientrasGuarda, PieDeDialogo } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
 import { formatearFecha, formatearPesos, formatearPorcentaje } from '../../lib/formato.ts';
 import { useCerrarLiquidacion, useMarcarPagada, useTableroDelProfesor } from './api.ts';
@@ -118,7 +118,7 @@ function ConfirmarCierre({ fila, periodo, alCerrar }: { fila: FilaDelRanking; pe
           {`¿Cerrar la liquidación de ${nombre} ${apellido} por ${formatearPesos(monto)}? Después el monto no cambia aunque se carguen asistencias.`}
         </p>
         {cerrar.isError && <Aviso>{mensajeDeError(cerrar.error)}</Aviso>}
-        <div className="flex justify-end gap-2">
+        <PieDeDialogo>
           <Boton variante="secundario" disabled={cerrar.isPending} onClick={alCerrar}>
             Cancelar
           </Boton>
@@ -128,7 +128,7 @@ function ConfirmarCierre({ fila, periodo, alCerrar }: { fila: FilaDelRanking; pe
           >
             Cerrar liquidación
           </Boton>
-        </div>
+        </PieDeDialogo>
       </div>
     </Dialogo>
   );

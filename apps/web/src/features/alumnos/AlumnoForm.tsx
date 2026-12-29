@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { crearAlumnoSchema, type Alumno, type CrearAlumnoInput } from '@studio/shared';
-import { AreaDeTexto, Aviso, Boton, Campo, Entrada } from '../../components/ui/index.tsx';
+import { AreaDeTexto, Aviso, Boton, Campo, Entrada, PieDeDialogo } from '../../components/ui/index.tsx';
 import { mostrarErrorDeApi } from '../../lib/formularios.ts';
 
 export function AlumnoForm({
@@ -65,14 +65,14 @@ export function AlumnoForm({
       <Campo etiqueta="Notas" error={errors.notas?.message}>
         {(id) => <AreaDeTexto id={id} {...formulario.register('notas')} />}
       </Campo>
-      <div className="flex justify-end gap-2">
+      <PieDeDialogo>
         <Boton variante="secundario" disabled={isSubmitting} onClick={alCancelar}>
           Cancelar
         </Boton>
         <Boton type="submit" disabled={isSubmitting}>
           Guardar
         </Boton>
-      </div>
+      </PieDeDialogo>
     </form>
   );
 }

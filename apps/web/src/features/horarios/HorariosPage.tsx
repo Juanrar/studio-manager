@@ -7,7 +7,7 @@ import {
   Boton,
   Campo,
   Cargando,
-  Casilla,
+  Interruptor,
   Celda,
   CeldaDeAcciones,
   Dialogo,
@@ -16,6 +16,7 @@ import {
   Pagina,
   Selector,
   Tabla,
+  PieDeDialogo,
   salvoMientrasGuarda,
 } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
@@ -38,7 +39,7 @@ export function HorariosPage() {
       titulo="Horario de clases"
       acciones={<Boton onClick={() => setEditando('nueva')}>Nueva clase</Boton>}
       barra={
-        <Casilla
+        <Interruptor
           etiqueta="Mostrar clases dadas de baja"
           checked={incluirInactivos}
           onChange={(e) => setIncluirInactivos(e.target.checked)}
@@ -207,14 +208,14 @@ function HorarioForm({
           {(id) => <Entrada id={id} type="time" {...formulario.register('horaFin')} />}
         </Campo>
       </div>
-      <div className="flex justify-end gap-2">
+      <PieDeDialogo>
         <Boton variante="secundario" disabled={isSubmitting} onClick={alCancelar}>
           Cancelar
         </Boton>
         <Boton type="submit" disabled={isSubmitting}>
           Guardar
         </Boton>
-      </div>
+      </PieDeDialogo>
     </form>
   );
 }

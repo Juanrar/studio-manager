@@ -52,6 +52,83 @@ apps/web/
 - **La sesión viaja en la cookie.** El frontend no guarda tokens. Quién está logueado sale de `GET /api/auth/yo`. Un 401 de cualquier pedido vacía la sesión en `lib/query.ts` y lleva al login; una pantalla no maneja el 401 por su cuenta.
 - **En desarrollo, Vite hace de proxy de `/api` a la API** en el puerto 3000, así la cookie es del mismo origen.
 
+## Piezas
+
+Todas salen de `components/ui/index.tsx`. Una pantalla no arma su propio botón, interruptor, buscador ni lista. Ya miden 40 px y usan letra de 16 px en el teléfono (menos de 768 px): una pantalla no agrega `max-md:h-10`.
+
+| Para | Pieza |
+|---|---|
+| Acción con texto | `Boton` (`primario`, `secundario`, `peligro`). Un enlace que se ve como botón usa `claseDeBoton` |
+| Acción solo con ícono | `BotonIcono` |
+| Campo de un formulario | `Campo` con `Entrada`, `Selector` o `AreaDeTexto`; `SelectorDeHora`, `BuscadorDeOpciones` |
+| Buscar en un listado | `Buscador` |
+| Filtro "Mostrar…" que se prende y apaga | `Interruptor`. `Casilla` queda para marcar algo dentro de un formulario |
+| Elegir una entre dos o tres vistas | `Segmentado` |
+| Secciones de una pantalla | `Pestanas` |
+| Encabezado y cuerpo de una pantalla | `Pagina`, o `PaginaDeListado` para un listado con buscador |
+| Datos en filas | `Tabla` con `Fila`, `Celda` y `CeldaDeAcciones`; `FilaConEnlace` y `EnlaceDeFila` si la fila abre una ficha |
+| Lista sin datos | `Vacio` |
+| Esperando datos | `Cargando` |
+| Error o confirmación | `Aviso` |
+| Tarea corta que interrumpe | `Dialogo` con `PieDeDialogo` |
+| Ficha sobre un listado | `Ventana` |
+| Editor al lado de lo que se tocó | `Flotante` |
+| Bloque blanco sobre el fondo | la clase `superficie` |
+| Algo que se toca y no es `Boton` | la clase `se-aprieta` |
+
+`Tabla` con `enRenglones` muestra en el teléfono cada fila como un renglón: la primera celda es el título, las demás van debajo y las acciones quedan a la vista. Las filas se escriben con `Fila`, no con `<tr>`. `etiqueta` es el texto que va delante de un dato que no se entiende solo.
+
+```tsx
+<Tabla enRenglones columnas={['Pack', 'Clases', 'Precio', '']}>
+  <Fila key={pack.id}>
+    <Celda>{pack.nombre}</Celda>
+    <Celda etiqueta="Clases">{pack.cantidadClases}</Celda>
+    <Celda>{formatearPesos(pack.precio)}</Celda>
+    <CeldaDeAcciones>
+      <Boton variante="secundario">Editar</Boton>
+    </CeldaDeAcciones>
+  </Fila>
+</Tabla>
+```
+
+`PieDeDialogo` va al final del formulario de un `Dialogo`. Queda a la vista mientras el contenido se desplaza.
+
+```tsx
+<Dialogo titulo="Nuevo pack" abierto alCerrar={salvoMientrasGuarda(crear.isPending, alTerminar)}>
+  <form className="flex flex-col gap-3">
+    <Campo etiqueta="Nombre">{(id) => <Entrada id={id} />}</Campo>
+    <PieDeDialogo>
+      <Boton variante="secundario" onClick={alTerminar}>Cancelar</Boton>
+      <Boton type="submit">Guardar</Boton>
+    </PieDeDialogo>
+  </form>
+</Dialogo>
+```
+
+`Segmentado` son botones con `aria-pressed` dentro de un grupo con nombre. Se recorre con Tab o con las flechas.
+
+```tsx
+<Segmentado etiqueta="Vista" opciones={VISTAS} elegida={vista} alElegir={elegirVista} />
+```
+
+`Vacio` dice qué pasa en `titulo` y qué hacer en el contenido o en `accion`. Dentro de algo blanco lleva `incrustado`.
+
+```tsx
+<Vacio titulo="Todavía no hay packs" accion={<Boton onClick={crear}>Nuevo pack</Boton>}>
+  Creá el primero para poder cobrarlo.
+</Vacio>
+```
+
+`PieDeDialogo`, `Fila`, `Segmentado` y `Vacio` son las piezas nuevas. `Cargando` no cambia de uso: no escribe nada durante los primeros 300 ms y reserva un renglón.
+
+```tsx
+{packs.isPending && <Cargando />}
+```
+
+### Movimiento
+
+La curva es `ease-out` y las duraciones están en `index.css`. `prefers-reduced-motion` se resuelve ahí, en un solo bloque: apaga los desplazamientos y deja los fundidos. Una pantalla no escribe `motion-safe:` ni `motion-reduce:` para una transición. Un `@keyframes` nuevo se suma a ese bloque.
+
 ## Tests
 
 - Cada pantalla tiene tests de integración con Testing Library: se renderiza la app con el router en una ruta, MSW responde como la API y el test interactúa como un usuario (escribe, hace clic, lee lo que aparece).

@@ -12,10 +12,12 @@ import {
   CeldaDeAcciones,
   Dialogo,
   Entrada,
+  Fila,
   Insignia,
   Pagina,
   Selector,
   Tabla,
+  PieDeDialogo,
   salvoMientrasGuarda,
 } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
@@ -40,11 +42,11 @@ export function UsuariosPage() {
       {usuarios.isError && <Aviso>{mensajeDeError(usuarios.error)}</Aviso>}
       {actualizar.isError && <Aviso>{mensajeDeError(actualizar.error)}</Aviso>}
       {usuarios.data && (
-        <Tabla columnas={['Nombre', 'Email', 'Rol', 'Estado', '']}>
+        <Tabla enRenglones columnas={['Nombre', 'Email', 'Rol', 'Estado', '']}>
           {usuarios.data.map((usuario) => {
             const esUnoMismo = usuario.id === sesion.data?.id;
             return (
-              <tr key={usuario.id}>
+              <Fila key={usuario.id}>
                 <Celda>{usuario.nombre}</Celda>
                 <Celda>{usuario.email}</Celda>
                 <Celda>{NOMBRES_ROL[usuario.rol]}</Celda>
@@ -62,7 +64,7 @@ export function UsuariosPage() {
                     </Boton>
                   )}
                 </CeldaDeAcciones>
-              </tr>
+              </Fila>
             );
           })}
         </Tabla>
@@ -190,13 +192,13 @@ function EditarUsuario({
 
 function BotonesDeFormulario({ enviando, alCancelar }: { enviando: boolean; alCancelar: () => void }) {
   return (
-    <div className="flex justify-end gap-2">
+    <PieDeDialogo>
       <Boton variante="secundario" disabled={enviando} onClick={alCancelar}>
         Cancelar
       </Boton>
       <Boton type="submit" disabled={enviando}>
         Guardar
       </Boton>
-    </div>
+    </PieDeDialogo>
   );
 }

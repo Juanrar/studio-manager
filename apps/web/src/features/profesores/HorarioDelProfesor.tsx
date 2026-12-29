@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import type { Horario } from '@studio/shared';
-import { Aviso, BotonIcono, Cargando, Casilla, superficie } from '../../components/ui/index.tsx';
+import { Aviso, BotonIcono, Cargando, Interruptor, superficie } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
 import { DIAS_DE_LA_SEMANA, nombreDelDia } from '../../lib/formato.ts';
 import { useHorarios } from '../horarios/api.ts';
@@ -22,11 +22,13 @@ export function HorarioDelProfesor({ profesorId }: { profesorId: number }) {
 
   return (
     <div className="flex flex-col gap-3 px-4 pt-4 md:px-6">
-      <Casilla
-        etiqueta="Mostrar clases dadas de baja"
-        checked={incluirInactivos}
-        onChange={(evento) => setIncluirInactivos(evento.target.checked)}
-      />
+      <div className="flex">
+        <Interruptor
+          etiqueta="Mostrar clases dadas de baja"
+          checked={incluirInactivos}
+          onChange={(evento) => setIncluirInactivos(evento.target.checked)}
+        />
+      </div>
       {horarios.isPending && <Cargando />}
       {horarios.isError && <Aviso>{mensajeDeError(horarios.error)}</Aviso>}
       {horarios.data && (

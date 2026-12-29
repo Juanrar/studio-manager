@@ -65,7 +65,7 @@ export function AlumnosPage() {
           />
         }
         acciones={
-          <Boton className="max-md:h-10" onClick={() => setCreando(true)}>
+          <Boton onClick={() => setCreando(true)}>
             Nuevo alumno
           </Boton>
         }
