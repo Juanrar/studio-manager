@@ -5,11 +5,12 @@ import { mensajeDeError } from '../../lib/api.ts';
 import { normalizarHora } from '../../lib/hora.ts';
 import { useActualizarHorario, useCrearHorario } from '../horarios/api.ts';
 
-const FILA = 'flex min-h-11 gap-3 rounded-md border px-2 py-1';
-const COLUMNA_HORARIO = 'flex w-60 flex-none';
-const COLUMNA_ESTILO = 'w-44 flex-none';
-const COLUMNA_NIVEL = 'w-36 flex-none';
-const ACCIONES = 'ml-auto flex flex-none items-center gap-1.5';
+const FILA = 'min-h-11 gap-x-3 rounded-md border py-1 md:px-2';
+const COLUMNA_HORARIO = '@3xl:w-60 @3xl:flex-none';
+const COLUMNA_ESTILO = 'min-w-0 @3xl:w-44 @3xl:flex-none';
+const COLUMNA_NIVEL = 'min-w-0 @3xl:w-36 @3xl:flex-none';
+const ACCIONES = 'flex flex-none items-center gap-1.5 @3xl:ml-auto';
+const INSIGNIA_QUE_PARTE = '[&>span]:h-auto [&>span]:min-h-5 [&>span]:whitespace-normal [&>span]:wrap-anywhere';
 
 const aMinutos = (hora: string) => Number(hora.slice(0, 2)) * 60 + Number(hora.slice(3, 5));
 
@@ -22,7 +23,7 @@ function duracion(inicio: string, fin: string): string {
 
 function ErrorDeLaFila({ children }: { children: ReactNode }) {
   return (
-    <p role="alert" className="w-0 min-w-full px-2 pt-1 text-red-700">
+    <p role="alert" className="pt-1 wrap-anywhere text-red-700 md:px-2">
       {children}
     </p>
   );
@@ -34,20 +35,26 @@ export function FilaDeLectura({ horario, alEditar }: { horario: Horario; alEdita
 
   return (
     <li>
-      <div className={`group ${FILA} items-center border-transparent hover:bg-elevado`}>
-        <span className={`${COLUMNA_HORARIO} items-center gap-2 tabular-nums`}>
-          <span>
-            {horario.horaInicio} – {horario.horaFin}
+      <div
+        className={`group ${FILA} grid grid-cols-[minmax(0,1fr)_auto] items-center border-transparent hover:bg-elevado @3xl:flex`}
+      >
+        <div className="flex min-w-0 flex-col gap-0.5 @3xl:contents">
+          <span className={`${COLUMNA_HORARIO} flex flex-wrap items-center gap-x-2 tabular-nums`}>
+            <span className="whitespace-nowrap">
+              {horario.horaInicio} – {horario.horaFin}
+            </span>
+            <span className="whitespace-nowrap text-apagado">{duracion(horario.horaInicio, horario.horaFin)}</span>
           </span>
-          <span className="text-apagado">{duracion(horario.horaInicio, horario.horaFin)}</span>
-        </span>
-        <span className={`${COLUMNA_ESTILO} truncate font-medium`}>{horario.estilo}</span>
-        <span className={`${COLUMNA_NIVEL} truncate`}>
-          {horario.nivel === null ? <span className="text-apagado">—</span> : <Insignia tono="violeta">{horario.nivel}</Insignia>}
-        </span>
-        {!horario.activo && <Insignia>Dada de baja</Insignia>}
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 @3xl:contents">
+            <span className={`${COLUMNA_ESTILO} font-medium wrap-anywhere`}>{horario.estilo}</span>
+            <span className={`${COLUMNA_NIVEL} ${INSIGNIA_QUE_PARTE} ${horario.nivel === null ? 'hidden @3xl:block' : ''}`}>
+              {horario.nivel === null ? <span className="text-apagado">—</span> : <Insignia tono="violeta">{horario.nivel}</Insignia>}
+            </span>
+            {!horario.activo && <Insignia>Dada de baja</Insignia>}
+          </div>
+        </div>
         <div
-          className={`${ACCIONES} opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100`}
+          className={`${ACCIONES} opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 max-md:opacity-100 pointer-coarse:opacity-100`}
         >
           <BotonIcono icono="lapiz" etiqueta="Editar la clase" onClick={alEditar} />
           {horario.activo ? (
@@ -115,8 +122,12 @@ export function FilaEnEdicion({
 
   return (
     <li>
-      <form onSubmit={guardar} noValidate className={`${FILA} items-start border-acento/40 bg-elevado`}>
-        <span className={`${COLUMNA_HORARIO} items-start gap-1.5`}>
+      <form
+        onSubmit={guardar}
+        noValidate
+        className={`${FILA} flex flex-col gap-y-2 border-acento/40 bg-elevado px-2 py-2 @3xl:flex-row @3xl:items-start @3xl:py-1`}
+      >
+        <span className={`${COLUMNA_HORARIO} flex items-start gap-1.5`}>
           <SelectorDeHora etiqueta="Empieza" valor={horaInicio} alCambiar={setHoraInicio} />
           <span className="py-1.5 text-apagado">–</span>
           <SelectorDeHora etiqueta="Termina" valor={horaFin} alCambiar={setHoraFin} />
@@ -133,7 +144,7 @@ export function FilaEnEdicion({
         <span className={COLUMNA_NIVEL}>
           <Entrada aria-label="Nivel" placeholder="Nivel" value={nivel} onChange={(evento) => setNivel(evento.target.value)} />
         </span>
-        <div className={ACCIONES}>
+        <div className={`${ACCIONES} justify-end`}>
           <Boton variante="secundario" onClick={alTerminar}>
             Cancelar
           </Boton>

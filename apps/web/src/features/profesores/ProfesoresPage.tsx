@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Link } from 'react-router';
 import type { ProfesorEnListado } from '@studio/shared';
 import {
   Aviso,
@@ -8,11 +7,14 @@ import {
   Buscador,
   Cargando,
   Celda,
+  Copiable,
+  EnlaceDeFila,
+  FilaConEnlace,
   Insignia,
   Interruptor,
   PaginaDeListado,
   Tabla,
-  superficie,
+  Vacio,
 } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
 import { abreviaturaDelDia, formatearPorcentaje } from '../../lib/formato.ts';
@@ -20,6 +22,7 @@ import { useProfesoresConClases } from './api.ts';
 import { NuevoProfesor } from './ProfesorForm.tsx';
 
 const COLUMNAS = ['Profesor', 'Porcentaje', 'Clases por semana', 'Días', 'Teléfono', 'Alias o CBU', 'Estado'];
+const DATO_QUE_PARTE = 'md:whitespace-normal';
 
 function sinTildes(texto: string): string {
   return texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -67,9 +70,7 @@ export function ProfesoresPage() {
         />
       }
       acciones={
-        <Boton onClick={() => setCreando(true)}>
-          Nuevo profesor
-        </Boton>
+        <Boton onClick={() => setCreando(true)}>Nuevo profesor</Boton>
       }
     >
       {profesores.isPending && <Cargando />}
@@ -77,15 +78,15 @@ export function ProfesoresPage() {
       {visibles && (
         <>
           {visibles.length === 0 ? (
-            <p className={`px-4 py-12 text-center text-tenue ${superficie}`}>No hay profesores que coincidan con la búsqueda.</p>
+            <Vacio titulo="No hay profesores que coincidan con la búsqueda." />
           ) : (
-            <Tabla columnas={COLUMNAS}>
+            <Tabla enRenglones columnas={COLUMNAS}>
               {visibles.map((profesor) => (
                 <FilaDeProfesor key={profesor.id} profesor={profesor} />
               ))}
             </Tabla>
           )}
-          <p className="mt-3 text-apagado">{resumenDelPie(visibles)}</p>
+          <p className="mt-3.5 px-1 text-tenue">{resumenDelPie(visibles)}</p>
         </>
       )}
 
@@ -96,22 +97,29 @@ export function ProfesoresPage() {
 
 function FilaDeProfesor({ profesor }: { profesor: ProfesorEnListado }) {
   return (
-    <tr>
-      <Celda>
-        <Link
-          to={`/profesores/${profesor.id}`}
-          className="inline-flex items-center gap-1.5 rounded px-1 py-0.5 font-medium hover:bg-resalte"
-        >
-          <Avatar nombre={profesor.nombre} />
-          {profesor.apellido}, {profesor.nombre}
-        </Link>
+    <FilaConEnlace elegida={false}>
+      <Celda className="w-[24%] max-w-0 min-w-47 max-md:[&_a>span]:whitespace-normal">
+        <span className="flex items-center gap-2.5">
+          <Avatar nombre={profesor.nombre} mediano />
+          <EnlaceDeFila a={`/profesores/${profesor.id}`} texto={`${profesor.apellido}, ${profesor.nombre}`} />
+        </span>
       </Celda>
-      <Celda>{profesor.porcentajeVigenteBp === null ? '—' : formatearPorcentaje(profesor.porcentajeVigenteBp)}</Celda>
-      <Celda>{profesor.clasesPorSemana === 0 ? '—' : profesor.clasesPorSemana}</Celda>
-      <Celda>{profesor.diasConClase.length === 0 ? '—' : profesor.diasConClase.map(abreviaturaDelDia).join(', ')}</Celda>
-      <Celda>{profesor.telefono ?? '—'}</Celda>
-      <Celda>{profesor.aliasCbu ?? '—'}</Celda>
+      <Celda etiqueta="Porcentaje" className="tabular-nums">
+        {profesor.porcentajeVigenteBp === null ? '—' : formatearPorcentaje(profesor.porcentajeVigenteBp)}
+      </Celda>
+      <Celda etiqueta="Clases por semana" className="tabular-nums">
+        {profesor.clasesPorSemana === 0 ? '—' : profesor.clasesPorSemana}
+      </Celda>
+      <Celda etiqueta="Días" className={`${DATO_QUE_PARTE} md:min-w-30`}>
+        {profesor.diasConClase.length === 0 ? '—' : profesor.diasConClase.map(abreviaturaDelDia).join(', ')}
+      </Celda>
+      <Celda etiqueta="Teléfono" className={`${DATO_QUE_PARTE} tabular-nums md:min-w-36`}>
+        <Copiable texto={profesor.telefono} />
+      </Celda>
+      <Celda etiqueta="Alias o CBU" className={`${DATO_QUE_PARTE} md:min-w-44 md:wrap-anywhere`}>
+        <Copiable texto={profesor.aliasCbu} />
+      </Celda>
       <Celda>{profesor.activo ? <Insignia tono="verde">Activo</Insignia> : <Insignia>Dado de baja</Insignia>}</Celda>
-    </tr>
+    </FilaConEnlace>
   );
 }

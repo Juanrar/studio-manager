@@ -119,8 +119,9 @@ describe('/profesores/:id', () => {
       ['Sábado', [['10:15 – 11:00', '45 min', 'Hip-Hop', 'Niños']]],
       ['Domingo', 'Sin clases'],
     ]);
-    const encabezado = screen.getByRole('heading', { level: 2, name: 'Erik Zapata' });
-    expect([...encabezado.nextElementSibling!.children].map((insignia) => insignia.textContent)).toEqual([
+    expect(screen.getByRole('heading', { level: 1, name: 'Erik Zapata' })).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { name: 'Erik Zapata' })).toHaveLength(1);
+    expect([...screen.getByText('Activo').parentElement!.children].map((insignia) => insignia.textContent)).toEqual([
       'Activo',
       '50% por alumno',
       '4 clases por semana',
@@ -415,6 +416,17 @@ describe('/profesores/:id', () => {
     expect(vigenteDesde).toHaveAttribute('min', '2026-03-10');
     expect(vigenteDesde).toHaveValue('2026-03-09');
     expect(cargas).toEqual([]);
+  });
+
+  it('si falla la carga de los porcentajes, la pestaña lo avisa', async () => {
+    servidor.use(
+      http.get('/api/profesores/1/porcentajes', () => HttpResponse.json({ error: 'No se pudo cargar' }, { status: 500 })),
+    );
+    const { usuario } = fichaDeErik([]);
+
+    await usuario.click(await screen.findByRole('tab', { name: 'Porcentajes' }));
+
+    expect(await within(screen.getByRole('tabpanel')).findByRole('alert')).toHaveTextContent('No se pudo cargar');
   });
 
   it('mientras guarda una edición, el diálogo no se cierra con Escape, el fondo ni "Cancelar"', async () => {
