@@ -1,5 +1,62 @@
 @import "tailwindcss";
 
+/* El corte de cada tabla es el ancho en rem que necesita su lugar para verse como tabla. Los lista Corte, en Tabla.tsx. */
+@custom-variant renglones {
+  @container (width < 27rem) {
+    &:where([data-corte='27'] *) {
+      @slot;
+    }
+  }
+  @container (width < 41rem) {
+    &:where([data-corte='41'] *) {
+      @slot;
+    }
+  }
+  @container (width < 46.5rem) {
+    &:where([data-corte='46.5'] *) {
+      @slot;
+    }
+  }
+  @container (width < 56rem) {
+    &:where([data-corte='56'] *) {
+      @slot;
+    }
+  }
+  @container (width < 58rem) {
+    &:where([data-corte='58'] *) {
+      @slot;
+    }
+  }
+}
+
+@custom-variant en-tabla {
+  @container (width >= 27rem) {
+    &:where([data-corte='27'] *) {
+      @slot;
+    }
+  }
+  @container (width >= 41rem) {
+    &:where([data-corte='41'] *) {
+      @slot;
+    }
+  }
+  @container (width >= 46.5rem) {
+    &:where([data-corte='46.5'] *) {
+      @slot;
+    }
+  }
+  @container (width >= 56rem) {
+    &:where([data-corte='56'] *) {
+      @slot;
+    }
+  }
+  @container (width >= 58rem) {
+    &:where([data-corte='58'] *) {
+      @slot;
+    }
+  }
+}
+
 /*
   Colores y tipografía de la app. Se usan como clases de Tailwind: bg-panel, text-tenue, border-borde.
   La app es solo clara; color-scheme aclara también los controles nativos (fechas, selects, scroll).
@@ -81,13 +138,15 @@ body {
 }
 
 /* La etiqueta de un dato cuando la tabla se ve en renglones. El nombre accesible lo da el encabezado. */
-@media (width < 48rem) {
-  .con-etiqueta::before {
-    content: attr(data-etiqueta);
-    content: attr(data-etiqueta) / '';
-    margin-right: 0.3em;
-    font-weight: 400;
-    color: var(--color-apagado);
+.con-etiqueta {
+  @variant renglones {
+    &::before {
+      content: attr(data-etiqueta);
+      content: attr(data-etiqueta) / '';
+      margin-right: 0.3em;
+      font-weight: 400;
+      color: var(--color-apagado);
+    }
   }
 }
 
@@ -170,6 +229,7 @@ body {
 
   .shadow-superficie:not(:focus-visible),
   [role='dialog'],
+  .bg-elevado,
   input[type='search']:not(:focus) {
     outline: 1px solid var(--color-borde-fuerte);
   }

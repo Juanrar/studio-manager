@@ -15,7 +15,7 @@ import { descargarCsv, detalleACsv, nombreDelCsv } from './csv.ts';
 import { Eje, Escala } from './Ejes.tsx';
 import type { PropsDeSolapa } from './LiquidacionesPage.tsx';
 import { ListaDeProfesores } from './ListaDeProfesores.tsx';
-import { Panel, TABLA_SIN_DESPLAZAR } from './Panel.tsx';
+import { Panel } from './Panel.tsx';
 import { calculadoHoy, SIN_DATO, sueldoDe } from './sueldo.ts';
 
 const formateadorDecimal = new Intl.NumberFormat('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -118,8 +118,7 @@ function Contenido({ ficha }: { ficha: TableroDelProfesor }) {
         {ficha.porHorario.length === 0 ? (
           <Vacio incrustado titulo="No hay clases para agrupar por horario." />
         ) : (
-          <div className={TABLA_SIN_DESPLAZAR}>
-            <Tabla enRenglones incrustada columnas={['Horario', 'Clases dictadas', 'Asistentes por clase', 'Monto']}>
+            <Tabla enRenglones incrustada ajustada columnas={['Horario', 'Clases dictadas', 'Asistentes por clase', 'Monto']}>
               {ficha.porHorario.map((fila) => (
                 <Fila key={claveDeFila(fila)}>
                   <Celda>{nombreDelHorario(fila)}</Celda>
@@ -129,7 +128,6 @@ function Contenido({ ficha }: { ficha: TableroDelProfesor }) {
                 </Fila>
               ))}
             </Tabla>
-          </div>
         )}
       </Panel>
       <Panel incrustado id="titulo-clases" titulo="Clases del mes">
@@ -153,8 +151,7 @@ function ClasesConDetalle({ clases }: { clases: TableroDelProfesor['clases'] }) 
   }
 
   return (
-    <div className={TABLA_SIN_DESPLAZAR}>
-    <Tabla enRenglones incrustada columnas={['Fecha', 'Clase', 'Asistentes', 'Monto', '']}>
+    <Tabla enRenglones incrustada ajustada columnas={['Fecha', 'Clase', 'Asistentes', 'Monto', '']}>
       {clases.map((clase) => {
         const abierta = abiertas.has(clase.claseId);
         return (
@@ -171,11 +168,11 @@ function ClasesConDetalle({ clases }: { clases: TableroDelProfesor['clases'] }) 
               </CeldaDeAcciones>
             </Fila>
             {abierta && (
-              <tr role="row" className="max-md:block">
+              <tr role="row" className="renglones:block">
                 <td
                   role="cell"
                   colSpan={5}
-                  className="border-b border-borde bg-elevado px-3 py-3 max-md:block max-md:px-0 max-md:py-0 [&_tbody>tr:hover]:bg-resalte! [&_td]:border-borde-fuerte"
+                  className="border-b border-borde bg-elevado px-3 py-3 renglones:block renglones:px-0 renglones:py-0 [&_tbody>tr:hover]:bg-resalte! [&_td]:border-borde-fuerte"
                 >
                   <TablaDeAlumnos alumnos={clase.alumnos} />
                 </td>
@@ -185,7 +182,6 @@ function ClasesConDetalle({ clases }: { clases: TableroDelProfesor['clases'] }) 
         );
       })}
     </Tabla>
-    </div>
   );
 }
 

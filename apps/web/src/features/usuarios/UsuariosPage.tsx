@@ -26,7 +26,7 @@ import { mostrarErrorDeApi } from '../../lib/formularios.ts';
 import { useSesion } from '../auth/api.ts';
 import { useActualizarUsuario, useCrearUsuario, useUsuarios } from './api.ts';
 
-const TEXTO_LARGO = 'md:block md:max-w-80 md:min-w-36 md:whitespace-normal md:wrap-anywhere';
+const TEXTO_LARGO = 'en-tabla:block en-tabla:max-w-80 en-tabla:min-w-36 en-tabla:whitespace-normal en-tabla:wrap-anywhere';
 
 export function UsuariosPage() {
   const usuarios = useUsuarios();
@@ -44,7 +44,7 @@ export function UsuariosPage() {
       {usuarios.isError && <Aviso>{mensajeDeError(usuarios.error)}</Aviso>}
       {actualizar.isError && <Aviso>{mensajeDeError(actualizar.error)}</Aviso>}
       {usuarios.data && (
-        <Tabla enRenglones columnas={['Nombre', 'Email', 'Rol', 'Estado', '']}>
+        <Tabla enRenglones={46.5} columnas={['Nombre', 'Email', 'Rol', 'Estado', '']}>
           {usuarios.data.map((usuario) => {
             const esUnoMismo = usuario.id === sesion.data?.id;
             const apagado = usuario.activo ? '' : 'text-apagado';
@@ -63,11 +63,11 @@ export function UsuariosPage() {
                     Editar
                   </Boton>
                   {esUnoMismo ? (
-                    <span aria-hidden="true" className="w-24 max-md:hidden" />
+                    <span aria-hidden="true" className="w-24 renglones:hidden" />
                   ) : (
                     <Boton
                       variante="secundario"
-                      className="justify-center md:w-24"
+                      className="justify-center en-tabla:w-24"
                       onClick={() => actualizar.mutate({ id: usuario.id, datos: { activo: !usuario.activo } })}
                     >
                       {usuario.activo ? 'Desactivar' : 'Activar'}

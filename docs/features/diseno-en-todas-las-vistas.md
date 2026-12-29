@@ -74,12 +74,19 @@ Van en paralelo, cada una en su copia. Cada una toca solo su carpeta. Si le falt
 
 Las siete vistas pidieron lo mismo a `components/ui`.
 
-- [ ] **`Tabla enRenglones` según su lugar, no según la pantalla.** A 768 y 1024 px, con el menú a la vista, la tabla tiene 488 y 744 px y los botones quedan fuera. Una tabla pasa a renglones cuando no entra en su contenedor. A 1280 px nada cambia. Una tabla que entra entera sigue siendo tabla.
+- [x] **`Tabla enRenglones` según su lugar, no según la pantalla.** A 768 y 1024 px, con el menú a la vista, la tabla tiene 488 y 744 px y los botones quedan fuera. Una tabla pasa a renglones cuando no entra en su contenedor. A 1280 px nada cambia. Una tabla que entra entera sigue siendo tabla.
 - [ ] **Una sola acción al lado del título.** Con 15 alumnos en una clase, "Quitar" en su propia línea baja de 10 a 3 las filas a la vista. Una opción deja la acción a la derecha del renglón. La usa la lista de asistencias.
-- [ ] `Insignia` parte un texto largo en vez de salirse. Se sacan los arreglos sueltos de las pantallas.
-- [ ] `prefers-contrast: more` marca también los bloques `bg-elevado`.
-- [ ] La fila de contacto, repetida en las fichas del alumno y del profesor, pasa a `components/ui`.
-- [ ] El avatar de la ficha del profesor sale del `h1`.
+- [x] `Insignia` parte un texto largo en vez de salirse. Se sacan los arreglos sueltos de las pantallas.
+- [x] `prefers-contrast: more` marca también los bloques `bg-elevado`.
+- [x] La fila de contacto, repetida en las fichas del alumno y del profesor, pasa a `components/ui`.
+- [x] El avatar de la ficha del profesor sale del `h1`.
+
+Notas de la Tarea 9:
+
+- `enRenglones` recibe el corte en rem (27, 41, 46.5, 56 o 58). Sale de medir desde qué ancho de contenedor cada tabla deja de desbordar con datos largos.
+- La opción de una sola acción es `accionAlLado`. Queda hecha y medida con la lista de asistencias transformada fuera del repositorio. El checkbox se marca cuando `ClasePage` la use: `<Tabla enRenglones accionAlLado columnas={['Alumno', 'Pack', '']}>`, con `en-tabla:whitespace-normal` en lugar de `md:whitespace-normal` en sus celdas.
+- Falta sacar el arreglo suelto de `Insignia` en `EditarClase.tsx` al integrar Agenda.
+- La aserción de Horarios sobre `md:table-fixed` pasó a `en-tabla:table-fixed`, porque la tabla fija ya no depende de la pantalla. La del título de la ficha del profesor exige ahora que el `h1` diga solo el nombre.
 
 ## Tests
 

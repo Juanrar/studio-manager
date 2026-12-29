@@ -49,4 +49,20 @@ describe('Tabla en renglones', () => {
 
     expect(screen.getByRole('row', { name: 'García, Martina' })).toHaveAttribute('role', 'row');
   });
+
+  it('pasa a renglones según su lugar: cada corte es el ancho en rem que necesita como tabla', () => {
+    render(
+      <>
+        <Tabla columnas={['Fija']}>{null}</Tabla>
+        <Tabla enRenglones columnas={['Corta']}>{null}</Tabla>
+        <Tabla enRenglones={56} columnas={['Larga']}>{null}</Tabla>
+      </>,
+    );
+
+    expect(screen.getAllByRole('table').map((tabla) => tabla.closest('[data-corte]')?.getAttribute('data-corte') ?? null)).toEqual([
+      null,
+      '27',
+      '56',
+    ]);
+  });
 });

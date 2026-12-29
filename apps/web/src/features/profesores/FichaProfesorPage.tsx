@@ -6,12 +6,11 @@ import {
   Avatar,
   Boton,
   Cargando,
-  Icono,
+  FilaDeContacto,
   Insignia,
   Pagina,
   Pestanas,
   superficie,
-  type NombreIcono,
   type Pestana,
 } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
@@ -53,12 +52,6 @@ function Ficha({ profesor }: { profesor: Profesor }) {
   const nombre = `${profesor.nombre} ${profesor.apellido}`;
   const porSemana = horarios.data?.filter((horario) => horario.activo).length;
 
-  const titulo = (
-    <span className="flex items-center gap-3">
-      <Avatar nombre={profesor.nombre} grande />
-      <span className="min-w-0 wrap-anywhere">{nombre}</span>
-    </span>
-  );
   const resumen = (
     <div className="flex flex-wrap gap-1.5">
       {profesor.activo ? <Insignia tono="verde">Activo</Insignia> : <Insignia>Dado de baja</Insignia>}
@@ -74,7 +67,12 @@ function Ficha({ profesor }: { profesor: Profesor }) {
   );
 
   return (
-    <Pagina titulo={titulo} volverA={VOLVER} barra={resumen}>
+    <Pagina
+      titulo={<span className="wrap-anywhere">{nombre}</span>}
+      imagen={<Avatar nombre={profesor.nombre} grande />}
+      volverA={VOLVER}
+      barra={resumen}
+    >
       <div className="-mx-4 md:-mx-6">
         <Pestanas pestanas={PESTANAS} activa={pestana} alCambiar={setPestana}>
           {pestana === 'horario' && <HorarioDelProfesor profesorId={profesor.id} />}
@@ -95,18 +93,6 @@ function Titulo({ id, children }: { id: string; children: ReactNode }) {
     <h2 id={id} className="text-[15px] font-semibold">
       {children}
     </h2>
-  );
-}
-
-function FilaDeContacto({ icono, etiqueta, valor }: { icono: NombreIcono; etiqueta: string; valor: string | null }) {
-  return (
-    <li className="flex items-center gap-3 p-3">
-      <Icono nombre={icono} className="size-4 flex-none text-apagado" />
-      <div className="min-w-0 flex-1">
-        <div className="text-xs text-apagado">{etiqueta}</div>
-        <div className="wrap-anywhere">{valor ?? <span className="text-apagado">Vacío</span>}</div>
-      </div>
-    </li>
   );
 }
 

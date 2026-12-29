@@ -119,7 +119,7 @@ describe('/profesores/:id', () => {
       ['Sábado', [['10:15 – 11:00', '45 min', 'Hip-Hop', 'Niños']]],
       ['Domingo', 'Sin clases'],
     ]);
-    expect(screen.getByRole('heading', { level: 1, name: 'Erik Zapata' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Erik Zapata' }).textContent).toBe('Erik Zapata');
     expect(screen.getAllByRole('heading', { name: 'Erik Zapata' })).toHaveLength(1);
     expect([...screen.getByText('Activo').parentElement!.children].map((insignia) => insignia.textContent)).toEqual([
       'Activo',

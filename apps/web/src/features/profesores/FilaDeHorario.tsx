@@ -10,7 +10,6 @@ const COLUMNA_HORARIO = '@3xl:w-60 @3xl:flex-none';
 const COLUMNA_ESTILO = 'min-w-0 @3xl:w-44 @3xl:flex-none';
 const COLUMNA_NIVEL = 'min-w-0 @3xl:w-36 @3xl:flex-none';
 const ACCIONES = 'flex flex-none items-center gap-1.5 @3xl:ml-auto';
-const INSIGNIA_QUE_PARTE = '[&>span]:h-auto [&>span]:min-h-5 [&>span]:whitespace-normal [&>span]:wrap-anywhere';
 
 const aMinutos = (hora: string) => Number(hora.slice(0, 2)) * 60 + Number(hora.slice(3, 5));
 
@@ -47,7 +46,7 @@ export function FilaDeLectura({ horario, alEditar }: { horario: Horario; alEdita
           </span>
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 @3xl:contents">
             <span className={`${COLUMNA_ESTILO} font-medium wrap-anywhere`}>{horario.estilo}</span>
-            <span className={`${COLUMNA_NIVEL} ${INSIGNIA_QUE_PARTE} ${horario.nivel === null ? 'hidden @3xl:block' : ''}`}>
+            <span className={`${COLUMNA_NIVEL} ${horario.nivel === null ? 'hidden @3xl:block' : ''}`}>
               {horario.nivel === null ? <span className="text-apagado">—</span> : <Insignia tono="violeta">{horario.nivel}</Insignia>}
             </span>
             {!horario.activo && <Insignia>Dada de baja</Insignia>}

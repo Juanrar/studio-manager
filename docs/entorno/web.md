@@ -33,7 +33,11 @@ Con Tailwind 4, una clase que se pasa a `Boton` gana sobre las de `claseDeBoton`
 Qué pieza va en cada caso: "Piezas" en `docs/arquitectura frontend.md`.
 
 - `Cargando` no escribe nada durante 300 ms. Un test que espera "Cargando…" usa `findByText`, no `getByText`.
-- En una `Tabla` con `enRenglones`, las reglas del teléfono son clases `max-md:` de `Fila` y `Celda`. Una clase de la pantalla sin `max-md:` pierde contra ellas en el teléfono.
+- En una `Tabla` con `enRenglones`, las reglas de los renglones son las variantes `renglones:` y las de la tabla, `en-tabla:`. Las dos miran el ancho del contenedor de la tabla (`data-corte`), no el de la pantalla. Una clase de `Celda` que solo vale en uno de los dos modos usa la variante, nunca `max-md:` ni `md:`. Los 40 px para tocar siguen con `max-md:`.
+- Las variantes se definen en `index.css`, un bloque por corte. Un corte nuevo se agrega ahí, en las dos, y en el tipo `Corte` de `Tabla.tsx`.
+- Una tabla anidada usa el mismo corte que la de afuera: la de adentro también ve el `data-corte` de la de afuera.
+- Fuera de la tabla las variantes no hacen nada: el `div` que envuelve a `Tabla` no puede usarlas.
+- Para elegir un corte, forzá el ancho del contenedor en Chromium y buscá desde cuál deja de desbordar, con datos largos.
 - La etiqueta de una `Celda` es un `::before`: no está en el `textContent` ni en el nombre accesible.
 - Un `Interruptor` tiene rol `switch`, no `checkbox`.
 - jsdom no sabe qué es `inert`: `user.tab()` entra igual en lo inerte.

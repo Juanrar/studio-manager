@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { edadEn, hoyEnEstudio, type FichaDeAlumno } from '@studio/shared';
-import { Boton, Dialogo, Icono, claseDeBoton, salvoMientrasGuarda } from '../../components/ui/index.tsx';
+import { Boton, Dialogo, Icono, FilaDeContacto, claseDeBoton, salvoMientrasGuarda } from '../../components/ui/index.tsx';
 import { formatearFecha } from '../../lib/formato.ts';
 import { enlaceDeWhatsapp } from '../../lib/whatsapp.ts';
 import { AlumnoForm } from './AlumnoForm.tsx';
@@ -59,19 +59,6 @@ function BotonWhatsapp({ telefono }: { telefono: string }) {
       <Icono nombre="whatsapp" className="size-3.5" />
       WhatsApp
     </a>
-  );
-}
-
-function FilaDeContacto({ icono, etiqueta, valor, accion }: { icono: 'telefono' | 'correo'; etiqueta: string; valor: string | null; accion?: ReactNode }) {
-  return (
-    <li className="flex items-center gap-3 p-3">
-      <Icono nombre={icono} className="size-4 flex-none text-apagado" />
-      <div className="min-w-0 flex-1">
-        <div className="text-xs text-apagado">{etiqueta}</div>
-        <div className="break-words">{valor ?? <span className="text-apagado">Vacío</span>}</div>
-      </div>
-      {valor !== null && accion}
-    </li>
   );
 }
 
