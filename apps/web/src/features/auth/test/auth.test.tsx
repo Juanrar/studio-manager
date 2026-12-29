@@ -98,27 +98,44 @@ describe('pantalla de entrada', () => {
     expect(await screen.findByRole('button', { name: 'Entrando…' })).toBeDisabled();
   });
 
-  it('con la sesión abierta, mientras la averigua no muestra el formulario', async () => {
-    let responder = () => {};
-    const respuesta = new Promise<void>((resolver) => {
-      responder = resolver;
-    });
+  it('si la sesión no responde, el formulario está y se puede entrar', async () => {
     servidor.use(
       http.get('/api/auth/yo', async () => {
-        await respuesta;
-        return HttpResponse.json(ADMIN);
+        await delay('infinite');
+        return sinSesion();
       }),
+      http.post('/api/auth/login', () => HttpResponse.json(ADMIN)),
     );
     conAgendaVacia();
-    const { router } = renderizarEn('/login');
+    const { router, usuario } = renderizarEn('/login');
 
-    expect(await screen.findByText('Cargando…')).toBeInTheDocument();
-    expect(screen.queryByLabelText('Email')).toBeNull();
-
-    responder();
+    await usuario.type(screen.getByLabelText('Email'), 'ana@estudio.test');
+    await usuario.type(screen.getByLabelText('Contraseña'), 'clave-de-ana-1');
+    await usuario.click(screen.getByRole('button', { name: 'Entrar' }));
 
     expect(await screen.findByText('Ana Admin')).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/agenda');
+  });
+
+  it.each([
+    ['en una pantalla ancha, después de un error el foco va a la contraseña', false],
+    ['en el teléfono, después de un error el foco va al aviso y no abre el teclado', true],
+  ])('%s', async (_caso, telefono) => {
+    simularPantallaAngosta(telefono);
+    conSesion(null);
+    servidor.use(
+      http.post('/api/auth/login', () =>
+        HttpResponse.json({ error: 'Email o contraseña incorrectos' }, { status: 401 }),
+      ),
+    );
+    const { usuario } = renderizarEn('/login');
+
+    await usuario.type(await screen.findByLabelText('Email'), 'ana@estudio.test');
+    await usuario.type(screen.getByLabelText('Contraseña'), 'clave-equivocada');
+    await usuario.click(screen.getByRole('button', { name: 'Entrar' }));
+
+    const aviso = await screen.findByRole('alert');
+    expect(telefono ? aviso.parentElement : screen.getByLabelText('Contraseña')).toHaveFocus();
   });
 });
 

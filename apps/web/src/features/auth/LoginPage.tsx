@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useCallback } from 'react';
 import { useForm } from 'react-hook-form';
 import { Navigate, useNavigate } from 'react-router';
 import { loginSchema } from '@studio/shared';
@@ -6,11 +7,6 @@ import { Aviso, Boton, Campo, Entrada, superficie } from '../../components/ui/in
 import { mensajeDeError } from '../../lib/api.ts';
 import { useTelefono } from '../../lib/useMedia.ts';
 import { useLogin, useSesion } from './api.ts';
-import { CargandoLaSesion } from './PantallaSuelta.tsx';
-
-function mostrarEntero(nodo: HTMLElement | null) {
-  nodo?.scrollIntoView?.({ block: 'nearest' });
-}
 
 export function LoginPage() {
   const navegar = useNavigate();
@@ -19,7 +15,17 @@ export function LoginPage() {
   const telefono = useTelefono();
   const formulario = useForm({ resolver: zodResolver(loginSchema), defaultValues: { email: '', password: '' } });
 
-  if (sesion.isPending) return <CargandoLaSesion />;
+  const { setFocus } = formulario;
+  const atenderElError = useCallback(
+    (aviso: HTMLDivElement | null) => {
+      if (aviso === null) return;
+      if (telefono) aviso.focus();
+      else setFocus('password', { shouldSelect: true });
+      aviso.scrollIntoView?.({ block: 'nearest' });
+    },
+    [telefono, setFocus],
+  );
+
   if (sesion.data) return <Navigate to="/agenda" replace />;
 
   const enviar = formulario.handleSubmit((datos) =>
@@ -49,7 +55,7 @@ export function LoginPage() {
           {login.isPending ? 'Entrando…' : 'Entrar'}
         </Boton>
         {login.isError && (
-          <div ref={mostrarEntero}>
+          <div ref={atenderElError} tabIndex={-1} className="outline-none">
             <Aviso>{mensajeDeError(login.error)}</Aviso>
           </div>
         )}
