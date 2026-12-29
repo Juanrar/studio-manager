@@ -53,10 +53,16 @@ function admiteSuplencia(clase: Clase) {
 
 export function ProfesorDeLaClase({ clase }: { clase: Clase }) {
   return (
-    <span className="flex items-center gap-2 text-tenue">
-      <Icono nombre="profesores" className="size-4 text-apagado" />
-      {nombreDe(clase.profesor)}
-      {esSuplencia(clase) && <Insignia tono="ambar">suplente de {nombreDe(titularDe(clase))}</Insignia>}
+    <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-tenue">
+      <span className="flex min-w-0 items-center gap-2 wrap-anywhere">
+        <Icono nombre="profesores" className="size-4 text-apagado" />
+        {nombreDe(clase.profesor)}
+      </span>
+      {esSuplencia(clase) && (
+        <span className="min-w-0 wrap-anywhere [&>span]:h-auto [&>span]:py-0.5 [&>span]:whitespace-normal">
+          <Insignia tono="ambar">suplente de {nombreDe(titularDe(clase))}</Insignia>
+        </span>
+      )}
     </span>
   );
 }
@@ -167,7 +173,7 @@ export function EditarClase({ clase }: { clase: Clase }) {
           role="menu"
           aria-label="Editar clase"
           onKeyDown={moverEntreItems}
-          className="absolute top-full right-0 z-10 mt-1 w-60 rounded-md border border-borde-fuerte bg-panel p-1 shadow-2xl shadow-black/20"
+          className="flotante-entrando absolute top-full right-0 z-20 mt-1 w-64 origin-top-right rounded-xl border border-borde-fuerte bg-panel p-1 shadow-2xl shadow-black/20"
         >
           {admiteSuplencia(clase) && (
             <>
@@ -269,13 +275,13 @@ function ElegirProfesor({
           </p>
         )}
         {candidatos.length > 0 && (
-          <ul className="flex flex-col rounded-md border border-borde">
+          <ul className="flex flex-col rounded-lg bg-elevado [&>li:first-child>button]:rounded-t-lg [&>li:last-child>button]:rounded-b-lg">
             {aLaVista.map((persona) => (
-              <li key={persona.id} className="border-b border-borde last:border-b-0">
+              <li key={persona.id} className="border-b border-borde-fuerte last:border-b-0">
                 <button
                   type="button"
                   onClick={() => alElegir(persona)}
-                  className={`flex w-full items-center justify-between px-3 py-2 text-left hover:bg-elevado ${enfoque}`}
+                  className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left wrap-anywhere hover:bg-resalte active:bg-resalte max-md:min-h-11 ${enfoque} focus-visible:-outline-offset-2!`}
                 >
                   {nombreDe(persona)}
                   {persona.id === titular.id && <Insignia>titular</Insignia>}
@@ -313,7 +319,7 @@ function ConfirmarCambioDeProfesor({
   return (
     <Dialogo titulo="Confirmar cambio de profesor" abierto alCerrar={salvoMientrasGuarda(actualizar.isPending, alCerrar)}>
       <div className="flex flex-col gap-4">
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-md border border-borde bg-elevado px-4 py-3">
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 rounded-lg bg-elevado px-4 py-3 wrap-anywhere tabular-nums">
           <dt className="text-apagado">Clase</dt>
           <dd>
             {clase.estilo}, {formatearFechaLarga(clase.fecha)}, {clase.horaInicio}
@@ -380,14 +386,16 @@ function ItemDeMenu({
   alElegir: () => void;
   children: ReactNode;
 }) {
-  const colores = peligro ? 'text-red-700 hover:bg-red-500/15' : 'text-tenue hover:bg-resalte hover:text-texto';
+  const colores = peligro
+    ? 'text-red-700 hover:bg-red-500/15 active:bg-red-500/25'
+    : 'text-tenue hover:bg-resalte hover:text-texto active:bg-resalte';
   return (
     <button
       type="button"
       role="menuitem"
       tabIndex={-1}
       onClick={alElegir}
-      className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left ${enfoque} ${colores}`}
+      className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left wrap-anywhere max-md:min-h-11 ${enfoque} ${colores}`}
     >
       <Icono nombre={icono} />
       {children}

@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
   MEDIOS_PAGO,
   type AlumnoEnListado,
@@ -16,7 +16,7 @@ import { detalleSinClases, tieneClases } from './estadoParaAnotar.ts';
 
 export type CobroElegido = NonNullable<RegistrarAsistenciaInput['cobrar']>;
 
-const estiloBotonGrande = 'h-10 w-full justify-center text-base';
+const estiloBotonGrande = 'h-12 w-full justify-center text-base';
 
 export function FichaParaAnotar({
   alumno,
@@ -36,6 +36,10 @@ export function FichaParaAnotar({
   alCobrar: (cobro: CobroElegido) => void;
 }) {
   const idNombre = useId();
+  const nombre = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (!pendiente && document.activeElement === document.body) nombre.current?.focus();
+  }, [pendiente, fechaSinClases, fechaConClasesNuevas]);
   const pago = fechaConClasesNuevas !== null && !tieneClases(alumno) ? null : alumno.pagoActual;
   const puedeAnotar =
     fechaConClasesNuevas !== null || (fechaSinClases === null && tieneClases(alumno) && pago !== null);
@@ -49,14 +53,19 @@ export function FichaParaAnotar({
       <div className="flex items-center gap-3">
         <Avatar nombre={alumno.nombre} grande />
         <div className="flex min-w-0 flex-1 flex-col items-start">
-          <h3 id={idNombre} className="max-w-full truncate text-base font-semibold">
+          <h3
+            ref={nombre}
+            id={idNombre}
+            tabIndex={-1}
+            className={`max-w-full rounded-sm text-lg leading-6 font-semibold wrap-anywhere ${enfoque}`}
+          >
             {alumno.nombre} {alumno.apellido}
           </h3>
           <button
             type="button"
             disabled={pendiente}
             onClick={alVolver}
-            className={`rounded-sm text-apagado hover:text-texto disabled:cursor-not-allowed disabled:opacity-50 ${enfoque}`}
+            className={`se-aprieta inline-flex items-center rounded-sm text-tenue underline underline-offset-2 hover:text-texto disabled:cursor-not-allowed disabled:opacity-50 max-md:min-h-10 ${enfoque}`}
           >
             Elegir otro alumno
           </button>
@@ -88,9 +97,9 @@ function PackParaAnotar({
   return (
     <>
       {pago !== null && (
-        <div className="flex flex-col gap-1.5 rounded-md border border-borde p-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-medium">{pago.pack}</span>
+        <div className="flex flex-col gap-1.5 rounded-lg bg-elevado p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="min-w-0 font-medium wrap-anywhere">{pago.pack}</span>
             <span className="text-tenue">
               <ClasesRestantes pago={pago} />
             </span>
@@ -186,7 +195,7 @@ function OpcionDePack({
   const id = useId();
   return (
     <label
-      className={`flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 ${elegido ? 'bg-acento-fondo' : 'hover:bg-resalte'}`}
+      className={`flex min-h-10 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 max-md:min-h-11 ${elegido ? 'bg-acento-fondo' : 'hover:bg-elevado active:bg-resalte'}`}
     >
       <input
         type="radio"
@@ -196,7 +205,7 @@ function OpcionDePack({
         aria-labelledby={`${id}-nombre`}
         aria-describedby={`${id}-precio`}
       />
-      <span id={`${id}-nombre`} className="flex-1">
+      <span id={`${id}-nombre`} className="min-w-0 flex-1 wrap-anywhere">
         {pack.nombre}
       </span>
       <span id={`${id}-precio`} className="text-tenue tabular-nums">
