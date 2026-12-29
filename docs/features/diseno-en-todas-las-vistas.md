@@ -70,6 +70,17 @@ Van en paralelo, cada una en su copia. Cada una toca solo su carpeta. Si le falt
 - [ ] **Tarea 7, Liquidaciones** (`features/liquidaciones`). A 390 px el título ocupa dos líneas y el mes queda suelto. "— contra el mes anterior" se repite siete veces sin decir nada. Hay una tarjeta sola en su fila. El ranking esconde columnas en el teléfono. La lista de profesores y el detalle se leen como maestro y detalle.
 - [ ] **Tarea 8, Asistente** (`features/asistente`). A 390 px el aviso de Google desborda su etiqueta. Las tarjetas de propuesta usan las piezas compartidas.
 
+## Tarea 9: ajustes de las piezas después de las vistas
+
+Las siete vistas pidieron lo mismo a `components/ui`.
+
+- [ ] **`Tabla enRenglones` según su lugar, no según la pantalla.** A 768 y 1024 px, con el menú a la vista, la tabla tiene 488 y 744 px y los botones quedan fuera. Una tabla pasa a renglones cuando no entra en su contenedor. A 1280 px nada cambia. Una tabla que entra entera sigue siendo tabla.
+- [ ] **Una sola acción al lado del título.** Con 15 alumnos en una clase, "Quitar" en su propia línea baja de 10 a 3 las filas a la vista. Una opción deja la acción a la derecha del renglón. La usa la lista de asistencias.
+- [ ] `Insignia` parte un texto largo en vez de salirse. Se sacan los arreglos sueltos de las pantallas.
+- [ ] `prefers-contrast: more` marca también los bloques `bg-elevado`.
+- [ ] La fila de contacto, repetida en las fichas del alumno y del profesor, pasa a `components/ui`.
+- [ ] El avatar de la ficha del profesor sale del `h1`.
+
 ## Tests
 
 | Test | Qué cambio lo rompería |
