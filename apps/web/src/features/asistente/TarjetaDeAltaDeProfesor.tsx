@@ -1,18 +1,18 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { crearProfesorSchema, hoyEnEstudio, type AltaDeProfesorInput } from '@studio/shared';
-import { Avatar, Aviso, Boton, Campo, Entrada, claseDeBoton, superficie } from '../../components/ui/index.tsx';
+import { Avatar, Aviso, Boton, Campo, Entrada, Insignia, claseDeBoton, enfoque, superficie } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
-import { formatearPorcentaje } from '../../lib/formato.ts';
+import { formatearPorcentaje, nombreDelDia } from '../../lib/formato.ts';
 import { VistaDeSemana } from '../grilla/VistaDeSemana.tsx';
 import { useDarDeAltaProfesor } from './api.ts';
 import { clasesDeLaPropuesta, fechasDeLaSemana, rangoDeHoras } from './grillaDeLaPropuesta.ts';
 
 const CAMPOS_PERSONALES = [
-  { campo: 'dni', etiqueta: 'DNI' },
-  { campo: 'telefono', etiqueta: 'Teléfono' },
-  { campo: 'email', etiqueta: 'Email' },
-  { campo: 'aliasCbu', etiqueta: 'Alias o CBU' },
+  { campo: 'dni', etiqueta: 'DNI', teclado: 'numeric' },
+  { campo: 'telefono', etiqueta: 'Teléfono', teclado: 'tel' },
+  { campo: 'email', etiqueta: 'Email', teclado: 'email' },
+  { campo: 'aliasCbu', etiqueta: 'Alias o CBU', teclado: 'text' },
 ] as const;
 
 const personalesSchema = crearProfesorSchema.pick({ dni: true, email: true, telefono: true, aliasCbu: true });
@@ -60,22 +60,37 @@ export function TarjetaDeAltaDeProfesor({
     <div
       role="group"
       aria-label="Propuesta del asistente"
-      className={`${superficie} flex w-full flex-col gap-3 self-start px-4 py-3`}
+      className={`${superficie} flex w-full flex-col gap-3 p-4`}
     >
-      <div className="flex items-center gap-2">
-        <Avatar nombre={nombre} />
-        <h3 className="font-medium">{`${nombre} ${apellido}`}</h3>
-        <p className="text-tenue">{formatearPorcentaje(porcentajeBp)}</p>
+      <div className="flex items-center gap-2.5">
+        <Avatar nombre={nombre} mediano />
+        <h3 className="min-w-0 text-base leading-snug font-semibold wrap-anywhere">{`${nombre} ${apellido}`}</h3>
+        <p className="text-tenue tabular-nums">{formatearPorcentaje(porcentajeBp)}</p>
       </div>
-      <VistaDeSemana fechas={fechasDeLaSemana(hoy)} clases={clases} hoy={hoy} incrustada={rangoDeHoras(clases)} />
+      <ul aria-label="Clases" className="divide-y divide-borde border-y border-borde">
+        {datos.horarios.map((horario, indice) => (
+          <li key={indice} className="flex flex-wrap items-baseline justify-between gap-x-3 py-2">
+            <span className="min-w-0 font-medium wrap-anywhere">
+              {horario.nivel === undefined || horario.nivel === null ? horario.estilo : `${horario.estilo} ${horario.nivel}`}
+            </span>
+            <span className="text-tenue tabular-nums">{`${nombreDelDia(horario.diaSemana)}, ${horario.horaInicio} a ${horario.horaFin}`}</span>
+          </li>
+        ))}
+      </ul>
+      <div role="group" aria-label="Semana con las clases" tabIndex={0} className={`overflow-x-auto ${enfoque}`}>
+        <div className="min-w-[34rem]">
+          <VistaDeSemana fechas={fechasDeLaSemana(hoy)} clases={clases} hoy={hoy} incrustada={rangoDeHoras(clases)} />
+        </div>
+      </div>
       {creada === undefined && (
         <>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {CAMPOS_PERSONALES.map(({ campo, etiqueta }) => (
+          <div className="grid gap-2 md:grid-cols-2">
+            {CAMPOS_PERSONALES.map(({ campo, etiqueta, teclado }) => (
               <Campo key={campo} etiqueta={etiqueta} error={errores[campo]}>
                 {(id) => (
                   <Entrada
                     id={id}
+                    inputMode={teclado}
                     value={personales[campo]}
                     onChange={(evento) => setPersonales({ ...personales, [campo]: evento.target.value })}
                   />
@@ -89,7 +104,7 @@ export function TarjetaDeAltaDeProfesor({
       {darDeAlta.isError && <Aviso>{mensajeDeError(darDeAlta.error)}</Aviso>}
       {creada !== undefined ? (
         <div className="flex items-center gap-3">
-          <span className="font-medium text-green-800">Creado</span>
+          <Insignia tono="verde">Creado</Insignia>
           <Link to={creada.enlace} className={claseDeBoton('secundario')}>
             Ver ficha
           </Link>

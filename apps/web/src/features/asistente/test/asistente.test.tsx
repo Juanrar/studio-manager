@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { CONVERSACION_LARGA, type PropuestaDelAsistente } from '@studio/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -49,6 +49,36 @@ function respuestaDemorada(respuesta: () => Response) {
       return respuesta();
     },
   };
+}
+
+function medidasDelScroll(campo: HTMLElement) {
+  const caja = campo.closest<HTMLElement>('.overflow-auto')!;
+  Object.defineProperties(caja, {
+    scrollTop: { configurable: true, writable: true, value: 0 },
+    scrollHeight: { configurable: true, writable: true, value: 1000 },
+    clientHeight: { configurable: true, value: 400 },
+  });
+  return caja as HTMLElement & { scrollHeight: number };
+}
+
+function subirA(caja: HTMLElement, posicion: number) {
+  caja.scrollTop = posicion;
+  fireEvent.scroll(caja);
+}
+
+async function mandarConLaRespuestaDemorada() {
+  const { control, manejador } = respuestaDemorada(() =>
+    HttpResponse.json({ historial: [], texto: RESPUESTA, propuestas: [] }),
+  );
+  servidor.use(http.post('/api/asistente/mensajes', manejador));
+  conSesion(RECEPCION);
+  const { usuario } = renderizarEn('/asistente');
+  const campo = await screen.findByLabelText('Mensaje para el asistente');
+  const caja = medidasDelScroll(campo);
+  await usuario.type(campo, PREGUNTA);
+  await usuario.click(screen.getByRole('button', { name: 'Enviar' }));
+  await waitFor(() => expect(control.pedidos).toBe(1));
+  return { usuario, campo, caja, control };
 }
 
 async function irALaAgendaYVolver(usuario: ReturnType<typeof renderizarEn>['usuario'], enLaAgenda = () => {}) {
@@ -307,6 +337,54 @@ describe('/asistente', () => {
     expect(screen.queryByText(PREGUNTA)).not.toBeInTheDocument();
   });
 
+  it('si se está al final, la respuesta queda a la vista', async () => {
+    const { caja, control } = await mandarConLaRespuestaDemorada();
+    expect(caja.scrollTop).toBe(1000);
+
+    caja.scrollHeight = 1500;
+    control.responder();
+
+    await screen.findByText(RESPUESTA);
+    expect(caja.scrollTop).toBe(1500);
+  });
+
+  it('quien subió a leer no es arrastrado por la respuesta, y vuelve al final al mandar otro mensaje', async () => {
+    const { usuario, campo, caja, control } = await mandarConLaRespuestaDemorada();
+    subirA(caja, 100);
+
+    caja.scrollHeight = 1500;
+    control.responder();
+
+    await screen.findByText(RESPUESTA);
+    expect(caja.scrollTop).toBe(100);
+
+    await usuario.type(campo, 'Y el viernes?{Enter}');
+    expect(caja.scrollTop).toBe(1500);
+  });
+
+  it('con el foco en una tarjeta, una respuesta que llega no mueve la conversación', async () => {
+    const { control, manejador } = respuestaDemorada(() =>
+      HttpResponse.json({ historial: [], texto: RESPUESTA, propuestas: [] }),
+    );
+    asistenteQuePropone(ALTA);
+    conSesion(ADMIN);
+    const { usuario } = renderizarEn('/asistente');
+    const campo = await screen.findByLabelText('Mensaje para el asistente');
+    const caja = medidasDelScroll(campo);
+    await usuario.type(campo, 'Sumá a Lucía{Enter}');
+    await screen.findByText('Te propongo esto.');
+    servidor.use(http.post('/api/asistente/mensajes', manejador));
+    await usuario.type(campo, `${PREGUNTA}{Enter}`);
+    await waitFor(() => expect(control.pedidos).toBe(1));
+    await usuario.click(screen.getByLabelText('DNI'));
+
+    caja.scrollHeight = 1500;
+    control.responder();
+
+    await screen.findByText(RESPUESTA);
+    expect(caja.scrollTop).toBe(1000);
+  });
+
   it('mientras espera deshabilita Enviar y muestra "Pensando..."', async () => {
     let responder: () => void = () => {};
     servidor.use(
@@ -526,6 +604,18 @@ describe('/asistente', () => {
       expect(within(within(tarjeta).getByRole('group', { name: 'Martes 13' })).getByLabelText(nombreDeLaClase)).toBeInTheDocument();
       expect(within(within(tarjeta).getByRole('group', { name: 'Jueves 15' })).getByLabelText(nombreDeLaClase)).toBeInTheDocument();
       expect(within(tarjeta).getByText('Estos datos no pasan por el asistente.')).toBeInTheDocument();
+      const semana = within(tarjeta).getByRole('group', { name: 'Semana con las clases' });
+      expect(within(semana).getByRole('group', { name: 'Martes 13' })).toBeInTheDocument();
+    });
+
+    it('la tarjeta lista cada clase del alta en un renglón con el día y las horas', async () => {
+      await pedirElAlta();
+
+      const lista = within(screen.getByRole('group', { name: 'Propuesta del asistente' })).getByRole('list', { name: 'Clases' });
+      expect(within(lista).getAllByRole('listitem').map((renglon) => renglon.textContent)).toEqual([
+        'ContemporáneoMartes, 19:00 a 20:30',
+        'ContemporáneoJueves, 19:00 a 20:30',
+      ]);
     });
 
     it('Crear profesor manda el DNI escrito en la tarjeta a la API del estudio y no al asistente', async () => {
@@ -679,6 +769,22 @@ describe('/asistente', () => {
       expect(await within(tarjeta).findByText('Creada')).toBeInTheDocument();
       expect(within(tarjeta).queryByRole('button', { name: 'Crear' })).not.toBeInTheDocument();
       expect(control.pedidos).toBe(1);
+    });
+
+    it('el primer mensaje entra con fundido y los que ya estaban al volver no', async () => {
+      asistenteQueResponde([]);
+      conAgendaVacia();
+      conSesion(RECEPCION);
+      const { usuario } = renderizarEn('/asistente');
+      await usuario.type(await screen.findByLabelText('Mensaje para el asistente'), `${PREGUNTA}{Enter}`);
+      await screen.findByText(RESPUESTA);
+      const conFundido = () => screen.getByText(PREGUNTA).className.includes('aparecer');
+      expect(conFundido()).toBe(true);
+
+      await irALaAgendaYVolver(usuario);
+
+      expect(await screen.findByText(PREGUNTA)).toBeInTheDocument();
+      expect(conFundido()).toBe(false);
     });
 
     it('cerrar sesión borra la conversación', async () => {
