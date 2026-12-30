@@ -11,11 +11,11 @@ import {
   Insignia,
   Pagina,
   Vacio,
-  colorDeNombre,
   enfoque,
   superficie,
 } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
+import { colorDeEstilo } from '../../lib/colorDeEstilo.ts';
 import { fechaValida } from '../../lib/direccion.ts';
 import { formatearFechaLarga } from '../../lib/formato.ts';
 import { useAhora } from '../../lib/useAhora.ts';
@@ -125,7 +125,7 @@ function ClaseDeLista({ clase, hora }: { clase: Clase; hora: string | null }) {
       <span
         aria-hidden="true"
         className={`w-[3px] flex-none rounded-full ${cancelada ? 'bg-borde-fuerte' : ''}`}
-        style={cancelada ? undefined : { backgroundColor: colorDeNombre(clase.estilo) }}
+        style={cancelada ? undefined : { backgroundColor: colorDeEstilo(clase.estilo) }}
       />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5 wrap-anywhere">
         <span className={`text-[15px] font-semibold ${tachado}`}>{clase.estilo}</span>

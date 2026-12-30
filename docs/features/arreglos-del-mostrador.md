@@ -85,9 +85,9 @@ Cada tarea completa su parte de esta tabla.
 
 **Archivos:** `apps/web/src/lib/colorDeEstilo.ts` y su test; `features/agenda/AgendaPage.tsx`, `features/grilla/VistaDeSemana.tsx` y `features/grilla/VistaDelMes.tsx` cambian la función que llaman.
 
-- [ ] Tests en rojo por el motivo correcto.
-- [ ] Los 13 estilos del estudio (Bachata, Clásico, Contemporáneo, Dancehall, Folklore, Heels, Hip-Hop, Jazz, Reggaetón, Salsa, Stretching, Tango y Urbano) tienen colores distintos.
-- [ ] `pnpm --filter @studio/web test color agenda grilla` y `pnpm typecheck` pasan.
+- [x] Tests en rojo por el motivo correcto.
+- [x] Los 13 estilos del estudio (Bachata, Clásico, Contemporáneo, Dancehall, Folklore, Heels, Hip-Hop, Jazz, Reggaetón, Salsa, Stretching, Tango y Urbano) tienen colores distintos.
+- [x] `pnpm --filter @studio/web test color agenda grilla` y `pnpm typecheck` pasan.
 
 ## Verificación final
 
