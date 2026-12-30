@@ -49,6 +49,7 @@ Estado de cada feature de Studio Manager. Este archivo es la fuente de verdad de
 | 55 | [Límite de intentos de login](limite-de-intentos-de-login.md) | lista | 4, 47 |
 | 56 | [Diálogos que se cierran mientras guardan](dialogos-mientras-guardan.md) | lista | 51 |
 | 57 | [Diseño en todas las vistas](diseno-en-todas-las-vistas.md) | lista | 53, 54, 56 |
+| 59 | [Arreglos del mostrador y de acciones sin aviso](arreglos-del-mostrador.md) | en curso | 57 |
 
 ## Grilla semanal
 
