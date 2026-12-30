@@ -3,6 +3,7 @@ name: Verificación
 on:
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, closed]
   push:
     branches: [main]
 
@@ -15,6 +16,7 @@ concurrency:
 
 jobs:
   verificacion:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:

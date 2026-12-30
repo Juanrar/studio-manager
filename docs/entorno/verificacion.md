@@ -74,6 +74,13 @@ Subagentes:
 
 El workflow es `.github/workflows/verificacion.yml`. Corre en cada PR a `main` y en cada push a `main`: `pnpm typecheck`, `pnpm test` y `pnpm e2e`, en `ubuntu-latest`. El repositorio es público, así que los minutos de GitHub Actions no se cobran. Se mantiene así: un solo job, nada de `macos` ni `windows`, `timeout-minutes: 25` y `concurrency` con `cancel-in-progress`, que corta la corrida vieja cuando llega otro push a la misma rama.
 
+Qué corrida corta a cuál:
+
+- Dos merges seguidos a `main`: la del segundo corta la del primero. El segundo incluye al primero, así que se prueba lo que quedó en `main`.
+- Otro push a un PR: corta la anterior de ese PR.
+- Mergear o cerrar un PR: corta la de ese PR. Para eso el workflow escucha `closed`: esa corrida entra en el grupo de la rama, cancela lo que haya y no corre nada, por el `if` del job. Lo mergeado lo prueba la corrida de `main`.
+- Un PR nunca corta la corrida de otro PR ni la de `main`.
+
 - `pnpm/action-setup` toma la versión de pnpm de `packageManager` en el `package.json` de la raíz. Al fijarla, pnpm 12 agrega al `pnpm-lock.yaml` un bloque `packageManagerDependencies` con los binarios de pnpm de cada sistema. Es esperable y va en el mismo commit.
 - `pnpm test` usa Testcontainers, que en `ubuntu-latest` anda con el Docker del runner. `pnpm e2e` usa el Postgres de `docker compose` en el puerto 5433, el mismo de `.env.example`, que el workflow copia a `apps/api/.env`.
 - `playwright install --with-deps chromium` corre `apt-get` para las librerías y fuentes que le faltan al runner. Tarda unos 20 segundos, pero el 2026-12-22 el mirror `azure.archive.ubuntu.com` dejó la descarga colgada 21 minutos y el job se cortó por los 25 minutos. Por eso el paso tiene `timeout-minutes: 5`: si apt se cuelga, el job falla en ese paso y alcanza con "Re-run jobs".
