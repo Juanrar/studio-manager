@@ -48,11 +48,11 @@ Cada tarea completa su parte de esta tabla.
 
 **Archivos:** en `apps/web/src/features/agenda/`, `MostradorDeAsistencia.tsx`, `FichaParaAnotar.tsx`, `estadoParaAnotar.ts` y un componente nuevo para el alta. Tests: `test/clase.test.tsx` y `test/estado-para-anotar.test.ts`.
 
-- [ ] Tests en rojo por el motivo correcto.
-- [ ] El conteo usa el total de la API.
-- [ ] Los homónimos muestran su DNI o teléfono en el resultado y en la ficha.
-- [ ] El alta en el mostrador, que sigue en el cobro. Mientras guarda no se puede volver ni guardar dos veces.
-- [ ] `pnpm --filter @studio/web test agenda` y `pnpm typecheck` pasan.
+- [x] Tests en rojo por el motivo correcto.
+- [x] El conteo usa el total de la API.
+- [x] Los homónimos muestran su DNI o teléfono en el resultado y en la ficha.
+- [x] El alta en el mostrador, que sigue en el cobro. Mientras guarda no se puede volver ni guardar dos veces.
+- [x] `pnpm --filter @studio/web test agenda` y `pnpm typecheck` pasan.
 
 ## Tarea 2: deshacer al quitar una asistencia
 

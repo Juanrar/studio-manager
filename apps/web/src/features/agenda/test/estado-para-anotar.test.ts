@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PagoActual } from '@studio/shared';
 import { unAlumnoEnListado } from '../../../../test/datos.ts';
-import { detalleSinClases, tieneClases, textoDelEstado } from '../estadoParaAnotar.ts';
+import { datoDeHomonimo, detalleSinClases, tieneClases, textoDelEstado } from '../estadoParaAnotar.ts';
 
 function unPagoActual(datos: Partial<PagoActual> = {}): PagoActual {
   return { pack: 'Pack x8', cantidadClases: 8, clasesRestantes: 3, venceEl: '2026-03-31', ...datos };
@@ -43,6 +43,21 @@ describe('estado del pack para anotar', () => {
       'Usó su Clase suelta.',
       'Su Pack x8 venció el 28/02/2026.',
       'No compró ningún pack todavía.',
+    ]);
+  });
+
+  it('a quien comparte nombre y apellido, sin mirar tildes ni mayúsculas, lo distingue su DNI o su teléfono', () => {
+    const conDni = unAlumnoEnListado({ id: 1, nombre: 'José', apellido: 'Pérez', dni: '30111222', telefono: '11 4444-0000' });
+    const conTelefono = unAlumnoEnListado({ id: 2, nombre: 'JOSE', apellido: 'perez', dni: null, telefono: '11 5555-0000' });
+    const sinNada = unAlumnoEnListado({ id: 3, nombre: 'jose', apellido: 'PEREZ', dni: null, telefono: null });
+    const otroApellido = unAlumnoEnListado({ id: 4, nombre: 'José', apellido: 'Paz' });
+    const todos = [conDni, conTelefono, sinNada, otroApellido];
+
+    expect(todos.map((alumno) => datoDeHomonimo(alumno, todos))).toEqual([
+      'DNI 30111222',
+      '11 5555-0000',
+      'Sin DNI ni teléfono',
+      null,
     ]);
   });
 });

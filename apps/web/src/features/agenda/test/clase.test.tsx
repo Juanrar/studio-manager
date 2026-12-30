@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   SIN_CLASES_DISPONIBLES,
+  type Alumno,
   YA_TIENE_CLASES_DISPONIBLES,
   type AlumnoEnListado,
   type AsistenciaParaRecepcion,
@@ -13,7 +14,7 @@ import {
   type ProfesorParaRecepcion,
   type RegistrarAsistenciaInput,
 } from '@studio/shared';
-import { unAlumnoEnListado, unaAsistencia, unaClase, unListadoDeAlumnos, unPack } from '../../../../test/datos.ts';
+import { unAlumno, unAlumnoEnListado, unaAsistencia, unaClase, unListadoDeAlumnos, unPack } from '../../../../test/datos.ts';
 import { RECEPCION, conSesion, renderizarEn } from '../../../../test/render.tsx';
 import { servidor } from '../../../../test/servidor.ts';
 import { celdasDe } from '../../../../test/tabla.ts';
@@ -578,7 +579,7 @@ describe('/clases/:id', () => {
     expect(within(panel).queryByRole('list')).toBeNull();
   });
 
-  it('con más de 5 resultados, el mostrador muestra los primeros 5 y el estado de la búsqueda dice "5 alumnos encontrados."', async () => {
+  it('con más de 5 resultados, el mostrador muestra los primeros 5 y el estado de la búsqueda dice "5 de 6 alumnos. Seguí escribiendo para achicar la lista."', async () => {
     const { usuario } = claseDeHipHop([]);
     conAlumnosEnLaBusqueda(
       ['Ana', 'Bruno', 'Carla', 'Dante', 'Elena', 'Fabio'].map((nombre, indice) =>
@@ -596,7 +597,266 @@ describe('/clases/:id', () => {
         within(resultados).getByRole('button', { name: `Anotar a ${nombre} Paz` }),
       ]),
     );
-    expect(within(panel).getByRole('status')).toHaveTextContent(/^5 alumnos encontrados\.$/);
+    expect(within(panel).getByRole('status')).toHaveTextContent(/^5 de 6 alumnos\. Seguí escribiendo para achicar la lista\.$/);
+  });
+
+  it('el conteo usa el total de la API, aunque la página traiga menos alumnos', async () => {
+    const { usuario } = claseDeHipHop([]);
+    servidor.use(
+      http.get('/api/alumnos', () =>
+        HttpResponse.json(
+          unListadoDeAlumnos(
+            ['Ana', 'Bruno', 'Carla', 'Dante', 'Elena'].map((nombre, indice) =>
+              unAlumnoEnListado({ id: 20 + indice, nombre, apellido: 'Paz' }),
+            ),
+            { total: 7 },
+          ),
+        ),
+      ),
+    );
+    const panel = await panelParaAnotar();
+
+    await usuario.type(buscadorDe(panel), 'paz');
+    await within(panel).findByRole('list');
+
+    expect(within(panel).getByRole('status')).toHaveTextContent(
+      /^5 de 7 alumnos\. Seguí escribiendo para achicar la lista\.$/,
+    );
+  });
+
+  describe('dos alumnos con el mismo nombre', () => {
+    const CON_DNI = unAlumnoEnListado({ id: 30, nombre: 'Ana', apellido: 'Paz', dni: '30111222', ...CON_PACK_X8 });
+    const CON_TELEFONO = unAlumnoEnListado({ id: 31, nombre: 'Ana', apellido: 'Paz', dni: null, telefono: '11 6666-0000' });
+
+    it('cada resultado muestra su DNI o su teléfono, en la descripción y en el botón de la acción', async () => {
+      const { usuario } = claseDeHipHop([]);
+      conAlumnosEnLaBusqueda([CON_DNI, CON_TELEFONO, unAlumnoEnListado({ id: 32, nombre: 'Bruno', apellido: 'Paz' })]);
+      const panel = await panelParaAnotar();
+
+      await usuario.type(buscadorDe(panel), 'paz');
+      const resultados = await within(panel).findByRole('list');
+      const [primera, segunda, bruno] = within(resultados).getAllByRole('listitem');
+
+      expect(primera).toHaveTextContent(/^APaz, AnaDNI 30111222Pack x8 · quedan 3Anotar$/);
+      expect(within(primera!).getByRole('button', { name: 'Paz, Ana' })).toHaveAccessibleDescription(
+        'DNI 30111222 Pack x8 · quedan 3',
+      );
+      expect(within(primera!).getByRole('button', { name: 'Anotar a Ana Paz, DNI 30111222' })).toBeInTheDocument();
+      expect(within(segunda!).getByRole('button', { name: 'Paz, Ana' })).toHaveAccessibleDescription(
+        '11 6666-0000 Sin pack',
+      );
+      expect(within(segunda!).getByRole('button', { name: 'Cobrar a Ana Paz, 11 6666-0000' })).toBeInTheDocument();
+      expect(within(bruno!).getByRole('button', { name: 'Paz, Bruno' })).toHaveAccessibleDescription('Sin pack');
+      expect(within(bruno!).getByRole('button', { name: 'Cobrar a Bruno Paz' })).toBeInTheDocument();
+    });
+
+    it('la ficha donde se cobra muestra el dato, aunque el otro quede fuera de los 5 que se ven', async () => {
+      const { usuario } = claseDeHipHop([]);
+      conAlumnosEnLaBusqueda([
+        CON_TELEFONO,
+        ...['Bruno', 'Carla', 'Dante', 'Elena'].map((nombre, indice) =>
+          unAlumnoEnListado({ id: 40 + indice, nombre, apellido: 'Paz' }),
+        ),
+        CON_DNI,
+      ]);
+      const panel = await panelParaAnotar();
+
+      await usuario.type(buscadorDe(panel), 'paz');
+      await usuario.click(await within(panel).findByRole('button', { name: 'Cobrar a Ana Paz, 11 6666-0000' }));
+
+      const ficha = within(panel).getByRole('region', { name: 'Ana Paz' });
+      expect(within(ficha).getByText('11 6666-0000')).toBeInTheDocument();
+    });
+  });
+
+  describe('el alta en el mostrador', () => {
+    function sinNadieEnLaBusqueda() {
+      conAlumnosEnLaBusqueda([]);
+    }
+
+    function altaQueDevuelve(datos: Partial<Alumno>, respuesta: Promise<void> = Promise.resolve()) {
+      const cuerpos: unknown[] = [];
+      servidor.use(
+        http.post('/api/alumnos', async ({ request }) => {
+          cuerpos.push(await request.json());
+          await respuesta;
+          return HttpResponse.json(unAlumno(datos), { status: 201 });
+        }),
+      );
+      return cuerpos;
+    }
+
+    async function abrirElAlta(usuario: Usuario, buscado: string, boton: string) {
+      const panel = await panelParaAnotar();
+      await usuario.type(buscadorDe(panel), buscado);
+      await usuario.click(await within(panel).findByRole('button', { name: boton }));
+      return { panel, alta: within(panel).getByRole('form', { name: 'Nuevo alumno' }) };
+    }
+
+    const campo = (alta: HTMLElement, etiqueta: string) => within(alta).getByRole('textbox', { name: etiqueta });
+    const valoresDe = (alta: HTMLElement) =>
+      within(alta)
+        .getAllByRole('textbox')
+        .map((entrada) => [(entrada as HTMLInputElement).labels![0]!.textContent, (entrada as HTMLInputElement).value]);
+
+    it('"Crear a Zulema" abre el alta con el nombre, y después de crear sigue en el cobro', async () => {
+      const cobros: unknown[] = [];
+      servidor.use(
+        http.post('/api/clases/50/asistencias', async ({ request }) => {
+          cobros.push(await request.json());
+          return HttpResponse.json(
+            unaAsistenciaRegistrada({
+              alumno: { id: 77, nombre: 'Zulema', apellido: 'Ríos' },
+              cobro: { monto: 1500, medio: 'efectivo' },
+            }),
+            { status: 201 },
+          );
+        }),
+      );
+      const { usuario } = claseDeHipHop([]);
+      sinNadieEnLaBusqueda();
+      const altas = altaQueDevuelve({ id: 77, nombre: 'Zulema', apellido: 'Ríos', dni: null, telefono: null });
+
+      const { panel, alta } = await abrirElAlta(usuario, 'Zulema', 'Crear a Zulema');
+
+      expect(valoresDe(alta)).toEqual([
+        ['Nombre', 'Zulema'],
+        ['Apellido', ''],
+        ['Teléfono', ''],
+      ]);
+      expect(campo(alta, 'Apellido')).toHaveFocus();
+      expect(textosDeLosBotones(alta)).toEqual(['Crear y seguir al cobro', 'Cancelar']);
+
+      await usuario.type(campo(alta, 'Apellido'), 'Ríos');
+      await usuario.click(within(alta).getByRole('button', { name: 'Crear y seguir al cobro' }));
+
+      const ficha = await within(panel).findByRole('region', { name: 'Zulema Ríos' });
+      expect(altas).toEqual([{ nombre: 'Zulema', apellido: 'Ríos', telefono: null }]);
+      expect(within(ficha).getByRole('heading', { level: 3, name: 'Zulema Ríos' })).toHaveFocus();
+      expect(within(ficha).getByText('No compró ningún pack todavía.')).toBeInTheDocument();
+      await usuario.click(await within(ficha).findByRole('button', { name: 'Cobrar $1.500 y anotar' }));
+
+      expect(await within(panel).findByRole('status')).toHaveTextContent(/^Se anotó a Zulema Ríos$/);
+      expect(cobros).toEqual([{ alumnoId: 77, cobrar: { packId: 1, medio: 'efectivo' } }]);
+    });
+
+    it('la primera palabra va a nombre y el resto a apellido, y el foco va al teléfono', async () => {
+      const { usuario } = claseDeHipHop([]);
+      sinNadieEnLaBusqueda();
+
+      const { alta } = await abrirElAlta(usuario, 'Zulema de la Fuente', 'Crear a Zulema de la Fuente');
+
+      expect(valoresDe(alta)).toEqual([
+        ['Nombre', 'Zulema'],
+        ['Apellido', 'de la Fuente'],
+        ['Teléfono', ''],
+      ]);
+      expect(campo(alta, 'Teléfono')).toHaveFocus();
+    });
+
+    it('si se buscaron números, van a DNI, que se muestra, y el foco va a nombre', async () => {
+      const { usuario } = claseDeHipHop([]);
+      sinNadieEnLaBusqueda();
+      const altas = altaQueDevuelve({ id: 78, nombre: 'Zulema', apellido: 'Ríos', dni: '30111222' });
+
+      const { panel, alta } = await abrirElAlta(usuario, '30111222', 'Crear un alumno con DNI 30111222');
+
+      expect(valoresDe(alta)).toEqual([
+        ['Nombre', ''],
+        ['Apellido', ''],
+        ['DNI', '30111222'],
+        ['Teléfono', ''],
+      ]);
+      expect(campo(alta, 'Nombre')).toHaveFocus();
+      await usuario.type(campo(alta, 'Nombre'), 'Zulema');
+      await usuario.type(campo(alta, 'Apellido'), 'Ríos');
+      await usuario.type(campo(alta, 'Teléfono'), '11 7777-0000{Enter}');
+
+      await within(panel).findByRole('region', { name: 'Zulema Ríos' });
+      expect(altas).toEqual([{ nombre: 'Zulema', apellido: 'Ríos', dni: '30111222', telefono: '11 7777-0000' }]);
+    });
+
+    it('sin apellido no crea nada y lo dice en el campo', async () => {
+      const { usuario } = claseDeHipHop([]);
+      sinNadieEnLaBusqueda();
+      const altas = altaQueDevuelve({});
+
+      const { alta } = await abrirElAlta(usuario, 'Zulema', 'Crear a Zulema');
+      await usuario.click(within(alta).getByRole('button', { name: 'Crear y seguir al cobro' }));
+
+      expect(await within(alta).findByText('Es obligatorio')).toBeInTheDocument();
+      expect(altas).toEqual([]);
+    });
+
+    it('"Cancelar" vuelve al buscador con el texto y el foco', async () => {
+      const { usuario } = claseDeHipHop([]);
+      sinNadieEnLaBusqueda();
+
+      const { panel, alta } = await abrirElAlta(usuario, 'Zulema', 'Crear a Zulema');
+      await usuario.click(within(alta).getByRole('button', { name: 'Cancelar' }));
+
+      expect(within(panel).queryByRole('form', { name: 'Nuevo alumno' })).toBeNull();
+      expect(buscadorDe(panel)).toHaveValue('Zulema');
+      expect(buscadorDe(panel)).toHaveFocus();
+      expect(within(panel).getByRole('button', { name: 'Crear a Zulema' })).toBeInTheDocument();
+    });
+
+    it('mientras guarda no se puede volver ni guardar dos veces', async () => {
+      let soltar = () => {};
+      const respuesta = new Promise<void>((resolver) => {
+        soltar = resolver;
+      });
+      const { usuario } = claseDeHipHop([]);
+      sinNadieEnLaBusqueda();
+      const altas = altaQueDevuelve({ id: 77, nombre: 'Zulema', apellido: 'Ríos' }, respuesta);
+
+      const { panel, alta } = await abrirElAlta(usuario, 'Zulema Ríos', 'Crear a Zulema Ríos');
+      await usuario.click(within(alta).getByRole('button', { name: 'Crear y seguir al cobro' }));
+
+      await waitFor(() => expect(within(alta).getByRole('button', { name: 'Cancelar' })).toBeDisabled());
+      expect(within(alta).getByRole('button', { name: 'Crear y seguir al cobro' })).toBeDisabled();
+      await usuario.type(campo(alta, 'Teléfono'), '{Enter}');
+      soltar();
+
+      await within(panel).findByRole('region', { name: 'Zulema Ríos' });
+      expect(altas).toEqual([{ nombre: 'Zulema', apellido: 'Ríos', telefono: null }]);
+    });
+
+    it('un error de la API se ve en el alta, que queda abierta', async () => {
+      const { usuario } = claseDeHipHop([]);
+      sinNadieEnLaBusqueda();
+      servidor.use(
+        http.post('/api/alumnos', () => HttpResponse.json({ error: 'Ya hay un alumno con ese DNI' }, { status: 409 })),
+      );
+
+      const { alta } = await abrirElAlta(usuario, 'Zulema Ríos', 'Crear a Zulema Ríos');
+      await usuario.click(within(alta).getByRole('button', { name: 'Crear y seguir al cobro' }));
+
+      expect(await within(alta).findByRole('alert')).toHaveTextContent(/^Ya hay un alumno con ese DNI$/);
+      expect(within(alta).getByRole('button', { name: 'Crear y seguir al cobro' })).toBeEnabled();
+    });
+
+    it('mientras se busca no se ofrece crear', async () => {
+      let soltar = () => {};
+      const respuesta = new Promise<void>((resolver) => {
+        soltar = resolver;
+      });
+      const { usuario } = claseDeHipHop([]);
+      servidor.use(
+        http.get('/api/alumnos', async () => {
+          await respuesta;
+          return HttpResponse.json(unListadoDeAlumnos([]));
+        }),
+      );
+      const panel = await panelParaAnotar();
+
+      await usuario.type(buscadorDe(panel), 'Zulema');
+      expect(within(panel).getByRole('status')).toHaveTextContent(/^Buscando…$/);
+      expect(within(panel).queryAllByRole('button')).toEqual([]);
+      soltar();
+
+      expect(await within(panel).findByRole('button', { name: 'Crear a Zulema' })).toBeInTheDocument();
+    });
   });
 
   describe('mientras la lista no corresponde a lo escrito', () => {

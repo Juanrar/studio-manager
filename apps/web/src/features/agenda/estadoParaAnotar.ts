@@ -1,6 +1,18 @@
 import type { AlumnoEnListado } from '@studio/shared';
 import { formatearFecha } from '../../lib/formato.ts';
 
+const sinTildesNiMayusculas = (texto: string) => texto.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+
+const nombreComparable = (alumno: AlumnoEnListado) => sinTildesNiMayusculas(`${alumno.apellido}, ${alumno.nombre}`);
+
+export function datoDeHomonimo(alumno: AlumnoEnListado, alumnos: AlumnoEnListado[]): string | null {
+  const nombre = nombreComparable(alumno);
+  const tieneHomonimo = alumnos.some((otro) => otro.id !== alumno.id && nombreComparable(otro) === nombre);
+  if (!tieneHomonimo) return null;
+  if (alumno.dni !== null) return `DNI ${alumno.dni}`;
+  return alumno.telefono ?? 'Sin DNI ni teléfono';
+}
+
 export function tieneClases(alumno: AlumnoEnListado): boolean {
   const vigente = alumno.estadoPack === 'vigente' || alumno.estadoPack === 'por_vencer';
   return vigente && (alumno.pagoActual?.clasesRestantes ?? 0) > 0;
