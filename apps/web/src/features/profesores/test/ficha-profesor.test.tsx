@@ -277,11 +277,35 @@ describe('/profesores/:id', () => {
     expect(pedidos).toEqual([]);
   });
 
-  it('dar de baja una clase manda PATCH con solo activa: false y la clase deja de verse', async () => {
+  it('dar de baja una clase pide confirmar, y "Cancelar" no manda nada y devuelve el foco', async () => {
+    const { usuario, pedidos } = fichaDeErik([SALSA_DEL_LUNES]);
+    await screen.findByRole('region', { name: 'Lunes' });
+    const boton = within(filasDe('Lunes')[0]!).getByRole('button', { name: 'Dar de baja la clase' });
+
+    await usuario.click(boton);
+
+    const dialogo = screen.getByRole('dialog', { name: 'Dar de baja la clase' });
+    expect([...dialogo.querySelectorAll('p')].map((parrafo) => parrafo.textContent)).toEqual([
+      'Salsa de los lunes de 18:00 a 19:30, con Erik Zapata. Se borran sus clases desde hoy en adelante. Las que ya se dieron no cambian.',
+    ]);
+    expect(filasDe('Lunes')).toHaveLength(1);
+    expect(dialogo.closest('.group')).toBeNull();
+
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Cancelar' }));
+
+    expect(screen.queryByRole('dialog', { name: 'Dar de baja la clase' })).toBeNull();
+    expect(boton).toHaveFocus();
+    expect(pedidos).toEqual([]);
+  });
+
+  it('confirmar la baja de una clase manda PATCH con solo activa: false y la clase deja de verse', async () => {
     const { usuario, pedidos } = fichaDeErik([SALSA_DEL_LUNES, BACHATA_DEL_LUNES]);
     await screen.findByRole('region', { name: 'Lunes' });
 
     await usuario.click(within(filasDe('Lunes')[0]!).getByRole('button', { name: 'Dar de baja la clase' }));
+    await usuario.click(
+      within(screen.getByRole('dialog', { name: 'Dar de baja la clase' })).getByRole('button', { name: 'Dar de baja' }),
+    );
 
     await waitFor(() => expect(clasesDe('Lunes')).toEqual([['19:30 – 21:00', '1 h 30 min', 'Bachata', 'Inicial']]));
     expect(pedidos).toEqual([['PATCH', '/api/horarios/1', { activo: false }]]);

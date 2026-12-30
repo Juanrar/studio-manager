@@ -76,10 +76,10 @@ Cada tarea completa su parte de esta tabla.
 
 **Archivos:** `features/horarios/HorariosPage.tsx` y un componente nuevo en esa carpeta, `features/profesores/FilaDeHorario.tsx`, `features/liquidaciones/Liquidar.tsx`. Tests: los de esas carpetas.
 
-- [ ] Tests en rojo por el motivo correcto.
-- [ ] La baja se confirma en las dos pantallas con el mismo diálogo.
-- [ ] "Cerrar liquidación" deshabilitado, con el día desde el que se puede.
-- [ ] `pnpm --filter @studio/web test horarios profesor liquid` y `pnpm typecheck` pasan.
+- [x] Tests en rojo por el motivo correcto.
+- [x] La baja se confirma en las dos pantallas con el mismo diálogo.
+- [x] "Cerrar liquidación" deshabilitado, con el día desde el que se puede.
+- [x] `pnpm --filter @studio/web test horarios profesor liquid` y `pnpm typecheck` pasan.
 
 ## Tarea 5: un color por estilo
 
