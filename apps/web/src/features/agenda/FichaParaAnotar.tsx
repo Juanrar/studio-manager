@@ -20,6 +20,7 @@ const estiloBotonGrande = 'h-12 w-full justify-center text-base';
 
 export function FichaParaAnotar({
   alumno,
+  dato,
   fechaSinClases,
   fechaConClasesNuevas,
   pendiente,
@@ -28,6 +29,7 @@ export function FichaParaAnotar({
   alCobrar,
 }: {
   alumno: AlumnoEnListado;
+  dato: string | null;
   fechaSinClases: string | null;
   fechaConClasesNuevas: string | null;
   pendiente: boolean;
@@ -61,6 +63,7 @@ export function FichaParaAnotar({
           >
             {alumno.nombre} {alumno.apellido}
           </h3>
+          {dato !== null && <span className="max-w-full text-tenue wrap-anywhere">{dato}</span>}
           <button
             type="button"
             disabled={pendiente}

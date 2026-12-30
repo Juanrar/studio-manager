@@ -116,20 +116,40 @@ describe('/horarios', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('si "Dar de baja" falla, el aviso aparece arriba de la tabla', async () => {
+  it('si "Reactivar" falla, el aviso aparece arriba de la tabla', async () => {
     conSesion(ADMIN);
     servidor.use(
-      http.get('/api/horarios', () => HttpResponse.json({ items: [unHorario({ id: 1, estilo: 'Salsa' })] })),
+      http.get('/api/horarios', () => HttpResponse.json({ items: [unHorario({ id: 1, estilo: 'Salsa', activo: false })] })),
       http.patch('/api/horarios/1', () => HttpResponse.json({ error: 'No existe el horario 1' }, { status: 404 })),
     );
     const { usuario } = renderizarEn('/horarios');
     const fila = await screen.findByRole('row', { name: /Salsa/ });
 
-    await usuario.click(within(fila).getByRole('button', { name: 'Dar de baja' }));
+    await usuario.click(within(fila).getByRole('button', { name: 'Reactivar' }));
 
     const aviso = await screen.findByRole('alert');
     expect(screen.getAllByRole('alert').map((cada) => cada.textContent)).toEqual(['No existe el horario 1']);
     expect(aviso.compareDocumentPosition(screen.getByRole('table'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it('un error de "Reactivar" no queda a la vista al dar de baja otra clase', async () => {
+    conSesion(ADMIN);
+    servidor.use(
+      http.get('/api/horarios', () =>
+        HttpResponse.json({
+          items: [unHorario({ id: 1, estilo: 'Salsa', activo: false }), unHorario({ id: 2, estilo: 'Tango' })],
+        }),
+      ),
+      http.patch('/api/horarios/1', () => HttpResponse.json({ error: 'No existe el horario 1' }, { status: 404 })),
+    );
+    const { usuario } = renderizarEn('/horarios');
+    await usuario.click(await screen.findByRole('button', { name: 'Reactivar' }));
+    await screen.findByText('No existe el horario 1');
+
+    await usuario.click(screen.getByRole('button', { name: 'Dar de baja' }));
+
+    await screen.findByRole('dialog', { name: 'Dar de baja la clase' });
+    expect(screen.queryByText('No existe el horario 1')).toBeNull();
   });
 
   it('al abrir "Editar" antes de que lleguen los profesores, muestra al titular cuando llegan y Guardar lo conserva', async () => {
@@ -329,5 +349,124 @@ describe('/horarios, diálogos', () => {
 
     await screen.findByRole('row', { name: /Salsa caleña/ });
     expect(screen.getByRole('dialog', { name: 'Editar clase' })).toBe(dialogo);
+  });
+});
+
+describe('/horarios, baja de una clase', () => {
+  const SALSA = unHorario({ id: 1, estilo: 'Salsa', horaInicio: '19:00', horaFin: '20:30', profesor: { id: 3, nombre: 'Bruno', apellido: 'Sosa' } });
+
+  function conHorarios(iniciales: Horario[]) {
+    conSesion(ADMIN);
+    let horarios = iniciales;
+    const pedidos: unknown[] = [];
+    servidor.use(
+      http.get('/api/horarios', () => HttpResponse.json({ items: horarios.filter((horario) => horario.activo) })),
+      http.patch('/api/horarios/:id', async ({ request, params }) => {
+        const cuerpo = (await request.json()) as { activo: boolean };
+        pedidos.push([`/api/horarios/${String(params['id'])}`, cuerpo]);
+        horarios = horarios.map((horario) => (horario.id === Number(params['id']) ? { ...horario, ...cuerpo } : horario));
+        return HttpResponse.json(horarios.find((horario) => horario.id === Number(params['id'])));
+      }),
+    );
+    return { ...renderizarEn('/horarios'), pedidos };
+  }
+
+  const botonDeBaja = async () =>
+    within(await screen.findByRole('row', { name: /Salsa/ })).getByRole('button', { name: 'Dar de baja' });
+  const elDialogo = () => screen.getByRole('dialog', { name: 'Dar de baja la clase' });
+
+  it('"Dar de baja" dice qué clase es y qué pasa, y "Cancelar" no manda nada y devuelve el foco', async () => {
+    const { usuario, pedidos } = conHorarios([SALSA]);
+    const boton = await botonDeBaja();
+
+    await usuario.click(boton);
+
+    expect([...elDialogo().querySelectorAll('p')].map((parrafo) => parrafo.textContent)).toEqual([
+      'Salsa de los lunes de 19:00 a 20:30, con Bruno Sosa. Se borran sus clases desde hoy en adelante. Las que ya se dieron no cambian.',
+    ]);
+    expect(within(elDialogo()).getAllByRole('button').map((cada) => cada.textContent)).toEqual(['Cancelar', 'Dar de baja']);
+    expect(pedidos).toEqual([]);
+
+    await usuario.click(within(elDialogo()).getByRole('button', { name: 'Cancelar' }));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(boton).toHaveFocus();
+    expect(pedidos).toEqual([]);
+  });
+
+  it('confirmar manda activo: false, cierra el diálogo y saca la clase de la lista', async () => {
+    const { usuario, pedidos } = conHorarios([SALSA]);
+    await usuario.click(await botonDeBaja());
+
+    await usuario.click(within(elDialogo()).getByRole('button', { name: 'Dar de baja' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(await screen.findByText('Todavía no hay clases en el horario.')).toBeInTheDocument();
+    expect(pedidos).toEqual([['/api/horarios/1', { activo: false }]]);
+  });
+
+  it.each([
+    [6, 'sábados'],
+    [7, 'domingos'],
+  ])('el día %i se nombra en plural', async (diaSemana, plural) => {
+    const { usuario } = conHorarios([{ ...SALSA, diaSemana }]);
+
+    await usuario.click(await botonDeBaja());
+
+    expect(elDialogo().querySelector('p')?.textContent).toBe(
+      `Salsa de los ${plural} de 19:00 a 20:30, con Bruno Sosa. Se borran sus clases desde hoy en adelante. Las que ya se dieron no cambian.`,
+    );
+  });
+
+  it('mientras guarda no se cierra, y si la API la rechaza muestra el error y sigue abierto', async () => {
+    const { usuario } = conHorarios([SALSA]);
+    let responder = () => {};
+    const respuesta = new Promise<void>((resolver) => {
+      responder = resolver;
+    });
+    const rechazo = 'El horario de Salsa tiene alumnos anotados el 2027-01-04. Quitalos antes de darlo de baja';
+    servidor.use(
+      http.patch('/api/horarios/1', async () => {
+        await respuesta;
+        return HttpResponse.json({ error: rechazo }, { status: 422 });
+      }),
+    );
+    await usuario.click(await botonDeBaja());
+    const dialogo = elDialogo();
+
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Dar de baja' }));
+
+    await waitFor(() => expect(within(dialogo).getByRole('button', { name: 'Cancelar' })).toBeDisabled());
+    expect(within(dialogo).getByRole('button', { name: 'Dar de baja' })).toBeDisabled();
+    await usuario.click(dialogo.parentElement!);
+    expect(elDialogo()).toBe(dialogo);
+
+    responder();
+
+    await within(dialogo).findByRole('alert');
+    expect(screen.getAllByRole('alert').map((aviso) => aviso.textContent)).toEqual([rechazo]);
+    expect(elDialogo()).toBe(dialogo);
+
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('"Reactivar" sigue siendo un clic', async () => {
+    conSesion(ADMIN);
+    const cuerpos: unknown[] = [];
+    servidor.use(
+      http.get('/api/horarios', () => HttpResponse.json({ items: [{ ...SALSA, activo: false }] })),
+      http.patch('/api/horarios/1', async ({ request }) => {
+        cuerpos.push(await request.json());
+        return HttpResponse.json(SALSA);
+      }),
+    );
+    const { usuario } = renderizarEn('/horarios');
+    const fila = await screen.findByRole('row', { name: /Salsa/ });
+
+    await usuario.click(within(fila).getByRole('button', { name: 'Reactivar' }));
+
+    await waitFor(() => expect(cuerpos).toEqual([{ activo: true }]));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

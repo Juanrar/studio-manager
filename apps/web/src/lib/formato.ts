@@ -70,6 +70,11 @@ export function formatearDiaYMes(fecha: string): string {
   return `${dia} ${MESES_CORTOS[mes - 1]}`;
 }
 
+export function formatearDiaCompleto(fecha: string): string {
+  const [anio, mes, dia] = fecha.split('-').map(Number) as [number, number, number];
+  return `${dia} de ${MESES[mes - 1]} de ${anio}`;
+}
+
 export function formatearFechaCorta(fecha: string, hoy: string): string {
   const anio = fecha.slice(0, 4);
   return anio === hoy.slice(0, 4) ? formatearDiaYMes(fecha) : `${formatearDiaYMes(fecha)} ${anio}`;

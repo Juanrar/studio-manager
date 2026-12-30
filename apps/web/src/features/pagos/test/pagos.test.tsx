@@ -3,11 +3,11 @@ import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import type { Pago } from '@studio/shared';
 import { unaFichaDeAlumno, unAlumnoEnListado, unListadoDeAlumnos, unPack, unPago, unResumenDeAlumno } from '../../../../test/datos.ts';
-import { RECEPCION, conSesion, renderizarEn } from '../../../../test/render.tsx';
+import { ADMIN, RECEPCION, conSesion, renderizarEn } from '../../../../test/render.tsx';
 import { servidor } from '../../../../test/servidor.ts';
 
-function fichaDeMartina(pagos: Pago[] = []) {
-  conSesion(RECEPCION);
+function fichaDeMartina(pagos: Pago[] = [], sesion = RECEPCION) {
+  conSesion(sesion);
   servidor.use(
     http.get('/api/alumnos', () =>
       HttpResponse.json(unListadoDeAlumnos([unAlumnoEnListado({ id: 10, nombre: 'Martina', apellido: 'García' })])),
@@ -29,6 +29,19 @@ async function registrarUnPago(usuario: ReturnType<typeof renderizarEn>['usuario
   await usuario.click(within(dialogo).getByRole('button', { name: 'Registrar' }));
   return dialogo;
 }
+
+async function losPagosDe(ficha: HTMLElement, usuario: ReturnType<typeof renderizarEn>['usuario']) {
+  await usuario.click(within(ficha).getByRole('tab', { name: 'Pagos' }));
+  await within(ficha).findByRole('row', { name: /Pack x8/ });
+}
+
+const botonDeVencimiento = (ficha: HTMLElement, fila: RegExp) =>
+  within(within(ficha).getByRole('row', { name: fila })).getByRole('button', { name: 'Cambiar vencimiento' });
+
+const botonesDe = (ficha: HTMLElement, fila: RegExp) =>
+  within(within(ficha).getByRole('row', { name: fila }))
+    .queryAllByRole('button')
+    .map((boton) => boton.textContent);
 
 describe('pagos del alumno', () => {
   it('mientras registra un pago, el diálogo no se cierra con Escape, el fondo ni "Cancelar", y la ficha tampoco', async () => {
@@ -214,5 +227,150 @@ describe('pagos del alumno', () => {
     responder();
 
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Registrar pago' })).toBeNull());
+  });
+
+  it('el administrador cambia el vencimiento desde un diálogo que arranca con la fecha actual', async () => {
+    const pagos = [unPago({ id: 101 })];
+    const cuerpos: unknown[] = [];
+    let pedidosDelResumen = 0;
+    const { usuario } = fichaDeMartina(pagos, ADMIN);
+    servidor.use(
+      http.get('/api/alumnos/10/resumen', () => {
+        pedidosDelResumen += 1;
+        return HttpResponse.json(unResumenDeAlumno());
+      }),
+      http.patch('/api/pagos/101/vencimiento', async ({ request }) => {
+        cuerpos.push(await request.json());
+        pagos[0] = unPago({ id: 101, venceEl: '2026-05-15' });
+        return HttpResponse.json(pagos[0]);
+      }),
+    );
+    const ficha = await laFicha();
+    await losPagosDe(ficha, usuario);
+    const pedidosAntes = pedidosDelResumen;
+
+    await usuario.click(botonDeVencimiento(ficha, /Pack x8/));
+
+    const dialogo = screen.getByRole('dialog', { name: 'Cambiar vencimiento' });
+    expect(dialogo).toHaveTextContent('Pack x8 del 10/03/2026 por $9.600. Hoy vence el 10/04/2026.');
+    const campo = within(dialogo).getByLabelText('Nuevo vencimiento');
+    const guardar = within(dialogo).getByRole('button', { name: 'Guardar' });
+    expect(campo).toHaveAttribute('type', 'date');
+    expect(campo).toHaveValue('2026-04-10');
+    expect(guardar).toBeDisabled();
+    await usuario.clear(campo);
+    expect(guardar).toBeDisabled();
+    await usuario.type(campo, '2026-05-15');
+
+    await usuario.click(guardar);
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Cambiar vencimiento' })).toBeNull());
+    expect(await within(ficha).findByRole('cell', { name: '15/05/2026' })).toBeInTheDocument();
+    expect(cuerpos).toEqual([{ venceEl: '2026-05-15' }]);
+    await waitFor(() => expect(pedidosDelResumen).toBeGreaterThan(pedidosAntes));
+  });
+
+  it('recepción no puede cambiar el vencimiento', async () => {
+    const { usuario } = fichaDeMartina([unPago()]);
+    const ficha = await laFicha();
+    await losPagosDe(ficha, usuario);
+
+    expect(botonesDe(ficha, /Pack x8/)).toEqual(['Anular']);
+  });
+
+  it('un pago anulado no ofrece cambiar el vencimiento', async () => {
+    const { usuario } = fichaDeMartina(
+      [unPago({ id: 100 }), unPago({ id: 101, pack: { id: 2, nombre: 'Pack x4' }, anulado: true })],
+      ADMIN,
+    );
+    const ficha = await laFicha();
+    await losPagosDe(ficha, usuario);
+
+    expect(botonesDe(ficha, /Pack x8/)).toEqual(['Cambiar vencimiento', 'Anular']);
+    expect(botonesDe(ficha, /Pack x4/)).toEqual([]);
+  });
+
+  it('si la API rechaza el vencimiento, el diálogo muestra el motivo y sigue abierto', async () => {
+    servidor.use(
+      http.patch('/api/pagos/100/vencimiento', () =>
+        HttpResponse.json({ error: 'El vencimiento tiene que ser posterior a la compra (2026-03-10)' }, { status: 422 }),
+      ),
+    );
+    const { usuario } = fichaDeMartina([unPago()], ADMIN);
+    const ficha = await laFicha();
+    await losPagosDe(ficha, usuario);
+    await usuario.click(botonDeVencimiento(ficha, /Pack x8/));
+    const dialogo = screen.getByRole('dialog', { name: 'Cambiar vencimiento' });
+    await usuario.clear(within(dialogo).getByLabelText('Nuevo vencimiento'));
+    await usuario.type(within(dialogo).getByLabelText('Nuevo vencimiento'), '2026-03-01');
+
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Guardar' }));
+
+    expect(await within(dialogo).findByRole('alert')).toHaveTextContent(
+      /^El vencimiento tiene que ser posterior a la compra \(2026-03-10\)$/,
+    );
+    expect(screen.getByRole('dialog', { name: 'Cambiar vencimiento' })).toBe(dialogo);
+  });
+
+  it('un vencimiento con el año fuera de rango se avisa en el campo y no se manda', async () => {
+    const { usuario } = fichaDeMartina([unPago()], ADMIN);
+    const mandados: unknown[] = [];
+    servidor.use(
+      http.patch('/api/pagos/:id/vencimiento', async ({ request }) => {
+        mandados.push(await request.json());
+        return HttpResponse.json(unPago());
+      }),
+    );
+    const ficha = await laFicha();
+    await losPagosDe(ficha, usuario);
+    await usuario.click(botonDeVencimiento(ficha, /Pack x8/));
+    const dialogo = screen.getByRole('dialog', { name: 'Cambiar vencimiento' });
+    await usuario.clear(within(dialogo).getByLabelText('Nuevo vencimiento'));
+    await usuario.type(within(dialogo).getByLabelText('Nuevo vencimiento'), '0202-05-15');
+
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Guardar' }));
+
+    expect(within(dialogo).getByText('El año tiene que estar entre 1900 y 2200')).toBeInTheDocument();
+    expect(mandados).toEqual([]);
+    expect(screen.getByRole('dialog', { name: 'Cambiar vencimiento' })).toBe(dialogo);
+  });
+
+  it('mientras guarda el vencimiento el diálogo no se cierra, y el de otro pago arranca con su fecha y queda abierto', async () => {
+    let responder = () => {};
+    const respuesta = new Promise<void>((resolver) => {
+      responder = resolver;
+    });
+    const pagos = [unPago({ id: 101 }), unPago({ id: 102, pack: { id: 4, nombre: 'Pack x4' }, venceEl: '2026-04-20' })];
+    servidor.use(
+      http.patch('/api/pagos/101/vencimiento', async () => {
+        await respuesta;
+        pagos[0] = unPago({ id: 101, venceEl: '2026-05-15' });
+        return HttpResponse.json(pagos[0]);
+      }),
+    );
+    const { usuario } = fichaDeMartina(pagos, ADMIN);
+    const ficha = await laFicha();
+    await losPagosDe(ficha, usuario);
+    await usuario.click(botonDeVencimiento(ficha, /Pack x8/));
+    const primero = screen.getByRole('dialog', { name: 'Cambiar vencimiento' });
+    await usuario.clear(within(primero).getByLabelText('Nuevo vencimiento'));
+    await usuario.type(within(primero).getByLabelText('Nuevo vencimiento'), '2026-05-15');
+
+    await usuario.click(within(primero).getByRole('button', { name: 'Guardar' }));
+
+    await waitFor(() => expect(within(primero).getByRole('button', { name: 'Cancelar' })).toBeDisabled());
+    expect(within(primero).getByRole('button', { name: 'Guardar' })).toBeDisabled();
+    await usuario.keyboard('{Escape}');
+    await usuario.click(primero.parentElement!);
+    expect(screen.getByRole('dialog', { name: 'Cambiar vencimiento' })).toBe(primero);
+
+    await usuario.click(botonDeVencimiento(ficha, /Pack x4/));
+    const otro = screen.getByRole('dialog', { name: 'Cambiar vencimiento' });
+    expect(within(otro).getByLabelText('Nuevo vencimiento')).toHaveValue('2026-04-20');
+
+    responder();
+
+    await within(ficha).findByRole('cell', { name: '15/05/2026' });
+    expect(screen.getByRole('dialog', { name: 'Cambiar vencimiento' })).toBe(otro);
   });
 });

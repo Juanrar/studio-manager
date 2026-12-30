@@ -1,9 +1,10 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router';
-import type { EstadoClase } from '@studio/shared';
+import type { AsistenciaParaRecepcion, EstadoClase } from '@studio/shared';
 import {
   Avatar,
   Aviso,
+  AvisoDeCambio,
   Boton,
   Cargando,
   Celda,
@@ -14,10 +15,11 @@ import {
   Tabla,
   Vacio,
   enfoque,
+  type ContenidoDelAviso,
 } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
 import { formatearFechaLarga } from '../../lib/formato.ts';
-import { useAsistencias, useDetalleDeClase, useQuitarAsistencia } from './api.ts';
+import { useAsistencias, useDetalleDeClase, useQuitarAsistencia, useRegistrarAsistencia } from './api.ts';
 import { EditarClase, ProfesorDeLaClase } from './EditarClase.tsx';
 import { MostradorDeAsistencia } from './MostradorDeAsistencia.tsx';
 
@@ -63,7 +65,7 @@ export function ClasePage() {
       <div className={`grid grid-cols-1 items-start gap-6 ${cancelada ? '' : 'lg:grid-cols-[minmax(0,1fr)_24rem]'}`}>
         {!cancelada && <MostradorDeAsistencia clase={datos} />}
         <div className="min-w-0 lg:col-start-1 lg:row-start-1">
-          <ListaDeAsistencias claseId={id} />
+          <ListaDeAsistencias key={id} claseId={id} />
         </div>
       </div>
     </Pagina>
@@ -84,10 +86,38 @@ function useFocoAlCancelar(estado: EstadoClase | undefined) {
 function ListaDeAsistencias({ claseId }: { claseId: number }) {
   const asistencias = useAsistencias(claseId);
   const quitar = useQuitarAsistencia(claseId);
+  const anotar = useRegistrarAsistencia(claseId);
+  const { avisos, mostrar, cerrar } = useAvisos();
   const titulo = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if ((quitar.isSuccess || quitar.isError) && document.activeElement === document.body) titulo.current?.focus();
   }, [quitar.isSuccess, quitar.isError]);
+
+  async function volverAAnotar(alumnoId: number) {
+    titulo.current?.focus();
+    try {
+      await anotar.mutateAsync({ alumnoId });
+    } catch (error) {
+      mostrar(alumnoId, { tipo: 'error', texto: mensajeDeError(error) });
+    }
+  }
+
+  async function quitarConAviso({ id, alumno }: AsistenciaParaRecepcion) {
+    try {
+      await quitar.mutateAsync(id);
+    } catch {
+      return;
+    }
+    mostrar(alumno.id, {
+      tipo: 'cambio',
+      texto: `Se quitó a ${alumno.nombre} ${alumno.apellido}.`,
+      deshacer: () => void volverAAnotar(alumno.id),
+    });
+  }
+
+  const avisosDeAusentes = avisos.filter(
+    ({ alumnoId }) => !asistencias.data?.some(({ alumno }) => alumno.id === alumnoId),
+  );
 
   return (
     <div>
@@ -115,7 +145,7 @@ function ListaDeAsistencias({ claseId }: { claseId: number }) {
               </Celda>
               <Celda className="text-tenue en-tabla:whitespace-normal">{asistencia.pack}</Celda>
               <CeldaDeAcciones>
-                <Boton variante="secundario" disabled={quitar.isPending} onClick={() => quitar.mutate(asistencia.id)}>
+                <Boton variante="secundario" disabled={quitar.isPending} onClick={() => void quitarConAviso(asistencia)}>
                   Quitar
                 </Boton>
               </CeldaDeAcciones>
@@ -123,6 +153,25 @@ function ListaDeAsistencias({ claseId }: { claseId: number }) {
           ))}
         </Tabla>
       )}
+      {avisosDeAusentes.length > 0 && (
+        <div className="pointer-events-none fixed inset-x-4 bottom-6 z-20 flex flex-col items-center gap-2">
+          {avisosDeAusentes.map(({ id, contenido }) => (
+            <AvisoDeCambio key={id} id={id} aviso={contenido} ocupado={false} alCerrar={cerrar} />
+          ))}
+        </div>
+      )}
     </div>
   );
+}
+
+function useAvisos() {
+  const [avisos, setAvisos] = useState<{ id: number; alumnoId: number; contenido: ContenidoDelAviso }[]>([]);
+  const ultimo = useRef(0);
+  const mostrar = (alumnoId: number, contenido: ContenidoDelAviso) => {
+    ultimo.current += 1;
+    const id = ultimo.current;
+    setAvisos((anteriores) => [...anteriores.filter((aviso) => aviso.alumnoId !== alumnoId), { id, alumnoId, contenido }]);
+  };
+  const cerrar = useCallback((id: number) => setAvisos((anteriores) => anteriores.filter((aviso) => aviso.id !== id)), []);
+  return { avisos, mostrar, cerrar };
 }

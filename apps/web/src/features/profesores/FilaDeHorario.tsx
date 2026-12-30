@@ -4,6 +4,7 @@ import { Boton, BotonIcono, Entrada, Insignia, SelectorDeHora } from '../../comp
 import { mensajeDeError } from '../../lib/api.ts';
 import { normalizarHora } from '../../lib/hora.ts';
 import { useActualizarHorario, useCrearHorario } from '../horarios/api.ts';
+import { BajaDeHorario } from '../horarios/BajaDeHorario.tsx';
 
 const FILA = 'min-h-11 gap-x-3 rounded-md border py-1 md:px-2';
 const COLUMNA_HORARIO = '@3xl:w-60 @3xl:flex-none';
@@ -30,7 +31,7 @@ function ErrorDeLaFila({ children }: { children: ReactNode }) {
 
 export function FilaDeLectura({ horario, alEditar }: { horario: Horario; alEditar: () => void }) {
   const actualizar = useActualizarHorario();
-  const cambiarEstado = (activo: boolean) => actualizar.mutate({ id: horario.id, datos: { activo } });
+  const [dandoDeBaja, setDandoDeBaja] = useState(false);
 
   return (
     <li>
@@ -57,15 +58,16 @@ export function FilaDeLectura({ horario, alEditar }: { horario: Horario; alEdita
         >
           <BotonIcono icono="lapiz" etiqueta="Editar la clase" onClick={alEditar} />
           {horario.activo ? (
-            <BotonIcono icono="tacho" etiqueta="Dar de baja la clase" onClick={() => cambiarEstado(false)} />
+            <BotonIcono icono="tacho" etiqueta="Dar de baja la clase" onClick={() => setDandoDeBaja(true)} />
           ) : (
-            <Boton variante="secundario" onClick={() => cambiarEstado(true)}>
+            <Boton variante="secundario" onClick={() => actualizar.mutate({ id: horario.id, datos: { activo: true } })}>
               Reactivar
             </Boton>
           )}
         </div>
       </div>
       {actualizar.isError && <ErrorDeLaFila>{mensajeDeError(actualizar.error)}</ErrorDeLaFila>}
+      {dandoDeBaja && <BajaDeHorario key={horario.id} horario={horario} alTerminar={() => setDandoDeBaja(false)} />}
     </li>
   );
 }

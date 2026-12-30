@@ -26,6 +26,7 @@ import { DIAS_DE_LA_SEMANA, nombreDelDia } from '../../lib/formato.ts';
 import { mostrarErrorDeApi } from '../../lib/formularios.ts';
 import { useProfesores } from '../profesores/api.ts';
 import { useActualizarHorario, useHorarios, useCrearHorario } from './api.ts';
+import { BajaDeHorario } from './BajaDeHorario.tsx';
 
 const DATO_QUE_PARTE = 'en-tabla:py-2 en-tabla:whitespace-normal en-tabla:wrap-anywhere';
 
@@ -34,7 +35,13 @@ export function HorariosPage() {
   const horarios = useHorarios({ incluirInactivos });
   const actualizar = useActualizarHorario();
   const [editando, setEditando] = useState<Horario | 'nueva' | null>(null);
+  const [dandoDeBaja, setDandoDeBaja] = useState<Horario | null>(null);
   const cerrarElAbierto = () => setEditando((actual) => (actual === editando ? null : actual));
+
+  const abrirLaBaja = (horario: Horario) => {
+    actualizar.reset();
+    setDandoDeBaja(horario);
+  };
 
   const porDia = Map.groupBy(horarios.data ?? [], (horario) => horario.diaSemana);
 
@@ -81,7 +88,9 @@ export function HorariosPage() {
                   </Boton>
                   <Boton
                     variante="secundario"
-                    onClick={() => actualizar.mutate({ id: horario.id, datos: { activo: !horario.activo } })}
+                    onClick={() =>
+                      horario.activo ? abrirLaBaja(horario) : actualizar.mutate({ id: horario.id, datos: { activo: true } })
+                    }
                   >
                     {horario.activo ? 'Dar de baja' : 'Reactivar'}
                   </Boton>
@@ -94,6 +103,7 @@ export function HorariosPage() {
 
       {editando === 'nueva' && <NuevoHorario alTerminar={cerrarElAbierto} />}
       {editando !== null && editando !== 'nueva' && <EditarHorario key={editando.id} horario={editando} alTerminar={cerrarElAbierto} />}
+      {dandoDeBaja !== null && <BajaDeHorario key={dandoDeBaja.id} horario={dandoDeBaja} alTerminar={() => setDandoDeBaja(null)} />}
     </Pagina>
   );
 }
