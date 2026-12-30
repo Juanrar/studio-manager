@@ -1,6 +1,6 @@
 # Panel de la agenda de hoy
 
-**Estado:** en curso  
+**Estado:** lista  
 **Depende de:** agenda-en-lista, diseno-en-todas-las-vistas  
 **Listo cuando:** `pnpm test`, `pnpm typecheck` y `pnpm e2e` pasan, y `/agenda` muestra hoy la clase actual o la que sigue, la agenda del día y las compras de hoy.
 
@@ -36,6 +36,10 @@ Otro día sigue como hasta ahora: la lista agrupada por hora de la feature 31, s
 
 ## Quedó afuera
 
+- Una imagen u otro contenido a la derecha de la clase destacada. El estudio descartó cuatro variantes (silueta, foto, anotados y reloj) en la rama `prototipo/clase-destacada` (commit `ce74b04`, no se mergea). Las visuales se ajustan cuando esté el logo.
+- "Registrar compra" lleva al listado de alumnos y no abre una compra. El estudio lo señaló y falta decidir si se saca.
+- Un día sin clases dice "No hay clases hoy" en la tarjeta y también en la lista.
+- Las compras cargadas en otra computadora se ven al volver a entrar o recargar.
 - Anotar alumnos sin salir de la agenda (variantes B y D del prototipo).
 - Destacar más de una clase cuando hay varias a la misma hora. Todas aparecen "En curso" en la lista.
 - Las compras cuando el reloj del servidor atrasa respecto del navegador. `GET /api/pagos/compras-de-hoy` usa el día del servidor, así que en los segundos después de la medianoche puede traer las de ayer, y quedan hasta la próxima carga.
@@ -131,5 +135,5 @@ Los tests que muestran hoy responden además `GET /api/pagos/compras-de-hoy`.
 
 ## Verificación final
 
-- [ ] `pnpm test`, `pnpm typecheck` y `pnpm e2e` pasan.
-- [ ] Capturas de `/agenda` con los dos roles y a 390 px.
+- [x] `pnpm test`, `pnpm typecheck` y `pnpm e2e` pasan.
+- [x] Capturas de `/agenda` con los dos roles y a 390 px.
