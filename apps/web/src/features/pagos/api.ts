@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import type { Pago, RegistrarPagoInput } from '@studio/shared';
+import type { ComprasDeHoy, FechaDia, Pago, RegistrarPagoInput } from '@studio/shared';
 import { api } from '../../lib/api.ts';
 
 export function usePagosDeAlumno(alumnoId: number) {
@@ -9,10 +9,20 @@ export function usePagosDeAlumno(alumnoId: number) {
   });
 }
 
+const CLAVE_COMPRAS_DE_HOY = ['pagos', 'compras-de-hoy'] as const;
+
+export function useComprasDeHoy(dia: FechaDia) {
+  return useQuery({
+    queryKey: [...CLAVE_COMPRAS_DE_HOY, dia],
+    queryFn: () => api.get<ComprasDeHoy>('/pagos/compras-de-hoy'),
+  });
+}
+
 function recargarDespuesDeUnPago(clienteQuery: QueryClient, alumnoId: number) {
   return Promise.all([
     clienteQuery.invalidateQueries({ queryKey: ['pagos', alumnoId] }),
     clienteQuery.invalidateQueries({ queryKey: ['alumnos'] }),
+    clienteQuery.invalidateQueries({ queryKey: CLAVE_COMPRAS_DE_HOY }),
   ]);
 }
 

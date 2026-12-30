@@ -83,7 +83,7 @@ async function mandarConLaRespuestaDemorada() {
 
 async function irALaAgendaYVolver(usuario: ReturnType<typeof renderizarEn>['usuario'], enLaAgenda = () => {}) {
   await usuario.click(screen.getByRole('link', { name: 'Agenda' }));
-  expect(await screen.findByText('No hay clases este día.')).toBeInTheDocument();
+  expect(await screen.findByText('No hay clases hoy.')).toBeInTheDocument();
   enLaAgenda();
   await usuario.click(screen.getByRole('link', { name: 'Asistente' }));
 }

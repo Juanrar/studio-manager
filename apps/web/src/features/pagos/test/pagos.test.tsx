@@ -1,7 +1,10 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { act, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import type { Pago } from '@studio/shared';
+import { crearClienteQuery } from '../../../lib/query.ts';
+import { useAnularPago, useComprasDeHoy, useRegistrarPago } from '../api.ts';
 import { unaFichaDeAlumno, unAlumnoEnListado, unListadoDeAlumnos, unPack, unPago, unResumenDeAlumno } from '../../../../test/datos.ts';
 import { RECEPCION, conSesion, renderizarEn } from '../../../../test/render.tsx';
 import { servidor } from '../../../../test/servidor.ts';
@@ -216,3 +219,34 @@ describe('pagos del alumno', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Registrar pago' })).toBeNull());
   });
 });
+
+describe('las compras de hoy', () => {
+  it.each([
+    ['registrar', (pagos: ReturnType<typeof usarPagosYCompras>) => pagos.registrar.mutateAsync({ alumnoId: 10, packId: 3, medio: 'efectivo' })],
+    ['anular', (pagos: ReturnType<typeof usarPagosYCompras>) => pagos.anular.mutateAsync({ pagoId: 100, motivo: 'Error de carga' })],
+  ])('al %s un pago se vuelven a pedir', async (_accion, ejecutar) => {
+    let pedidos = 0;
+    servidor.use(
+      http.get('/api/pagos/compras-de-hoy', () => {
+        pedidos += 1;
+        return HttpResponse.json({ total: null, items: [] });
+      }),
+      http.post('/api/pagos', () => HttpResponse.json(unPago(), { status: 201 })),
+      http.post('/api/pagos/100/anular', () => HttpResponse.json(unPago({ anulado: true }))),
+    );
+    const clienteQuery = crearClienteQuery({ reintentos: false });
+    const { result } = renderHook(usarPagosYCompras, {
+      wrapper: ({ children }) => <QueryClientProvider client={clienteQuery}>{children}</QueryClientProvider>,
+    });
+    await waitFor(() => expect(result.current.compras.isSuccess).toBe(true));
+    expect(pedidos).toBe(1);
+
+    await act(() => ejecutar(result.current));
+
+    expect(pedidos).toBe(2);
+  });
+});
+
+function usarPagosYCompras() {
+  return { compras: useComprasDeHoy('2026-03-10'), registrar: useRegistrarPago(), anular: useAnularPago(10) };
+}

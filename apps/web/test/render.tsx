@@ -74,5 +74,6 @@ export function conAgendaVacia(fecha = '2026-03-10') {
       const hasta = parametros.get('hasta') ?? desde;
       return HttpResponse.json({ desde, hasta, finDelHorizonte: '2026-05-03', items: [] });
     }),
+    http.get('/api/pagos/compras-de-hoy', () => HttpResponse.json({ total: null, items: [] })),
   );
 }

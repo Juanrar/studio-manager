@@ -16,7 +16,7 @@ test('un pack anulado deja de contar como vigente en el listado de alumnos', asy
     await page.getByLabel('Email').fill(ADMIN_E2E.email);
     await page.getByLabel('Contraseña').fill(ADMIN_E2E.password);
     await page.getByRole('button', { name: 'Entrar' }).click();
-    await expect(page.getByRole('heading', { name: 'Agenda', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Agenda de hoy' })).toBeVisible();
     await page.getByRole('navigation', { name: 'Menú' }).getByRole('link', { name: 'Alumnos' }).click();
     await expect(fila).toContainText('Sin pack');
   });

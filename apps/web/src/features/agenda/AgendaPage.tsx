@@ -1,6 +1,5 @@
-import { Fragment, useEffect, useRef, type RefObject } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { horaEnEstudio, hoyEnEstudio, sumarDias, type Clase } from '@studio/shared';
+import { horaEnEstudio, hoyEnEstudio, sumarDias, type Clase, type FechaDia } from '@studio/shared';
 import {
   Aviso,
   Avatar,
@@ -21,6 +20,7 @@ import { formatearFechaLarga } from '../../lib/formato.ts';
 import { useAhora } from '../../lib/useAhora.ts';
 import { useAgenda } from './api.ts';
 import { agruparPorHora, type GrupoDeClases } from './grupos.ts';
+import { PanelDeHoy } from './PanelDeHoy.tsx';
 
 export function AgendaPage() {
   const [parametros, setParametros] = useSearchParams();
@@ -30,17 +30,11 @@ export function AgendaPage() {
   const agenda = useAgenda(dia);
   const irA = (nueva: string | undefined) => setParametros(nueva === undefined ? {} : { fecha: nueva });
   const esHoy = dia === hoy;
-  const hora = esHoy ? horaEnEstudio(ahora) : null;
-  const hayClases = agenda.data !== undefined && agenda.data.items.length > 0;
-  const lineaDeAhora = useRef<HTMLLIElement>(null);
-  useEffect(() => {
-    if (esHoy && hayClases) lineaDeAhora.current?.scrollIntoView?.({ block: 'center' });
-  }, [esHoy, hayClases, dia]);
   const fueraDelHorizonte = agenda.data !== undefined && dia > agenda.data.finDelHorizonte;
 
   return (
     <Pagina
-      titulo="Agenda"
+      titulo={tituloDelDia(dia)}
       acciones={
         <>
           <BotonIcono icono="anterior" etiqueta="Día anterior" onClick={() => irA(sumarDias(dia, -1))} />
@@ -50,68 +44,51 @@ export function AgendaPage() {
           <BotonIcono icono="siguiente" etiqueta="Día siguiente" onClick={() => irA(sumarDias(dia, 1))} />
         </>
       }
-      barra={<p className="font-medium first-letter:uppercase">{formatearFechaLarga(dia)}</p>}
     >
       {agenda.isPending && <Cargando />}
       {agenda.isError && <Aviso>{mensajeDeError(agenda.error)}</Aviso>}
       {fueraDelHorizonte && <Vacio titulo="La grilla de ese día todavía no está armada." />}
-      {agenda.data && !fueraDelHorizonte && agenda.data.items.length === 0 && <Vacio titulo="No hay clases este día." />}
-      {agenda.data && agenda.data.items.length > 0 && (
-        <ol aria-label="Clases del día" className={`${superficie} px-4 py-1`}>
-          {renglonesDelDia(agruparPorHora(agenda.data.items), hora, lineaDeAhora)}
-        </ol>
+      {agenda.data && !fueraDelHorizonte && esHoy && (
+        <PanelDeHoy clases={agenda.data.items} dia={dia} hora={horaEnEstudio(ahora)} />
       )}
+      {agenda.data && !fueraDelHorizonte && !esHoy && <ListaPorHora clases={agenda.data.items} />}
     </Pagina>
   );
 }
 
-function renglonesDelDia(grupos: GrupoDeClases[], hora: string | null, referenciaDeLinea: RefObject<HTMLLIElement | null>) {
-  const posicionDeLinea =
-    hora === null ? -1 : grupos.findIndex((grupo) => grupo.clases.some((clase) => !terminada(clase, hora)));
-  const renglones = grupos.map((grupo, i) => (
-    <Fragment key={`${grupo.horaInicio}-${grupo.horaFin}`}>
-      {i === posicionDeLinea && <LineaDeAhora referencia={referenciaDeLinea} />}
-      <RenglonDeGrupo grupo={grupo} hora={hora} />
-    </Fragment>
-  ));
-  if (hora !== null && posicionDeLinea === -1) renglones.push(<LineaDeAhora key="ahora" referencia={referenciaDeLinea} />);
-  return renglones;
+function tituloDelDia(dia: FechaDia): string {
+  const fecha = formatearFechaLarga(dia).replace(',', '');
+  return fecha.charAt(0).toUpperCase() + fecha.slice(1);
 }
 
-const terminada = (clase: Clase, hora: string) => clase.horaFin <= hora;
-const enCurso = (clase: Clase, hora: string) =>
-  clase.estado !== 'cancelada' && clase.horaInicio <= hora && hora < clase.horaFin;
-
-function LineaDeAhora({ referencia }: { referencia: RefObject<HTMLLIElement | null> }) {
+function ListaPorHora({ clases }: { clases: Clase[] }) {
+  if (clases.length === 0) return <Vacio titulo="No hay clases este día." />;
   return (
-    <li ref={referencia} className="flex items-center gap-3 py-2">
-      <Insignia tono="verde">Ahora</Insignia>
-      <span aria-hidden="true" className="h-0.5 flex-1 bg-green-700" />
-    </li>
+    <ol aria-label="Clases del día" className={`${superficie} px-4 py-1`}>
+      {agruparPorHora(clases).map((grupo) => (
+        <RenglonDeGrupo key={`${grupo.horaInicio}-${grupo.horaFin}`} grupo={grupo} />
+      ))}
+    </ol>
   );
 }
 
-function RenglonDeGrupo({ grupo, hora }: { grupo: GrupoDeClases; hora: string | null }) {
-  const activo = hora !== null && grupo.clases.some((clase) => enCurso(clase, hora));
-  const terminado = hora !== null && grupo.horaFin <= hora;
+function RenglonDeGrupo({ grupo }: { grupo: GrupoDeClases }) {
   return (
-    <li
-      className={`flex gap-3 py-3 ${activo ? '-mx-3 rounded-lg bg-elevado px-3' : 'border-b border-borde last:border-b-0'} ${terminado ? 'text-apagado grayscale' : ''}`}
-    >
+    <li className="flex gap-3 border-b border-borde py-3 last:border-b-0">
       <div className="w-14 flex-none">
         <p className="text-lg leading-6 font-bold tabular-nums">{grupo.horaInicio}</p>
         <p className="text-xs text-apagado tabular-nums">a {grupo.horaFin}</p>
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         {grupo.clases.map((clase) => (
-          <ClaseDeLista key={clase.id} clase={clase} hora={hora} />
+          <ClaseDeLista key={clase.id} clase={clase} />
         ))}
       </div>
     </li>
   );
 }
 
-function ClaseDeLista({ clase, hora }: { clase: Clase; hora: string | null }) {
+function ClaseDeLista({ clase }: { clase: Clase }) {
   const esSuplente = clase.profesorTitular !== null && clase.profesor.id !== clase.profesorTitular.id;
   const cancelada = clase.estado === 'cancelada';
   const tachado = cancelada ? 'line-through text-apagado' : '';
@@ -136,7 +113,6 @@ function ClaseDeLista({ clase, hora }: { clase: Clase; hora: string | null }) {
           </span>
           {esSuplente && <Insignia tono="ambar">suplente</Insignia>}
           {cancelada && <Insignia tono="rojo">cancelada</Insignia>}
-          {hora !== null && enCurso(clase, hora) && <Insignia tono="verde">en curso</Insignia>}
         </span>
       </span>
       <span className="flex items-center text-apagado">

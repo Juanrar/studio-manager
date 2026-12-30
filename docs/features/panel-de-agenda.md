@@ -90,16 +90,27 @@ export type ComprasDeHoy = { total: number | null; items: CompraDeHoy[] };
 
 **Archivos:** en `apps/web/src/features/agenda/`, crear `PanelDeHoy.tsx` y `momento.ts` (`claseDestacada`, `situacionDe`, `cuandoEs`, `nombreDeClase`); modificar `AgendaPage.tsx`. En `features/pagos/api.ts`, `useComprasDeHoy` y la invalidación. Tests: `agenda/test/momento.test.ts`, `agenda/test/panel-de-hoy.test.tsx`, `agenda/test/agenda.test.tsx` y los de pagos. `conAgendaVacia()` de `apps/web/test/render.tsx` también responde las compras.
 
-- [ ] Tests de `momento.ts` en rojo, y después la implementación.
-- [ ] Tests web de la tabla en rojo, y después `useComprasDeHoy`, `PanelDeHoy` y `AgendaPage`.
-- [ ] Ajustar los tests de la agenda que miraban la línea "Ahora", el desplazamiento o la barra con la fecha. Los que se borran o cambian quedan anotados abajo, con el motivo.
-- [ ] Buscar los textos que cambian en `e2e/*.spec.ts`.
-- [ ] Actualizar la fila de `/agenda` en `docs/mapa-de-pantallas.md` y lo que `docs/arquitectura frontend.md` diga de la agenda.
-- [ ] `pnpm --filter @studio/web test` y `pnpm typecheck` pasan.
-- [ ] Skill `verify` con `/agenda` como admin, como recepción y a 390 px.
-- [ ] Commit `feat(agenda): panel de hoy con la clase actual y las compras`.
+- [x] Tests de `momento.ts` en rojo, y después la implementación.
+- [x] Tests web de la tabla en rojo, y después `useComprasDeHoy`, `PanelDeHoy` y `AgendaPage`.
+- [x] Ajustar los tests de la agenda que miraban la línea "Ahora", el desplazamiento o la barra con la fecha. Los que se borran o cambian quedan anotados abajo, con el motivo.
+- [x] Buscar los textos que cambian en `e2e/*.spec.ts`.
+- [x] Actualizar la fila de `/agenda` en `docs/mapa-de-pantallas.md` y lo que `docs/arquitectura frontend.md` diga de la agenda.
+- [x] `pnpm --filter @studio/web test` y `pnpm typecheck` pasan.
+- [x] Skill `verify` con `/agenda` como admin, como recepción y a 390 px.
+- [x] Commit `feat(agenda): panel de hoy con la clase actual y las compras`.
 
-**Tests que cambian de la feature 31:** (completar en la tarea 2)
+**Tests que cambian de la feature 31:** todos en `agenda/test/agenda.test.tsx`.
+
+| Test | Qué pasa | Motivo |
+|---|---|---|
+| "hoy, la línea va antes de la primera clase que no terminó" | Se borra | Hoy ya no hay línea "Ahora" |
+| "sin fecha en la dirección, hoy muestra la línea igual que con fecha" | Se borra | No hay línea. El panel sin fecha lo prueba `panel-de-hoy.test.tsx` |
+| "hoy a las %s" (10:00, 21:30 y 22:00) | Se borra | Miraba dónde caía la línea. La situación de cada clase la prueba `momento.test.ts` |
+| "la línea avanza sola y la lista baja a ella una vez" | Se borra | No hay línea ni desplazamiento. El avance por minuto lo prueba `panel-de-hoy.test.tsx` |
+| Al pasar la medianoche, "Hoy" y sin fecha en la dirección | Cambian | La fecha pasó de la barra al título, y hoy es el panel: un día sin clases dice "No hay clases hoy." |
+| Fecha inválida | Cambia | Lo mismo: muestra hoy, con el título y el texto nuevos |
+
+Los tests que muestran hoy responden además `GET /api/pagos/compras-de-hoy`.
 
 ## Verificación final
 

@@ -6,7 +6,7 @@ Trampas del frontend y de sus tests. Los tests web no necesitan Docker. Lo que j
 
 - `apps/web/test/render.tsx` renderiza la app completa en una ruta con `renderizarEn()`, y `conSesion()` simula `GET /api/auth/yo`.
 - MSW falla si llega un pedido que el test no previó.
-- Un test que pasa por `/agenda` sin probar la agenda llama a `conAgendaVacia()`, si no la agenda hace un pedido que MSW no esperaba.
+- Un test que pasa por `/agenda` sin probar la agenda llama a `conAgendaVacia()`, que responde las clases y las compras de hoy. Si no, la agenda hace pedidos que MSW no esperaba. Su horizonte es fijo (`2026-05-03`): sin reloj fijo, hoy cae después y la pantalla dice que la grilla no está armada.
 - jsdom no calcula el diseño ni evalúa media queries como `pointer-coarse`.
 - jsdom descarta un estilo inválido (`height: NaNpx`): un test que busca `NaN` en el HTML no lo ve. Afirmá el valor del estilo.
 

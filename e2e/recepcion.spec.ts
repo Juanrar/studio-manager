@@ -33,7 +33,7 @@ test('recepción anota a una alumna desde la grilla y no ve las liquidaciones', 
     await page.getByLabel('Email').fill(RECEPCION.email);
     await page.getByLabel('Contraseña').fill(RECEPCION.password);
     await page.getByRole('button', { name: 'Entrar' }).click();
-    await expect(page.getByRole('heading', { name: 'Agenda', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Agenda de hoy' })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Menú' }).getByRole('link')).toHaveText(['Agenda', 'Grilla', 'Alumnos', 'Asistente']);
   });
 
