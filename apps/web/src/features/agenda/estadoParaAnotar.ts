@@ -39,3 +39,9 @@ export function detalleSinClases(alumno: AlumnoEnListado): string {
   }
   return 'No compró ningún pack todavía.';
 }
+
+export function loBuscado(texto: string): string {
+  const [apellido = '', ...nombre] = texto.split(',');
+  const buscado = [...nombre, apellido].join(' ').replace(/\s+/g, ' ').trim();
+  return /^[\d.]+$/.test(buscado) ? buscado.replaceAll('.', '') : buscado;
+}

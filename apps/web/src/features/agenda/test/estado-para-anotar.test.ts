@@ -1,7 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import type { PagoActual } from '@studio/shared';
 import { unAlumnoEnListado } from '../../../../test/datos.ts';
-import { datoDeHomonimo, detalleSinClases, tieneClases, textoDelEstado } from '../estadoParaAnotar.ts';
+import { datoDeHomonimo, detalleSinClases, loBuscado, tieneClases, textoDelEstado } from '../estadoParaAnotar.ts';
+
+describe('loBuscado', () => {
+  it.each([
+    ['  Ana   Paz ', 'Ana Paz'],
+    ['Paz, Ana', 'Ana Paz'],
+    ['De la Cruz, Ana María', 'Ana María De la Cruz'],
+    ['Paz,', 'Paz'],
+    ['30.111.222', '30111222'],
+    ['Ana P.', 'Ana P.'],
+  ])('"%s" se busca como "%s"', (texto, esperado) => {
+    expect(loBuscado(texto)).toBe(esperado);
+  });
+});
 
 function unPagoActual(datos: Partial<PagoActual> = {}): PagoActual {
   return { pack: 'Pack x8', cantidadClases: 8, clasesRestantes: 3, venceEl: '2026-03-31', ...datos };

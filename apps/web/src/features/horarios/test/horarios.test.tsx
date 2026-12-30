@@ -132,6 +132,26 @@ describe('/horarios', () => {
     expect(aviso.compareDocumentPosition(screen.getByRole('table'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
+  it('un error de "Reactivar" no queda a la vista al dar de baja otra clase', async () => {
+    conSesion(ADMIN);
+    servidor.use(
+      http.get('/api/horarios', () =>
+        HttpResponse.json({
+          items: [unHorario({ id: 1, estilo: 'Salsa', activo: false }), unHorario({ id: 2, estilo: 'Tango' })],
+        }),
+      ),
+      http.patch('/api/horarios/1', () => HttpResponse.json({ error: 'No existe el horario 1' }, { status: 404 })),
+    );
+    const { usuario } = renderizarEn('/horarios');
+    await usuario.click(await screen.findByRole('button', { name: 'Reactivar' }));
+    await screen.findByText('No existe el horario 1');
+
+    await usuario.click(screen.getByRole('button', { name: 'Dar de baja' }));
+
+    await screen.findByRole('dialog', { name: 'Dar de baja la clase' });
+    expect(screen.queryByText('No existe el horario 1')).toBeNull();
+  });
+
   it('al abrir "Editar" antes de que lleguen los profesores, muestra al titular cuando llegan y Guardar lo conserva', async () => {
     conSesion(ADMIN);
     let soltarProfesores = () => {};

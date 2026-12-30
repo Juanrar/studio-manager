@@ -740,6 +740,21 @@ describe('/clases/:id', () => {
       expect(cobros).toEqual([{ alumnoId: 77, cobrar: { packId: 1, medio: 'efectivo' } }]);
     });
 
+    it('si se corrigió el nombre en el alta, al volver el buscador tiene el corregido', async () => {
+      const { usuario } = claseDeHipHop([]);
+      sinNadieEnLaBusqueda();
+      altaQueDevuelve({ id: 77, nombre: 'Zulema', apellido: 'Ríos' });
+
+      const { panel, alta } = await abrirElAlta(usuario, 'Sulema', 'Crear a Sulema');
+      await usuario.clear(campo(alta, 'Nombre'));
+      await usuario.type(campo(alta, 'Nombre'), 'Zulema');
+      await usuario.type(campo(alta, 'Apellido'), 'Ríos{Enter}');
+      const ficha = await within(panel).findByRole('region', { name: 'Zulema Ríos' });
+      await usuario.click(within(ficha).getByRole('button', { name: 'Elegir otro alumno' }));
+
+      expect(buscadorDe(panel)).toHaveValue('Zulema Ríos');
+    });
+
     it('la primera palabra va a nombre y el resto a apellido, y el foco va al teléfono', async () => {
       const { usuario } = claseDeHipHop([]);
       sinNadieEnLaBusqueda();
@@ -752,6 +767,20 @@ describe('/clases/:id', () => {
         ['Teléfono', ''],
       ]);
       expect(campo(alta, 'Teléfono')).toHaveFocus();
+    });
+
+    it('un DNI buscado con puntos va a DNI sin los puntos', async () => {
+      const { usuario } = claseDeHipHop([]);
+      sinNadieEnLaBusqueda();
+
+      const { alta } = await abrirElAlta(usuario, '30.111.222', 'Crear un alumno con DNI 30111222');
+
+      expect(valoresDe(alta)).toEqual([
+        ['Nombre', ''],
+        ['Apellido', ''],
+        ['DNI', '30111222'],
+        ['Teléfono', ''],
+      ]);
     });
 
     it('si se buscaron números, van a DNI, que se muestra, y el foco va a nombre', async () => {
@@ -842,8 +871,10 @@ describe('/clases/:id', () => {
         soltar = resolver;
       });
       const { usuario } = claseDeHipHop([]);
+      const pedidos: (string | null)[] = [];
       servidor.use(
-        http.get('/api/alumnos', async () => {
+        http.get('/api/alumnos', async ({ request }) => {
+          pedidos.push(new URL(request.url).searchParams.get('q'));
           await respuesta;
           return HttpResponse.json(unListadoDeAlumnos([]));
         }),
@@ -851,6 +882,7 @@ describe('/clases/:id', () => {
       const panel = await panelParaAnotar();
 
       await usuario.type(buscadorDe(panel), 'Zulema');
+      await waitFor(() => expect(pedidos).toEqual(['Zulema']));
       expect(within(panel).getByRole('status')).toHaveTextContent(/^Buscando…$/);
       expect(within(panel).queryAllByRole('button')).toEqual([]);
       soltar();

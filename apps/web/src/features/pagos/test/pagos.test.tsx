@@ -314,6 +314,13 @@ describe('pagos del alumno', () => {
 
   it('un vencimiento con el año fuera de rango se avisa en el campo y no se manda', async () => {
     const { usuario } = fichaDeMartina([unPago()], ADMIN);
+    const mandados: unknown[] = [];
+    servidor.use(
+      http.patch('/api/pagos/:id/vencimiento', async ({ request }) => {
+        mandados.push(await request.json());
+        return HttpResponse.json(unPago());
+      }),
+    );
     const ficha = await laFicha();
     await losPagosDe(ficha, usuario);
     await usuario.click(botonDeVencimiento(ficha, /Pack x8/));
@@ -324,6 +331,7 @@ describe('pagos del alumno', () => {
     await usuario.click(within(dialogo).getByRole('button', { name: 'Guardar' }));
 
     expect(within(dialogo).getByText('El año tiene que estar entre 1900 y 2200')).toBeInTheDocument();
+    expect(mandados).toEqual([]);
     expect(screen.getByRole('dialog', { name: 'Cambiar vencimiento' })).toBe(dialogo);
   });
 

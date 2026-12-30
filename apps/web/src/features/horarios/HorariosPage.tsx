@@ -38,6 +38,11 @@ export function HorariosPage() {
   const [dandoDeBaja, setDandoDeBaja] = useState<Horario | null>(null);
   const cerrarElAbierto = () => setEditando((actual) => (actual === editando ? null : actual));
 
+  const abrirLaBaja = (horario: Horario) => {
+    actualizar.reset();
+    setDandoDeBaja(horario);
+  };
+
   const porDia = Map.groupBy(horarios.data ?? [], (horario) => horario.diaSemana);
 
   return (
@@ -84,7 +89,7 @@ export function HorariosPage() {
                   <Boton
                     variante="secundario"
                     onClick={() =>
-                      horario.activo ? setDandoDeBaja(horario) : actualizar.mutate({ id: horario.id, datos: { activo: true } })
+                      horario.activo ? abrirLaBaja(horario) : actualizar.mutate({ id: horario.id, datos: { activo: true } })
                     }
                   >
                     {horario.activo ? 'Dar de baja' : 'Reactivar'}

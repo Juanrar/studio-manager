@@ -8,7 +8,7 @@ import { useAlumnos } from '../alumnos/api.ts';
 import { AltaEnElMostrador, textoDelBotonDeAlta } from './AltaEnElMostrador.tsx';
 import { useAsistencias, useRegistrarAsistencia, yaTieneClasesDisponibles } from './api.ts';
 import { AvisoDeAnotado, type Anotado } from './AvisoDeAnotado.tsx';
-import { datoDeHomonimo, tieneClases, textoDelEstado } from './estadoParaAnotar.ts';
+import { datoDeHomonimo, loBuscado, tieneClases, textoDelEstado } from './estadoParaAnotar.ts';
 import { FichaParaAnotar, type CobroElegido } from './FichaParaAnotar.tsx';
 
 const MAXIMO_DE_RESULTADOS = 5;
@@ -45,7 +45,7 @@ export function MostradorDeAsistencia({ clase }: { clase: Clase }) {
   const [alta, setAlta] = useState<string | null>(null);
   const registrar = useRegistrarAsistencia(clase.id);
   const asistencias = useAsistencias(clase.id);
-  const buscado = texto.trim();
+  const buscado = loBuscado(texto);
   const q = useDemorado(buscado);
   const buscando = q.length >= 2 && q === buscado;
   const resultados = useAlumnos({ q, pagina: 1, incluirInactivos: true }, { habilitado: buscando });
@@ -96,6 +96,7 @@ export function MostradorDeAsistencia({ clase }: { clase: Clase }) {
 
   const cobrarAlNuevo = (alumno: Alumno) => {
     setAlta(null);
+    setTexto(`${alumno.nombre} ${alumno.apellido}`);
     setElegido({
       alumno: { ...alumno, estadoPack: 'sin_pack', pagoActual: null, ultimaClase: null },
       dato: null,
