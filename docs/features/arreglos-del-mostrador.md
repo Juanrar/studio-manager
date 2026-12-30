@@ -67,10 +67,10 @@ Cada tarea completa su parte de esta tabla.
 
 **Archivos:** `features/pagos/PagosDelAlumno.tsx`, `features/pagos/api.ts`. Test: `features/pagos/test/pagos.test.tsx`.
 
-- [ ] Tests en rojo por el motivo correcto.
-- [ ] "Cambiar vencimiento" abre un diálogo con la fecha actual y la guarda con `PATCH /api/pagos/:id/vencimiento`.
-- [ ] Recepción no lo ve, y un pago anulado no lo tiene.
-- [ ] `pnpm --filter @studio/web test pagos ficha` y `pnpm typecheck` pasan.
+- [x] Tests en rojo por el motivo correcto.
+- [x] "Cambiar vencimiento" abre un diálogo con la fecha actual y la guarda con `PATCH /api/pagos/:id/vencimiento`.
+- [x] Recepción no lo ve, y un pago anulado no lo tiene.
+- [x] `pnpm --filter @studio/web test pagos ficha` y `pnpm typecheck` pasan.
 
 ## Tarea 4: confirmar la baja de un horario y no ofrecer un cierre que falla
 

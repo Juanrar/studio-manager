@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import type { Pago, RegistrarPagoInput } from '@studio/shared';
+import type { FechaDia, Pago, RegistrarPagoInput } from '@studio/shared';
 import { api } from '../../lib/api.ts';
 
 export function usePagosDeAlumno(alumnoId: number) {
@@ -21,6 +21,15 @@ export function useRegistrarPago() {
   return useMutation({
     mutationFn: (datos: RegistrarPagoInput) => api.post<Pago>('/pagos', datos),
     onSuccess: (pago) => recargarDespuesDeUnPago(clienteQuery, pago.alumnoId),
+  });
+}
+
+export function useExtenderVencimiento(alumnoId: number) {
+  const clienteQuery = useQueryClient();
+  return useMutation({
+    mutationFn: ({ pagoId, venceEl }: { pagoId: number; venceEl: FechaDia }) =>
+      api.patch<Pago>(`/pagos/${pagoId}/vencimiento`, { venceEl }),
+    onSuccess: () => recargarDespuesDeUnPago(clienteQuery, alumnoId),
   });
 }
 

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { MEDIOS_PAGO, type MedioPago, type Pago } from '@studio/shared';
+import { MEDIOS_PAGO, extenderVencimientoSchema, type MedioPago, type Pago } from '@studio/shared';
 import {
   AreaDeTexto,
   Aviso,
@@ -9,6 +9,7 @@ import {
   Celda,
   CeldaDeAcciones,
   Dialogo,
+  Entrada,
   Fila,
   Insignia,
   Selector,
@@ -24,8 +25,9 @@ import {
   formatearInstante,
   formatearPesos,
 } from '../../lib/formato.ts';
+import { useSesion } from '../auth/api.ts';
 import { usePacks } from '../packs/api.ts';
-import { useAnularPago, usePagosDeAlumno, useRegistrarPago } from './api.ts';
+import { useAnularPago, useExtenderVencimiento, usePagosDeAlumno, useRegistrarPago } from './api.ts';
 
 function EstadoDelPago({ pago }: { pago: Pago }) {
   if (pago.anulado) return <Insignia tono="rojo">Anulado</Insignia>;
@@ -49,6 +51,8 @@ export function RegistrarPago({ alumnoId }: { alumnoId: number }) {
 export function PagosDelAlumno({ alumnoId }: { alumnoId: number }) {
   const pagos = usePagosDeAlumno(alumnoId);
   const [anulando, setAnulando] = useState<Pago | null>(null);
+  const [cambiandoVencimiento, setCambiandoVencimiento] = useState<Pago | null>(null);
+  const esAdmin = useSesion().data?.rol === 'admin';
 
   return (
     <>
@@ -56,19 +60,40 @@ export function PagosDelAlumno({ alumnoId }: { alumnoId: number }) {
       {pagos.isError && <Aviso>{mensajeDeError(pagos.error)}</Aviso>}
       {pagos.data && pagos.data.length === 0 && <Vacio incrustado titulo="Todavía no tiene pagos." />}
       {pagos.data && pagos.data.length > 0 && (
-        <Tabla incrustada enRenglones={58} columnas={COLUMNAS}>
+        <Tabla incrustada ajustada enRenglones={58} columnas={COLUMNAS}>
           {pagos.data.map((pago) => (
-            <FilaDePago key={pago.id} pago={pago} alAnular={() => setAnulando(pago)} />
+            <FilaDePago
+              key={pago.id}
+              pago={pago}
+              alAnular={() => setAnulando(pago)}
+              alCambiarVencimiento={esAdmin ? () => setCambiandoVencimiento(pago) : undefined}
+            />
           ))}
         </Tabla>
       )}
 
       {anulando !== null && <AnulacionDePago key={anulando.id} alumnoId={alumnoId} pago={anulando} alTerminar={() => setAnulando(null)} />}
+      {cambiandoVencimiento !== null && (
+        <CambioDeVencimiento
+          key={cambiandoVencimiento.id}
+          alumnoId={alumnoId}
+          pago={cambiandoVencimiento}
+          alTerminar={() => setCambiandoVencimiento(null)}
+        />
+      )}
     </>
   );
 }
 
-function FilaDePago({ pago, alAnular }: { pago: Pago; alAnular: () => void }) {
+function FilaDePago({
+  pago,
+  alAnular,
+  alCambiarVencimiento,
+}: {
+  pago: Pago;
+  alAnular: () => void;
+  alCambiarVencimiento: (() => void) | undefined;
+}) {
   const dato = pago.anulado ? 'tabular-nums text-apagado' : 'tabular-nums';
   const tachado = pago.anulado ? 'line-through' : '';
   return (
@@ -81,7 +106,9 @@ function FilaDePago({ pago, alAnular }: { pago: Pago; alAnular: () => void }) {
         {formatearFecha(pago.venceEl)}
       </Celda>
       <Celda etiqueta="Clases" className={dato}>
-        {pago.clasesRestantes} de {pago.cantidadClases}
+        <span className="whitespace-nowrap">
+          {pago.clasesRestantes} de {pago.cantidadClases}
+        </span>
       </Celda>
       <Celda className={`${dato} ${tachado}`}>{formatearPesos(pago.monto)}</Celda>
       <Celda className={dato}>{NOMBRES_MEDIO_DE_PAGO[pago.medio]}</Celda>
@@ -92,6 +119,11 @@ function FilaDePago({ pago, alAnular }: { pago: Pago; alAnular: () => void }) {
         )}
       </Celda>
       <CeldaDeAcciones>
+        {!pago.anulado && alCambiarVencimiento !== undefined && (
+          <Boton variante="secundario" onClick={alCambiarVencimiento}>
+            Cambiar vencimiento
+          </Boton>
+        )}
         {!pago.anulado && (
           <Boton variante="secundario" onClick={alAnular}>
             Anular
@@ -149,6 +181,57 @@ function NuevoPago({ alumnoId, alTerminar }: { alumnoId: number; alTerminar: () 
           </Boton>
           <Boton type="submit" disabled={packId === '' || registrar.isPending}>
             Registrar
+          </Boton>
+        </PieDeDialogo>
+      </form>
+    </Dialogo>
+  );
+}
+
+function CambioDeVencimiento({ alumnoId, pago, alTerminar }: { alumnoId: number; pago: Pago; alTerminar: () => void }) {
+  const extender = useExtenderVencimiento(alumnoId);
+  const [venceEl, setVenceEl] = useState(pago.venceEl);
+  const [errorDeFecha, setErrorDeFecha] = useState<string>();
+
+  return (
+    <Dialogo titulo="Cambiar vencimiento" abierto alCerrar={salvoMientrasGuarda(extender.isPending, alTerminar)}>
+      <form
+        className="flex flex-col gap-3"
+        noValidate
+        onSubmit={(evento) => {
+          evento.preventDefault();
+          const validado = extenderVencimientoSchema.safeParse({ venceEl });
+          if (!validado.success) {
+            setErrorDeFecha(validado.error.issues[0]?.message);
+            return;
+          }
+          extender.mutate({ pagoId: pago.id, venceEl: validado.data.venceEl }, { onSuccess: alTerminar });
+        }}
+      >
+        <p className="text-tenue">
+          {pago.pack.nombre} del {formatearInstante(pago.fecha)} por {formatearPesos(pago.monto)}. Hoy vence el{' '}
+          {formatearFecha(pago.venceEl)}.
+        </p>
+        {extender.isError && <Aviso>{mensajeDeError(extender.error)}</Aviso>}
+        <Campo etiqueta="Nuevo vencimiento" error={errorDeFecha}>
+          {(id) => (
+            <Entrada
+              id={id}
+              type="date"
+              value={venceEl}
+              onChange={(evento) => {
+                setVenceEl(evento.target.value);
+                setErrorDeFecha(undefined);
+              }}
+            />
+          )}
+        </Campo>
+        <PieDeDialogo>
+          <Boton variante="secundario" disabled={extender.isPending} onClick={alTerminar}>
+            Cancelar
+          </Boton>
+          <Boton type="submit" disabled={venceEl === '' || venceEl === pago.venceEl || extender.isPending}>
+            Guardar
           </Boton>
         </PieDeDialogo>
       </form>
