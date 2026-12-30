@@ -984,6 +984,130 @@ describe('/clases/:id', () => {
     await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'Asistencias' })).toHaveFocus());
   });
 
+  describe('al quitar una asistencia, el aviso con "Deshacer"', () => {
+    const ANA = unaAsistencia({ id: 900, alumno: { id: 20, nombre: 'Ana', apellido: 'Acosta' } });
+    const BRUNO = unaAsistencia({ id: 901, alumno: { id: 21, nombre: 'Bruno', apellido: 'Paz' }, pack: 'Clase suelta' });
+
+    function claseConAnaYBruno() {
+      const asistencias = [ANA, BRUNO];
+      const anotados: unknown[] = [];
+      servidor.use(
+        http.delete('/api/asistencias/:id', ({ params }) => {
+          asistencias.splice(
+            asistencias.findIndex((asistencia) => asistencia.id === Number(params.id)),
+            1,
+          );
+          return new HttpResponse(null, { status: 204 });
+        }),
+        http.post('/api/clases/50/asistencias', async ({ request }) => {
+          const cuerpo = (await request.json()) as RegistrarAsistenciaInput;
+          anotados.push(cuerpo);
+          const vuelve = [ANA, BRUNO].find((asistencia) => asistencia.alumno.id === cuerpo.alumnoId)!;
+          asistencias.push(vuelve);
+          return HttpResponse.json(unaAsistenciaRegistrada(vuelve), { status: 201 });
+        }),
+      );
+      return { ...claseDeHipHop(asistencias), anotados };
+    }
+
+    async function quitarA(usuario: Usuario, nombre: RegExp) {
+      const fila = await screen.findByRole('row', { name: nombre });
+      await usuario.click(within(fila).getByRole('button', { name: 'Quitar' }));
+    }
+
+    const filas = () => screen.getAllByRole('row').slice(1).map(celdasDe);
+    const avisoDe = (texto: string) => screen.getByText(texto).parentElement!;
+    const botonesDeDeshacer = () => screen.queryAllByRole('button', { name: 'Deshacer' });
+
+    it('dice a quién se quitó, y "Deshacer" lo vuelve a anotar una sola vez', async () => {
+      const { usuario, anotados } = claseConAnaYBruno();
+
+      await quitarA(usuario, /Acosta, Ana/);
+      const aviso = (await screen.findByText('Se quitó a Ana Acosta.')).parentElement!;
+      expect(aviso).toHaveAttribute('role', 'status');
+      expect(textosDeLosBotones(aviso)).toEqual(['Deshacer']);
+      await usuario.dblClick(within(aviso).getByRole('button', { name: 'Deshacer' }));
+
+      await screen.findByRole('row', { name: /Acosta, Ana/ });
+      expect(filas()).toEqual([
+        ['Paz, Bruno', 'Clase suelta', 'Quitar'],
+        ['Acosta, Ana', 'Pack x8', 'Quitar'],
+      ]);
+      expect(anotados).toEqual([{ alumnoId: 20 }]);
+      expect(screen.queryByText('Se quitó a Ana Acosta.')).toBeNull();
+    });
+
+    it('con dos quitadas seguidas, cada "Deshacer" anota a quien dice su aviso', async () => {
+      const { usuario, anotados } = claseConAnaYBruno();
+
+      await quitarA(usuario, /Acosta, Ana/);
+      await screen.findByText('Se quitó a Ana Acosta.');
+      await quitarA(usuario, /Paz, Bruno/);
+      await screen.findByText('Se quitó a Bruno Paz.');
+      expect(botonesDeDeshacer()).toHaveLength(2);
+
+      await usuario.click(within(avisoDe('Se quitó a Ana Acosta.')).getByRole('button', { name: 'Deshacer' }));
+      await screen.findByRole('row', { name: /Acosta, Ana/ });
+      expect(botonesDeDeshacer()).toHaveLength(1);
+      await usuario.click(within(avisoDe('Se quitó a Bruno Paz.')).getByRole('button', { name: 'Deshacer' }));
+      await screen.findByRole('row', { name: /Paz, Bruno/ });
+
+      expect(anotados).toEqual([{ alumnoId: 20 }, { alumnoId: 21 }]);
+      expect(botonesDeDeshacer()).toEqual([]);
+    });
+
+    it('si "Deshacer" falla, un aviso de error muestra el mensaje de la API', async () => {
+      const { usuario } = claseConAnaYBruno();
+      servidor.use(
+        http.post('/api/clases/50/asistencias', () =>
+          HttpResponse.json({ error: 'Ana Acosta no tiene clases disponibles' }, { status: 422 }),
+        ),
+      );
+
+      await quitarA(usuario, /Acosta, Ana/);
+      await screen.findByText('Se quitó a Ana Acosta.');
+      await usuario.click(screen.getByRole('button', { name: 'Deshacer' }));
+
+      const error = await screen.findByRole('alert');
+      expect(error).toHaveTextContent(/^Ana Acosta no tiene clases disponiblesCerrar$/);
+      expect(filas()).toEqual([['Paz, Bruno', 'Clase suelta', 'Quitar']]);
+      await usuario.click(within(error).getByRole('button', { name: 'Cerrar' }));
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('si quitar falla, se ve el error y no hay nada que deshacer', async () => {
+      const { usuario } = claseConAnaYBruno();
+      servidor.use(
+        http.delete('/api/asistencias/:id', () => HttpResponse.json({ error: 'El mes ya está liquidado' }, { status: 422 })),
+      );
+
+      await quitarA(usuario, /Acosta, Ana/);
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(/^El mes ya está liquidado$/);
+      expect(screen.queryByText('Se quitó a Ana Acosta.')).toBeNull();
+      expect(botonesDeDeshacer()).toEqual([]);
+    });
+
+    it('no pasa a otra clase', async () => {
+      const { usuario, router } = claseConAnaYBruno();
+      servidor.use(
+        http.get('/api/clases/51', () => HttpResponse.json(unaClase({ id: 51, estilo: 'Salsa' }))),
+        http.get('/api/clases/51/asistencias', () => HttpResponse.json({ items: [] })),
+      );
+      await screen.findByRole('row', { name: /Acosta, Ana/ });
+      await act(() => router.navigate('/clases/51'));
+      await screen.findByText('Todavía no hay asistencias.');
+      await act(() => router.navigate('/clases/50'));
+
+      await quitarA(usuario, /Acosta, Ana/);
+      await screen.findByText('Se quitó a Ana Acosta.');
+      await act(() => router.navigate('/clases/51'));
+
+      await screen.findByRole('heading', { level: 1, name: 'Asistencia · Salsa' });
+      expect(screen.queryByText('Se quitó a Ana Acosta.')).toBeNull();
+    });
+  });
+
   it('al cancelar la clase, el foco pasa a su título', async () => {
     let clase: Clase = HIP_HOP_DEL_10;
     const { usuario } = claseDeHipHop([]);

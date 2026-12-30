@@ -58,10 +58,10 @@ Cada tarea completa su parte de esta tabla.
 
 **Archivos:** `features/agenda/ClasePage.tsx`, `features/agenda/api.ts`; `AvisoDeCambio.tsx` y su test pasan a `components/ui/`; `features/grilla/GrillaPage.tsx` solo cambia el import.
 
-- [ ] Tests en rojo por el motivo correcto.
-- [ ] El aviso aparece al quitar y "Deshacer" vuelve a anotar.
-- [ ] Un error al deshacer se ve.
-- [ ] `pnpm --filter @studio/web test agenda grilla aviso` y `pnpm typecheck` pasan.
+- [x] Tests en rojo por el motivo correcto.
+- [x] El aviso aparece al quitar y "Deshacer" vuelve a anotar.
+- [x] Un error al deshacer se ve.
+- [x] `pnpm --filter @studio/web test agenda grilla aviso` y `pnpm typecheck` pasan.
 
 ## Tarea 3: cambiar el vencimiento de un pago
 

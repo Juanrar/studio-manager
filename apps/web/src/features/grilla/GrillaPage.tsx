@@ -11,7 +11,7 @@ import {
   type ActualizarHorarioInput,
   type Clase,
 } from '@studio/shared';
-import { Aviso, Boton, BotonIcono, Cargando, Flotante, Icono, Pagina, Segmentado, type Ancla } from '../../components/ui/index.tsx';
+import { Aviso, AvisoDeCambio, Boton, BotonIcono, Cargando, Flotante, Icono, Pagina, Segmentado, type Ancla, type ContenidoDelAviso } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
 import { fechaValida } from '../../lib/direccion.ts';
 import { useTelefono } from '../../lib/useMedia.ts';
@@ -27,7 +27,6 @@ import {
   useCrearHorario,
 } from './api.ts';
 import type { Arrastre, Destino } from './arrastre.ts';
-import { AvisoDeCambio, type ContenidoDelAviso } from './AvisoDeCambio.tsx';
 import { EditorDeClase, type Borrador } from './EditorDeClase.tsx';
 import { FIN_GRILLA, INICIO_GRILLA, PASO, PX_POR_MINUTO, aHora, aMinutos } from './minutos.ts';
 import { useArrastre } from './useArrastre.ts';
