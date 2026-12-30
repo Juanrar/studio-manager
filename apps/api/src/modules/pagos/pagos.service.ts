@@ -1,4 +1,11 @@
-import type { IngresosDelPeriodo, Pago, RegistrarPagoInput, ResumenDelPack } from '@studio/shared';
+import type {
+  ComprasDeHoy,
+  IngresosDelPeriodo,
+  Pago,
+  RegistrarPagoInput,
+  ResumenDelPack,
+  Rol,
+} from '@studio/shared';
 import { config } from '../../config.ts';
 import { db, type Ejecutor } from '../../db/client.ts';
 import { dividirEnPartes } from '../../lib/dinero.ts';
@@ -164,6 +171,14 @@ export async function tienePagoConClasesPara(ej: Ejecutor, alumnoId: number, fec
 function primeroElQueVenceAntes(a: repo.PagoValido, b: repo.PagoValido): number {
   if (a.venceEl !== b.venceEl) return a.venceEl < b.venceEl ? -1 : 1;
   return a.fecha.getTime() - b.fecha.getTime() || a.id - b.id;
+}
+
+export async function comprasDeHoy(hoy: FechaDia, rol: Rol): Promise<ComprasDeHoy> {
+  const filas = await repo.listarComprasDelDia(db, hoy, config.tzEstudio);
+  return {
+    total: rol === 'admin' ? filas.reduce((suma, fila) => suma + fila.monto, 0) : null,
+    items: filas.map(({ fecha, ...compra }) => ({ ...compra, fecha: fecha.toISOString() })),
+  };
 }
 
 export async function ingresosDelPeriodo(periodo: Periodo): Promise<IngresosDelPeriodo> {

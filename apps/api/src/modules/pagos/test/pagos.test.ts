@@ -25,6 +25,7 @@ import {
 import { actualizarAlumno } from '../../alumnos/alumnos.service.ts';
 import { darDeBajaPorNoComprar } from '../../alumnos/baja-automatica.service.ts';
 import { actualizarPack } from '../../packs/packs.service.ts';
+import { anularPago, registrarPago as cobrar } from '../pagos.service.ts';
 
 let base: BaseDeTest;
 let app: FastifyInstance;
@@ -563,5 +564,90 @@ describe('anular el pago que reactivó a Lucía', () => {
     expect((await segundo!).statusCode).toBe(201);
     expect((await anulado!).statusCode).toBe(200);
     expect(await estadoDe(lucia.id)).toEqual({ activo: true, cambios: bajaYReactivacion() });
+  });
+});
+
+describe('GET /api/pagos/compras-de-hoy', () => {
+  const AYER_A_LAS_23_30 = new Date('2026-03-10T02:30:00Z');
+  const HOY_A_LAS_00_10 = new Date('2026-03-10T03:10:00Z');
+  const HOY_A_LAS_10 = new Date('2026-03-10T13:00:00Z');
+  const HOY_A_LAS_11 = new Date('2026-03-10T14:00:00Z');
+  let lucia: Alumno;
+  let packX4: Pack;
+
+  beforeEach(async () => {
+    lucia = await crearAlumnoDeTest({ nombre: 'Lucía', apellido: 'Paz' });
+    packX4 = await crearPackDeTest({ nombre: 'Pack x4', cantidadClases: 4, precio: 5200 });
+  });
+
+  async function comprado(alumnoId: number, packId: number, medio: 'efectivo' | 'transferencia', momento: Date) {
+    const dia = momento === AYER_A_LAS_23_30 ? '2026-03-09' : '2026-03-10';
+    return (await cobrar({ alumnoId, packId, medio }, recepcion.id, momento, dia)).id;
+  }
+
+  async function cargarCompras() {
+    const deLasOnce = await comprado(lucia.id, packX4.id, 'transferencia', HOY_A_LAS_11);
+    await comprado(martina.id, packX8.id, 'efectivo', AYER_A_LAS_23_30);
+    const deMedianoche = await comprado(martina.id, packX8.id, 'efectivo', HOY_A_LAS_00_10);
+    const anulada = await comprado(lucia.id, packX8.id, 'efectivo', HOY_A_LAS_10);
+    await anularPago(anulada, 'Se cargó dos veces', recepcion.id, AHORA, '2026-03-10');
+    return { deLasOnce, deMedianoche };
+  }
+
+  function itemsEsperados({ deLasOnce, deMedianoche }: { deLasOnce: number; deMedianoche: number }) {
+    return [
+      {
+        id: deLasOnce,
+        alumno: { id: lucia.id, nombre: 'Lucía', apellido: 'Paz' },
+        pack: 'Pack x4',
+        monto: 5200,
+        medio: 'transferencia',
+        fecha: '2026-03-10T14:00:00.000Z',
+      },
+      {
+        id: deMedianoche,
+        alumno: { id: martina.id, nombre: 'Martina', apellido: 'García' },
+        pack: 'Pack x8',
+        monto: 9600,
+        medio: 'efectivo',
+        fecha: '2026-03-10T03:10:00.000Z',
+      },
+    ];
+  }
+
+  function consultar(cookie?: string) {
+    return app.inject({
+      method: 'GET',
+      url: '/api/pagos/compras-de-hoy',
+      headers: cookie === undefined ? {} : { cookie },
+    });
+  }
+
+  it('salen de la más nueva a la más vieja, sin las anuladas ni las de otro día', async () => {
+    const compras = await cargarCompras();
+
+    const respuesta = await consultar(cookieRecepcion);
+
+    expect(respuesta.statusCode).toBe(200);
+    expect(respuesta.json()).toEqual({ total: null, items: itemsEsperados(compras) });
+  });
+
+  it('el administrador recibe el total y recepción recibe total null', async () => {
+    const compras = await cargarCompras();
+
+    const comoAdmin = await consultar(cookieAdmin);
+    const comoRecepcion = await consultar(cookieRecepcion);
+
+    expect(comoAdmin.statusCode).toBe(200);
+    expect(comoAdmin.json()).toEqual({ total: 14_800, items: itemsEsperados(compras) });
+    expect(comoRecepcion.statusCode).toBe(200);
+    expect(comoRecepcion.json()).toEqual({ total: null, items: itemsEsperados(compras) });
+  });
+
+  it('sin sesión responde 401', async () => {
+    const respuesta = await consultar();
+
+    expect(respuesta.statusCode).toBe(401);
+    expect(respuesta.json()).toEqual({ error: 'Tenés que iniciar sesión' });
   });
 });

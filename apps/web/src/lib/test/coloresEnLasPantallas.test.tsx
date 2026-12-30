@@ -16,7 +16,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-it.each(['/agenda', '/grilla?vista=semana&fecha=2026-03-10', '/grilla?vista=mes&fecha=2026-03-10'])(
+it.each(['/agenda?fecha=2026-03-11', '/grilla?vista=semana&fecha=2026-03-10', '/grilla?vista=mes&fecha=2026-03-10'])(
   '%s pinta la clase con el color de su estilo',
   async (ruta) => {
     conSesion(ADMIN);

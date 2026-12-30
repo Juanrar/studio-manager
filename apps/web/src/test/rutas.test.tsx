@@ -43,7 +43,9 @@ describe('rutas', () => {
 
     await usuario.click(within(screen.getByRole('navigation', { name: 'Menú' })).getByRole('link', { name: 'Agenda' }));
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Agenda' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /^(Lunes|Martes|Miércoles|Jueves|Viernes|Sábado|Domingo) \d+ de / }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

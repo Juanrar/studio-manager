@@ -55,7 +55,7 @@ test('recepción de punta a punta: pago, asistencia, cobro en el acto y liquidac
     await page.getByLabel('Email').fill(ADMIN_E2E.email);
     await page.getByLabel('Contraseña').fill(ADMIN_E2E.password);
     await page.getByRole('button', { name: 'Entrar' }).click();
-    await expect(page.getByRole('heading', { name: 'Agenda', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Agenda de hoy' })).toBeVisible();
   });
 
   await test.step('dar de alta a un profesor con 50%', async () => {
@@ -121,8 +121,12 @@ test('recepción de punta a punta: pago, asistencia, cobro en el acto y liquidac
 
   await test.step('tomar asistencia y cobrar una clase suelta en el acto', async () => {
     await irA(page, 'Agenda');
-    await expect(page.getByRole('listitem').filter({ hasText: 'Hip-Hop' })).toContainText('20:00a 21:30');
-    await page.getByRole('link', { name: /Hip-Hop/ }).click();
+    const fila = page.getByRole('region', { name: 'Agenda de hoy' }).getByRole('listitem').filter({ hasText: 'Hip-Hop' });
+    const terminadas = page.getByRole('button', { name: /terminada/ });
+    await expect(fila.or(terminadas).first()).toBeVisible();
+    if (await terminadas.isVisible()) await terminadas.click();
+    await expect(fila).toContainText('20:00');
+    await fila.getByRole('link').click();
     await expect(page.getByRole('heading', { name: 'Asistencia · Hip-Hop' })).toBeVisible();
 
     const panel = page.getByRole('complementary', { name: 'Anotar en Hip-Hop' });
