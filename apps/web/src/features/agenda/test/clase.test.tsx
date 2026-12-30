@@ -1056,6 +1056,39 @@ describe('/clases/:id', () => {
       expect(botonesDeDeshacer()).toEqual([]);
     });
 
+    it('al deshacer, el foco pasa al título de las asistencias', async () => {
+      const { usuario } = claseConAnaYBruno();
+
+      await quitarA(usuario, /Acosta, Ana/);
+      await screen.findByText('Se quitó a Ana Acosta.');
+      await usuario.click(screen.getByRole('button', { name: 'Deshacer' }));
+
+      expect(screen.getByRole('heading', { level: 2, name: 'Asistencias' })).toHaveFocus();
+    });
+
+    it('si el alumno vuelve a la clase por otro lado, su aviso se va, y otra quitada deja uno solo', async () => {
+      const { usuario, anotados } = claseConAnaYBruno();
+      servidor.use(
+        http.get('/api/alumnos', () =>
+          HttpResponse.json(
+            unListadoDeAlumnos([unAlumnoEnListado({ id: 20, nombre: 'Ana', apellido: 'Acosta', ...CON_PACK_X8 })]),
+          ),
+        ),
+      );
+
+      await quitarA(usuario, /Acosta, Ana/);
+      await screen.findByText('Se quitó a Ana Acosta.');
+      await usuario.type(screen.getByRole('searchbox'), 'acosta');
+      await usuario.click(await screen.findByRole('button', { name: 'Anotar a Ana Acosta' }));
+      await screen.findByRole('row', { name: /Acosta, Ana/ });
+      expect(screen.queryByText('Se quitó a Ana Acosta.')).toBeNull();
+
+      await quitarA(usuario, /Acosta, Ana/);
+      await screen.findByText('Se quitó a Ana Acosta.');
+      expect(botonesDeDeshacer()).toHaveLength(1);
+      expect(anotados).toEqual([{ alumnoId: 20 }]);
+    });
+
     it('si "Deshacer" falla, un aviso de error muestra el mensaje de la API', async () => {
       const { usuario } = claseConAnaYBruno();
       servidor.use(
