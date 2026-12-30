@@ -14,20 +14,23 @@ Pedido del estudio, 2026-12-24. Se probaron tres variantes de la pantalla de Alu
 - La referencia visual es el prototipo: `apps/web/prototipos/alumnos/Clara.tsx`, `clara.css`, `comun.tsx` y `comun.css`. Se copian medidas y colores, no el código: la app usa clases de Tailwind y sus componentes. Nada en `src/` importa del prototipo.
 - Alumnos queda como en el prototipo. Las demás pantallas conservan su distribución y toman los colores, la barra lateral, los encabezados, las tablas y los diálogos nuevos.
 
+La tabla tiene los valores de hoy. Cambiaron el 2026-12-29: ver "Gris metalizado", al final.
+
 | Variable | Valor | Uso |
 |---|---|---|
-| `fondo` | `#f5f5f7` | página |
-| `lateral` | `#ebebee` | barra lateral |
-| `panel` | `#ffffff` | superficies, diálogos |
-| `elevado` | `#f2f2f5` | fila al pasar el mouse, bloque destacado dentro de una superficie |
-| `resalte` | `#e4e4e8` | opción elegida, botón secundario, fondo de un medidor |
-| `borde` | `#ececef` | línea entre filas |
-| `borde-fuerte` | `#d5d5da` | borde de entradas, línea de las solapas, menús flotantes |
+| `fondo` | `#d9dbe0` | página |
+| `lateral` | `#cccfd5` | barra lateral |
+| `panel` | `#e6e8ec` | color de base del metal: superficies, diálogos, menús |
+| `claro` | `#f1f3f6` | campos donde se escribe |
+| `elevado` | `rgb(30 34 46 / 0.055)` | fila al pasar el mouse, bloque destacado dentro de una superficie |
+| `resalte` | `rgb(30 34 46 / 0.115)` | opción elegida, botón secundario, fondo de un medidor |
+| `borde` | `rgb(30 34 46 / 0.09)` | línea entre filas |
+| `borde-fuerte` | `#b0b4bc` | borde de entradas, línea de las solapas, menús flotantes |
 | `texto` | `#1d1d1f` | |
-| `tenue` | `#5f5f65` | texto secundario |
-| `apagado` | `#6a6a70` | etiquetas y ayudas |
-| `acento` | `#0a66e0` | |
-| `acento-fondo` | `#e1ecfd` | fila elegida |
+| `tenue` | `#4c4d53` | texto secundario |
+| `apagado` | `#55565d` | etiquetas y ayudas |
+| `acento` | `#0a5fd2` | |
+| `acento-fondo` | `#cbdaf3` | fila elegida |
 | `serie-verde` | `#2b9a5c` | gráficos |
 | `serie-ambar` | `#e09100` | gráficos |
 
@@ -107,3 +110,31 @@ Decisiones al hacerla:
 - [x] `pnpm mirar` con todas las rutas del mapa, sin errores de consola.
 - [x] `docs/arquitectura frontend.md` describe el tema claro.
 - [x] Se borró `apps/web/prototipos/`.
+
+## Gris metalizado
+
+Ajuste pedido por el estudio, 2026-12-29: que el blanco sea un gris metalizado y la app conserve su diseño. También pidió color para los íconos de Horarios y Usuarios, que eran los dos grises de la barra lateral. Donde este archivo dice "superficie blanca" o "algo blanco", ahora es de metal.
+
+- Cambió toda la escala y no solo `panel`. Con el blanco en gris y el resto igual, las superficies quedaban más oscuras que la página. `fondo` y `lateral` bajaron con `panel`, y la superficie sigue siendo más clara que lo que la rodea.
+- El metal es la clase `metal` de `index.css`: el color `panel`, una luz que cae desde arriba, un canto claro de 1 px y una textura cepillada. La página y la barra lateral son mates, así el material distingue lo que está apoyado encima.
+- La luz se termina 6rem antes del final. El pie fijo de un diálogo usa `metal-sin-brillo`, que es igual a ese tramo, y no se nota dónde empieza.
+- Los campos usan `claro`, más claro que el metal, para que se vea dónde se escribe.
+- `elevado`, `resalte` y `borde` son translúcidos. Con un gris fijo, el mismo bloque se veía más marcado en la parte iluminada de la superficie que abajo, y en Mes las líneas entre los días de otro mes casi no se veían.
+- `acento` bajó de `#0a66e0` a `#0a5fd2` para que el texto azul llegue a 4,5:1 sobre el metal.
+- Las clases de la grilla mezclan su color con `claro`. Con `panel` se veían sucias.
+- Con `prefers-contrast: more` no hay luz ni textura.
+- Se descartaron un reflejo en diagonal, que se repetía igual en cada superficie y pasaba por debajo de los datos, y la textura al 13%, que competía con las líneas de las tablas.
+
+El contraste se midió sobre los píxeles de las capturas, porque el fondo de un texto ya no es de un solo color. En 33 estados, a 1280 y 390 px, el texto más justo da 4,61:1.
+
+La textura es una imagen, `apps/web/src/cepillado.webp`. Empezó como un SVG con un filtro, pero dibujarlo al desplazar una tabla de 400 filas costaba más del doble. Para hacer otra, dibujar este SVG en un canvas de 480 × 240 y guardarlo como WebP con calidad 1:
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="240">
+  <filter id="cepillado" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency=".003 .85" numOctaves="2" seed="7" stitchTiles="stitch"/>
+    <feColorMatrix values="0 0 0 0 .12  0 0 0 0 .13  0 0 0 0 .18  0 0 0 .9 -.28"/>
+  </filter>
+  <rect width="480" height="240" filter="url(#cepillado)" opacity=".08"/>
+</svg>
+```

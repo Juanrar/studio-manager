@@ -397,13 +397,13 @@ export function GrillaPage() {
               aria-label={volver}
               title={volver}
               onClick={() => ir({})}
-              className="flex h-8 items-center justify-center gap-1.5 rounded-lg bg-panel px-2 font-medium max-md:min-h-10 max-md:min-w-10 text-acento shadow-superficie hover:bg-elevado xl:px-2.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acento"
+              className="flex h-8 items-center justify-center gap-1.5 rounded-lg metal px-2 font-medium max-md:min-h-10 max-md:min-w-10 text-acento shadow-superficie hover:brightness-95 xl:px-2.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acento"
             >
               <Icono nombre="historial" />
               <span className="hidden xl:inline">{volver}</span>
             </button>
           )}
-          <div className="flex items-center rounded-lg bg-panel shadow-superficie max-md:flex-1">
+          <div className="flex items-center rounded-lg metal shadow-superficie max-md:flex-1">
             <BotonIcono icono="anterior" etiqueta={`${periodo.etiqueta} anterior`} onClick={() => ir({ fecha: periodo.anterior })} />
             <span className="w-24 text-center font-medium whitespace-nowrap tabular-nums max-md:flex-1 sm:w-32">{periodo.rango}</span>
             <BotonIcono

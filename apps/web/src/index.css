@@ -58,7 +58,7 @@
 }
 
 /*
-  Colores y tipografía de la app. Se usan como clases de Tailwind: bg-panel, text-tenue, border-borde.
+  Colores y tipografía de la app. Se usan como clases de Tailwind: bg-fondo, text-tenue, border-borde.
   La app es solo clara; color-scheme aclara también los controles nativos (fechas, selects, scroll).
 */
 @theme {
@@ -67,18 +67,19 @@
   --text-sm: 0.8125rem;
   --text-sm--line-height: 1.25rem;
 
-  --color-fondo: #f5f5f7; /* página */
-  --color-lateral: #ebebee; /* barra lateral */
-  --color-panel: #ffffff; /* superficies, ventana de la ficha y diálogos */
-  --color-elevado: #f2f2f5; /* bloques destacados y filas al pasar el mouse */
-  --color-resalte: #e4e4e8; /* opción elegida, botón secundario y fondo de un medidor */
-  --color-borde: #ececef; /* líneas entre filas y celdas */
-  --color-borde-fuerte: #d5d5da; /* bordes de entradas, solapas y menús flotantes */
+  --color-fondo: #d9dbe0; /* página */
+  --color-lateral: #cccfd5; /* barra lateral */
+  --color-panel: #e6e8ec; /* superficies, ventana de la ficha y diálogos */
+  --color-claro: #f1f3f6;
+  --color-elevado: rgb(30 34 46 / 0.055); /* bloques destacados y filas al pasar el mouse */
+  --color-resalte: rgb(30 34 46 / 0.115); /* opción elegida, botón secundario y fondo de un medidor */
+  --color-borde: rgb(30 34 46 / 0.09); /* líneas entre filas y celdas */
+  --color-borde-fuerte: #b0b4bc; /* bordes de entradas, solapas y menús flotantes */
   --color-texto: #1d1d1f;
-  --color-tenue: #5f5f65; /* texto secundario; el único gris legible sobre resalte */
-  --color-apagado: #6a6a70; /* etiquetas, encabezados de columna y ayudas */
-  --color-acento: #0a66e0;
-  --color-acento-fondo: #e1ecfd; /* fila elegida */
+  --color-tenue: #4c4d53; /* texto secundario; el único gris legible sobre resalte */
+  --color-apagado: #55565d; /* etiquetas, encabezados de columna y ayudas */
+  --color-acento: #0a5fd2;
+  --color-acento-fondo: #cbdaf3; /* fila elegida */
   --color-serie-verde: #2b9a5c; /* porciones de gráficos */
   --color-serie-ambar: #e09100; /* porciones de gráficos y medidores */
 
@@ -89,11 +90,11 @@
   --color-menu-asistente: #12a594;
   --color-menu-packs: #f76b15;
   --color-menu-profesores: #3e63dd;
-  --color-menu-horarios: #6e6e73;
-  --color-menu-usuarios: #6e6e73;
+  --color-menu-horarios: #d6409f;
+  --color-menu-usuarios: #cc8500;
   --color-menu-liquidaciones: #2b9a5c;
 
-  --shadow-superficie: 0 1px 2px rgb(0 0 0 / 0.04);
+  --shadow-superficie: 0 0 0 0.5px rgb(40 46 58 / 0.13), 0 1px 2px rgb(30 34 42 / 0.12);
 
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1); /* la curva de todo lo que responde o entra */
 }
@@ -107,6 +108,21 @@
   --duracion-entrada: 200ms;
   --duracion-hoja: 250ms;
   --escala-apretada: 0.97;
+
+  --brillo-del-canto: rgb(255 255 255 / 0.95);
+  --brillo: rgb(255 255 255 / 0.64);
+}
+
+@utility metal {
+  background-color: var(--color-panel);
+  background-image:
+    url('./cepillado.webp'),
+    linear-gradient(to bottom, var(--brillo-del-canto) 1px, var(--brillo) 1px, transparent max(60%, 100% - 6rem));
+}
+
+@utility metal-sin-brillo {
+  background-color: var(--color-panel);
+  background-image: url('./cepillado.webp');
 }
 
 /* Lo que se toca: cambia al apretar, no al soltar. */
@@ -223,8 +239,13 @@ body {
 /* Con más contraste, las superficies y los campos muestran su borde. */
 @media (prefers-contrast: more) {
   :root {
-    --color-borde: #8e8e93;
+    --color-borde: #7d7d83;
     --color-borde-fuerte: #5f5f65;
+  }
+
+  .metal,
+  .metal-sin-brillo {
+    background-image: none;
   }
 
   .shadow-superficie:not(:focus-visible),

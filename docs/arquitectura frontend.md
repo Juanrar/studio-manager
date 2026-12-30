@@ -11,7 +11,7 @@ Ubicación: `apps/web`. Panel interno para el personal del estudio, detrás de u
 | Rutas | React Router | Suficiente para unas diez pantallas. TanStack Router da más tipado pero necesita un plugin de generación de código |
 | Datos del servidor | TanStack Query | Caché, recarga después de guardar, estados de carga y error |
 | Formularios | React Hook Form + Zod | Usa los esquemas de `packages/shared`, los mismos que valida la API |
-| Estilos | Tailwind CSS 4 | Con componentes propios chicos en `components/ui`. No se usa shadcn/ui: su CLI es interactivo y la app es casi toda tablas, formularios y diálogos. La app es solo clara y su aspecto sigue a Ajustes de macOS: fondo gris muy claro, superficies blancas y casi sin bordes, con la fuente Inter empaquetada. Los colores y las decisiones están en [tema-claro.md](features/tema-claro.md) |
+| Estilos | Tailwind CSS 4 | Con componentes propios chicos en `components/ui`. No se usa shadcn/ui: su CLI es interactivo y la app es casi toda tablas, formularios y diálogos. La app es solo clara y su aspecto sigue a Ajustes de macOS: fondo gris mate, superficies de gris metalizado más claras que el fondo y casi sin bordes, con la fuente Inter empaquetada. Los colores y las decisiones están en [tema-claro.md](features/tema-claro.md) |
 | Tests | Vitest + Testing Library + MSW | MSW simula la API a nivel de red. Una prueba de punta a punta con Playwright recorre el flujo real contra la API |
 
 ## Estructura de carpetas
@@ -75,7 +75,8 @@ Todas salen de `components/ui/index.tsx`. Una pantalla no arma su propio botón,
 | Tarea corta que interrumpe | `Dialogo` con `PieDeDialogo` |
 | Ficha sobre un listado | `Ventana` |
 | Editor al lado de lo que se tocó | `Flotante` |
-| Bloque blanco sobre el fondo | la clase `superficie` |
+| Bloque apoyado sobre el fondo | la clase `superficie` |
+| Algo que flota sobre otra cosa | la clase `metal`, con su borde y su sombra |
 | Algo que se toca y no es `Boton` | la clase `se-aprieta` |
 
 `Tabla` con `enRenglones` muestra cada fila como un renglón cuando no entra en su lugar: la primera celda es el título, las demás van debajo y las acciones quedan a la vista. Las filas se escriben con `Fila`, no con `<tr>`. `etiqueta` es el texto que va delante de un dato que no se entiende solo.
@@ -122,7 +123,7 @@ Una tabla `incrustada` en renglones compensa sola el relleno de su panel.
 <Segmentado etiqueta="Vista" opciones={VISTAS} elegida={vista} alElegir={elegirVista} />
 ```
 
-`Vacio` dice qué pasa en `titulo` y qué hacer en el contenido o en `accion`. Dentro de algo blanco lleva `incrustado`.
+`Vacio` dice qué pasa en `titulo` y qué hacer en el contenido o en `accion`. Dentro de una superficie lleva `incrustado`.
 
 ```tsx
 <Vacio titulo="Todavía no hay packs" accion={<Boton onClick={crear}>Nuevo pack</Boton>}>

@@ -44,7 +44,7 @@ export function VistaDelMes({
                 onClick={() => alElegirDia(fecha)}
                 className={`se-aprieta flex min-w-0 flex-col gap-0.5 overflow-hidden border-borde p-1.5 text-left max-md:p-1 ${desplazamiento < 6 ? 'border-r' : ''} ${
                   lunes === semanas.at(-1) ? '' : 'border-b'
-                } ${esDelMes ? 'hover:bg-elevado' : 'bg-fondo hover:bg-resalte'}`}
+                } ${esDelMes ? 'hover:bg-elevado' : 'bg-fondo hover:brightness-95'}`}
               >
                 <span
                   className={`mb-0.5 grid h-5 min-w-5 place-items-center self-start rounded-full px-1 text-xs ${

@@ -16,7 +16,7 @@ function DetalleFlotante({ titulo, lineas, posicion }: { titulo: string; lineas:
   return (
     <div
       role="tooltip"
-      className="pointer-events-none absolute top-0 z-10 whitespace-nowrap rounded-md border border-borde-fuerte bg-elevado px-2.5 py-1.5 text-xs shadow-lg"
+      className="pointer-events-none absolute top-0 z-10 whitespace-nowrap rounded-md border border-borde-fuerte metal px-2.5 py-1.5 text-xs shadow-lg"
       style={{ left: `${posicion * 100}%`, transform: `translateX(-${posicion * 100}%)` }}
     >
       <p className="font-medium text-texto">{titulo}</p>

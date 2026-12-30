@@ -11,7 +11,7 @@ const SANGRIA = 10;
 const COLUMNAS_CON_HORAS = 'grid grid-cols-[64px_minmax(0,1fr)] max-md:grid-cols-[40px_minmax(0,1fr)]';
 
 const colorDeTexto = (color: string) => `color-mix(in oklab, ${color} 55%, black)`;
-const colorDeFondo = (color: string) => `color-mix(in oklab, ${color} 17%, var(--color-panel))`;
+const colorDeFondo = (color: string) => `color-mix(in oklab, ${color} 17%, var(--color-claro))`;
 
 export function nombreDeLaClase(clase: Clase): string {
   const estilo = clase.nivel === null ? clase.estilo : `${clase.estilo} ${clase.nivel}`;

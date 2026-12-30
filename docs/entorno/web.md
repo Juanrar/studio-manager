@@ -44,7 +44,10 @@ Qué pieza va en cada caso: "Piezas" en `docs/arquitectura frontend.md`.
 
 ## Superficies, capas y animaciones
 
-- Una tarjeta apoyada sobre `fondo` usa `superficie` de `components/ui`. Dentro de algo blanco van `<Tabla incrustada>` y `<Panel incrustado>`.
+- Una tarjeta apoyada sobre `fondo` usa `superficie` de `components/ui`. Dentro de una superficie van `<Tabla incrustada>` y `<Panel incrustado>`.
+- El gris metalizado es la clase `metal`, que ya trae `superficie`. `bg-panel` da el mismo gris pero liso. Un campo donde se escribe usa `bg-claro`.
+- `elevado`, `resalte` y `borde` son translúcidos: oscurecen lo que tienen debajo y no lo tapan. Un menú, un globo o un aviso que flota usa `metal`; con `bg-elevado` se lee lo de atrás.
+- Un elemento con `metal` o `bg-fondo` no lleva `hover:bg-resalte`: la clase reemplaza el color opaco y se ve lo de atrás. Lleva `hover:brightness-95`.
 - `VistaDeSemana` tiene `isolate`: sus `z-index` (clases, línea "Ahora") se comparan solo entre ellos. Sin eso, la línea se dibuja encima del editor flotante y del menú del teléfono.
 - `.dialogo-entrando` no lleva `both` ni `forwards`. Una animación de `transform` que queda aplicada cambia la referencia de los `fixed` de adentro, por ejemplo un `Dialogo` abierto desde una `Ventana`.
 - En el cuerpo de `Pagina`, `sticky top-0` ya respeta el relleno: Chromium descuenta el `padding` del contenedor con scroll. Con `top-3` el elemento queda corrido.

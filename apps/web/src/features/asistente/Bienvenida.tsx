@@ -54,7 +54,7 @@ export function Sugerencias({ esAdmin, alUsar }: { esAdmin: boolean; alUsar: (fr
           key={sugerencia.titulo}
           type="button"
           onClick={() => alUsar(sugerencia.frase)}
-          className={`se-aprieta inline-flex h-8 flex-none items-center justify-center gap-1.5 rounded-full border border-borde-fuerte bg-panel px-3 font-medium whitespace-nowrap text-tenue max-md:h-auto max-md:min-h-10 max-md:gap-1 max-md:px-2 max-md:leading-4 max-md:whitespace-normal max-md:last:odd:col-span-2 ${enfoque} hover:border-acento/50 hover:bg-resalte hover:text-texto`}
+          className={`se-aprieta inline-flex h-8 flex-none items-center justify-center gap-1.5 rounded-full border border-borde-fuerte metal px-3 font-medium whitespace-nowrap text-tenue max-md:h-auto max-md:min-h-10 max-md:gap-1 max-md:px-2 max-md:leading-4 max-md:whitespace-normal max-md:last:odd:col-span-2 ${enfoque} hover:border-acento/50 hover:brightness-95 hover:text-texto`}
         >
           <Icono nombre={sugerencia.icono} className="size-3.5 flex-none" />
           {sugerencia.titulo}

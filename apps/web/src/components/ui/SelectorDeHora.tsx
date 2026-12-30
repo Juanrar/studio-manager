@@ -194,7 +194,7 @@ export function SelectorDeHora({ valor, alCambiar, etiqueta, id }: Props) {
       <div
         ref={raiz}
         onBlur={alPerderElFoco}
-        className={`inline-flex items-center overflow-hidden rounded-lg border bg-panel focus-within:border-acento focus-within:ring-1 focus-within:ring-acento ${malEscrita ? 'border-red-600' : 'border-borde-fuerte'}`}
+        className={`inline-flex items-center overflow-hidden rounded-lg border bg-claro inset-shadow-xs focus-within:border-acento focus-within:ring-1 focus-within:ring-acento ${malEscrita ? 'border-red-600' : 'border-borde-fuerte'}`}
       >
         <input
           ref={entrada}
@@ -236,7 +236,7 @@ export function SelectorDeHora({ valor, alCambiar, etiqueta, id }: Props) {
               tabIndex={-1}
               onMouseDown={(evento) => evento.preventDefault()}
               style={ubicacion ?? undefined}
-              className="fixed z-30 max-h-64 overflow-y-auto overscroll-contain rounded-md border border-borde-fuerte bg-panel py-1 shadow-2xl shadow-black/20"
+              className="fixed z-30 max-h-64 overflow-y-auto overscroll-contain rounded-md border border-borde-fuerte metal py-1 shadow-2xl shadow-black/20"
             >
               {visibles.map((franja) => (
                 <li

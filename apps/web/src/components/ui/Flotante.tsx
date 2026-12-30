@@ -47,7 +47,7 @@ export function Flotante({
         ref={cuadro}
         role="dialog"
         aria-label={etiqueta}
-        className={`flotante-entrando fixed z-20 rounded-lg border border-borde-fuerte bg-panel p-3 shadow-2xl shadow-black/20 ${alto > altoLibre ? 'overflow-y-auto' : ''}`}
+        className={`flotante-entrando fixed z-20 rounded-lg border border-borde-fuerte metal p-3 shadow-2xl shadow-black/20 ${alto > altoLibre ? 'overflow-y-auto' : ''}`}
         style={{ left: izquierda, top: arriba, width: anchoQueEntra, maxHeight: alto > altoLibre ? altoLibre : undefined, transformOrigin: origen }}
       >
         {children}

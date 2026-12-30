@@ -44,7 +44,7 @@ export function Buscador({
       <input
         type="search"
         aria-label={etiqueta}
-        className="h-8 w-full rounded-lg bg-resalte pr-2.5 pl-[33px] text-texto outline-hidden placeholder:text-tenue focus:bg-panel focus:ring-2 focus:ring-acento max-md:h-10 max-md:text-base"
+        className="h-8 w-full rounded-lg bg-resalte pr-2.5 pl-[33px] text-texto outline-hidden placeholder:text-tenue focus:bg-claro focus:ring-2 focus:ring-acento max-md:h-10 max-md:text-base"
         {...props}
       />
     </div>
@@ -61,7 +61,7 @@ export function Interruptor({
       <input
         type="checkbox"
         role="switch"
-        className={`h-5 w-[34px] flex-none cursor-pointer appearance-none rounded-full bg-apagado/80 p-0.5 before:block before:size-4 before:rounded-full before:bg-white before:shadow-sm before:transition-transform before:duration-200 before:ease-out checked:bg-acento checked:before:translate-x-3.5 ${enfoque}`}
+        className={`h-5 w-[34px] flex-none cursor-pointer appearance-none rounded-full bg-apagado/80 p-0.5 before:block before:size-4 before:rounded-full before:bg-claro before:shadow-sm before:transition-transform before:duration-200 before:ease-out checked:bg-acento checked:before:translate-x-3.5 ${enfoque}`}
         {...props}
       />
     </label>

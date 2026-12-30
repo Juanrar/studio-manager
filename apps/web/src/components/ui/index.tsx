@@ -30,7 +30,7 @@ const estilosBoton: Record<VarianteBoton, string> = {
   peligro: 'border border-red-500/30 bg-red-500/15 text-red-800 hover:bg-red-500/25',
 };
 
-export const superficie = 'rounded-xl bg-panel shadow-superficie';
+export const superficie = 'rounded-xl metal shadow-superficie';
 
 export const enfoque = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acento';
 
@@ -67,7 +67,7 @@ export function BotonIcono({
 }
 
 const estiloEntrada =
-  'w-full rounded-lg border border-borde-fuerte bg-panel px-2.5 py-1.5 text-texto placeholder:text-apagado focus:border-acento focus:outline-none focus:ring-1 focus:ring-acento max-md:min-h-10 max-md:text-base';
+  'w-full rounded-lg border border-borde-fuerte bg-claro inset-shadow-xs px-2.5 py-1.5 text-texto placeholder:text-apagado focus:border-acento focus:outline-none focus:ring-1 focus:ring-acento max-md:min-h-10 max-md:text-base';
 
 export function Campo({
   etiqueta,

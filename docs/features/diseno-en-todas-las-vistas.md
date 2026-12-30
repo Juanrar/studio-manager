@@ -14,7 +14,7 @@ El tema claro cambió los colores de toda la app, pero solo Alumnos y Profesores
 
 1. **Una sola gramática.** Lo que se ve igual se comporta igual. Se usan las piezas de `components/ui`; una pantalla no inventa su propio botón, interruptor, buscador ni lista.
 2. **Jerarquía por peso, tamaño y espacio**, no por líneas ni colores. Una sola acción principal (azul) por pantalla o diálogo. El color queda para el estado y la acción.
-3. **Superficies blancas sobre gris**, sin tarjeta dentro de tarjeta con borde. Un bloque dentro de una superficie usa `elevado`.
+3. **Superficies claras sobre un fondo más oscuro**, sin tarjeta dentro de tarjeta con borde. Un bloque dentro de una superficie usa `elevado`. Las superficies eran blancas; desde el 2026-12-29 son de gris metalizado (ver "Gris metalizado" en [tema-claro.md](tema-claro.md)).
 4. **Respuesta al apretar**, no al soltar: todo lo que se toca cambia en menos de 100 ms.
 5. **Movimiento corto y con motivo.** `ease-out`, menos de 300 ms, solo `transform` y `opacity`. Nada se anima al navegar con teclado, al buscar ni al cambiar de pestaña. Con `prefers-reduced-motion` no hay desplazamientos.
 6. **En el teléfono** (menos de 768 px): se toca en 40 px o más, los campos usan letra de 16 px para que iOS no amplíe la página, y ninguna tabla esconde datos ni botones a la derecha.

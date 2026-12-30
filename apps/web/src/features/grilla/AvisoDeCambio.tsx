@@ -32,7 +32,7 @@ export function AvisoDeCambio({
     <div
       role={aviso.tipo === 'error' ? 'alert' : 'status'}
       className={`pointer-events-auto flex max-w-full items-center justify-end gap-x-3 rounded-lg border max-md:flex-wrap py-2 pr-2 pl-3 shadow-2xl shadow-black/20 ${
-        aviso.tipo === 'error' ? 'border-red-500/30 bg-red-50 text-red-800' : 'border-borde-fuerte bg-panel'
+        aviso.tipo === 'error' ? 'border-red-500/30 bg-red-100 text-red-800' : 'border-borde-fuerte metal'
       }`}
     >
       <span className="max-md:w-full">{aviso.texto}</span>

@@ -169,7 +169,7 @@ export function EditarClase({ clase }: { clase: Clase }) {
           role="menu"
           aria-label="Editar clase"
           onKeyDown={moverEntreItems}
-          className="flotante-entrando absolute top-full right-0 z-20 mt-1 w-64 origin-top-right rounded-xl border border-borde-fuerte bg-panel p-1 shadow-2xl shadow-black/20"
+          className="flotante-entrando absolute top-full right-0 z-20 mt-1 w-64 origin-top-right rounded-xl border border-borde-fuerte metal p-1 shadow-2xl shadow-black/20"
         >
           {admiteSuplencia(clase) && (
             <>

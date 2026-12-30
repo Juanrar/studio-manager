@@ -108,7 +108,7 @@ function DialogoAbierto({ titulo, alCerrar, children }: PropsDeDialogo) {
         aria-labelledby={idTitulo}
         data-dialogo=""
         tabIndex={-1}
-        className={`flex max-h-full w-full flex-col rounded-t-[14px] bg-panel shadow-2xl shadow-black/20 outline-none md:max-w-lg md:rounded-b-[14px] ${relevaAOtro ? '' : 'dialogo-entrando hoja-entrando'}`}
+        className={`flex max-h-full w-full flex-col rounded-t-[14px] metal shadow-2xl shadow-black/20 outline-none md:max-w-lg md:rounded-b-[14px] ${relevaAOtro ? '' : 'dialogo-entrando hoja-entrando'}`}
         onClick={(evento) => evento.stopPropagation()}
         onKeyDown={cerrarConEscape}
       >
@@ -126,7 +126,7 @@ function DialogoAbierto({ titulo, alCerrar, children }: PropsDeDialogo) {
 
 export function PieDeDialogo({ children }: { children: ReactNode }) {
   return (
-    <div data-pie="" className="sticky bottom-0 -mx-5 -mt-3 flex justify-end gap-2 bg-panel px-5 pt-3 pb-5">
+    <div data-pie="" className="sticky bottom-0 -mx-5 -mt-3 flex justify-end gap-2 metal-sin-brillo px-5 pt-3 pb-5">
       {children}
     </div>
   );
@@ -178,7 +178,7 @@ export function Ventana({
         aria-modal="true"
         aria-label={etiqueta}
         tabIndex={-1}
-        className="dialogo-entrando flex max-h-full w-full max-w-5xl flex-col rounded-[14px] bg-panel shadow-2xl shadow-black/20 outline-none max-md:h-full"
+        className="dialogo-entrando flex max-h-full w-full max-w-5xl flex-col rounded-[14px] metal shadow-2xl shadow-black/20 outline-none max-md:h-full"
       >
         <div className="flex items-start gap-x-2 gap-y-3 px-4 pt-3 pb-3 max-md:flex-wrap md:gap-4 md:px-6 md:pt-5 md:pb-4">
           <div className="min-w-0 flex-1">{encabezado}</div>

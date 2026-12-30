@@ -38,7 +38,7 @@ export function Segmentado<T extends string>({
           aria-pressed={elegida === opcion.id}
           onClick={() => alElegir(opcion.id)}
           className={`se-aprieta h-7 rounded-md px-2 font-medium sm:px-3.5 max-md:min-h-10 max-md:min-w-10 ${enfoque} ${
-            elegida === opcion.id ? 'bg-panel text-texto shadow-sm shadow-black/15' : 'text-tenue hover:text-texto'
+            elegida === opcion.id ? 'metal text-texto shadow-sm shadow-black/15' : 'text-tenue hover:text-texto'
           }`}
         >
           {opcion.texto}
