@@ -81,10 +81,10 @@ export type ComprasDeHoy = { total: number | null; items: CompraDeHoy[] };
 
 `fecha` es el instante en ISO, como en `Pago`. "Hoy" es `app.hoy()`, y el día de cada pago se calcula en la zona del estudio, como en `ingresosPorMedio`. Un cobro hecho al anotar en una clase también es una compra. El service recibe el rol y decide si manda el total.
 
-- [ ] Tests de la tabla en rojo por el motivo correcto. Uno incluye un pago de las 23:30 de ayer y uno de las 00:10 de hoy en Buenos Aires, que en UTC caen el mismo día.
-- [ ] Tipos, repository, service y ruta.
-- [ ] `pnpm --filter @studio/api test pagos` y `pnpm typecheck` pasan.
-- [ ] Commit `feat(pagos): listar las compras de hoy`.
+- [x] Tests de la tabla en rojo por el motivo correcto. Uno incluye un pago de las 23:30 de ayer y uno de las 00:10 de hoy en Buenos Aires, que en UTC caen el mismo día.
+- [x] Tipos, repository, service y ruta.
+- [x] `pnpm --filter @studio/api test pagos` y `pnpm typecheck` pasan.
+- [x] Commit `feat(pagos): listar las compras de hoy`.
 
 ### Tarea 2: el panel en la agenda
 

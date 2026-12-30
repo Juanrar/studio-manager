@@ -1,7 +1,7 @@
 import { and, asc, count, desc, eq, gte, inArray, isNull, lt, max, ne, sql, type SQL } from 'drizzle-orm';
 import type { Ejecutor } from '../../db/client.ts';
 import type { FechaDia } from '../../lib/fechas.ts';
-import { asistencia, clase, pack, pago, usuario, type NuevoPago } from '../../db/schema.ts';
+import { alumno, asistencia, clase, pack, pago, usuario, type NuevoPago } from '../../db/schema.ts';
 import type { PagoDeAlumno } from './estado-del-pack.ts';
 
 export const clasesUsadasSql = sql<number>`(
@@ -59,6 +59,32 @@ export async function buscarPorId(ej: Ejecutor, id: number): Promise<FilaPago | 
 
 export async function listarDeAlumno(ej: Ejecutor, alumnoId: number): Promise<FilaPago[]> {
   return seleccionar(ej, eq(pago.alumnoId, alumnoId)).orderBy(desc(pago.fecha), desc(pago.id));
+}
+
+export type FilaCompra = {
+  id: number;
+  alumno: { id: number; nombre: string; apellido: string };
+  pack: string;
+  monto: number;
+  medio: NuevoPago['medio'];
+  fecha: Date;
+};
+
+export async function listarComprasDelDia(ej: Ejecutor, dia: FechaDia, tz: string): Promise<FilaCompra[]> {
+  return ej
+    .select({
+      id: pago.id,
+      alumno: { id: alumno.id, nombre: alumno.nombre, apellido: alumno.apellido },
+      pack: pack.nombre,
+      monto: pago.monto,
+      medio: pago.medio,
+      fecha: pago.fecha,
+    })
+    .from(pago)
+    .innerJoin(alumno, eq(alumno.id, pago.alumnoId))
+    .innerJoin(pack, eq(pack.id, pago.packId))
+    .where(and(isNull(pago.anuladoEn), sql`(${pago.fecha} at time zone ${tz})::date = ${dia}`))
+    .orderBy(desc(pago.fecha), desc(pago.id));
 }
 
 export type PagoBloqueado = {

@@ -10,6 +10,7 @@ import { idParamSchema } from '../../lib/validacion.ts';
 import { requerirRol } from '../../plugins/autenticacion.ts';
 import {
   anularPago,
+  comprasDeHoy,
   extenderVencimiento,
   ingresosDelPeriodo,
   listarPagosDeAlumno,
@@ -20,6 +21,10 @@ export async function rutasPagos(app: FastifyInstance): Promise<void> {
   app.get('/api/pagos', { preHandler: requerirRol('recepcion') }, async (request) => {
     const { alumnoId } = pagosQuerySchema.parse(request.query);
     return { items: await listarPagosDeAlumno(alumnoId, app.hoy()) };
+  });
+
+  app.get('/api/pagos/compras-de-hoy', { preHandler: requerirRol('recepcion') }, async (request) => {
+    return comprasDeHoy(app.hoy(), request.usuario!.rol);
   });
 
   app.get('/api/pagos/ingresos', { preHandler: requerirRol('admin') }, async (request) => {

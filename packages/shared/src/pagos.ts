@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { fechaDiaSchema, idEnTextoSchema, idSchema } from './comun.ts';
+import { fechaDiaSchema, idEnTextoSchema, idSchema, type PersonaResumen } from './comun.ts';
 import { MEDIOS_PAGO, type MedioPago } from './constantes.ts';
 
 export const registrarPagoSchema = z.object({
@@ -49,3 +49,14 @@ export type Pago = {
   motivoAnulacion: string | null;
   registradoPor: { id: number; nombre: string };
 };
+
+export type CompraDeHoy = {
+  id: number;
+  alumno: PersonaResumen;
+  pack: string;
+  monto: number;
+  medio: MedioPago;
+  fecha: string;
+};
+
+export type ComprasDeHoy = { total: number | null; items: CompraDeHoy[] };
