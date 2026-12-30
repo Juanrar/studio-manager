@@ -34,10 +34,12 @@ function duracionEntre(desde: string, hasta: string): string {
   return minutos === 0 ? `${horas} h` : `${horas} h ${minutos} min`;
 }
 
+const esSingular = (duracion: string) => duracion === '1 h' || duracion === '1 min';
+
 export function cuandoEs(clase: Clase, hora: string): string {
-  return estaEnHorario(clase, hora)
-    ? `En curso, quedan ${duracionEntre(hora, clase.horaFin)}`
-    : `Empieza en ${duracionEntre(hora, clase.horaInicio)}`;
+  if (!estaEnHorario(clase, hora)) return `Empieza en ${duracionEntre(hora, clase.horaInicio)}`;
+  const restante = duracionEntre(hora, clase.horaFin);
+  return `En curso, ${esSingular(restante) ? 'queda' : 'quedan'} ${restante}`;
 }
 
 export const nombreDeClase = (clase: Clase) =>

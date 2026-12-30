@@ -30,7 +30,7 @@ Otro día sigue como hasta ahora: la lista agrupada por hora de la feature 31, s
 
 ## Restricciones
 
-- Los minutos y las horas de las clases se comparan con `horaEnEstudio` y `hoyEnEstudio`. Nada de `new Date()` fuera de `useAhora`.
+- Los minutos y las horas de las clases se comparan con `horaEnEstudio` y `hoyEnEstudio`. La hora actual sale solo de `useAhora`. `new Date(instante)` se usa para pasar a hora el instante de una compra.
 - `dia` y `hora` del panel salen del mismo `useAhora()`, así la pantalla avanza sola cada minuto.
 - Las compras se piden con su propia consulta: si falla, su panel muestra el error y el resto se sigue viendo.
 
@@ -38,6 +38,7 @@ Otro día sigue como hasta ahora: la lista agrupada por hora de la feature 31, s
 
 - Anotar alumnos sin salir de la agenda (variantes B y D del prototipo).
 - Destacar más de una clase cuando hay varias a la misma hora. Todas aparecen "En curso" en la lista.
+- Las compras cuando el reloj del servidor atrasa respecto del navegador. `GET /api/pagos/compras-de-hoy` usa el día del servidor, así que en los segundos después de la medianoche puede traer las de ayer, y quedan hasta la próxima carga.
 
 ## Tests
 
@@ -47,12 +48,14 @@ Otro día sigue como hasta ahora: la lista agrupada por hora de la feature 31, s
 | El administrador recibe el total y recepción recibe `total: null` | Integración HTTP | Mandar el total a todos |
 | Sin sesión responde 401 | Integración HTTP | Sacar `requerirRol` |
 | La clase destacada saltea la cancelada, prefiere la que está en curso y da `null` al final del día | Unitario | Mirar solo la hora de inicio, o no mirar el estado |
-| Cuánto falta o cuánto queda, en minutos y en horas | Unitario | Restar horas como texto, o escribir "0 h 40 min" |
+| Cuánto falta o cuánto queda, en minutos y en horas | Unitario | Restar horas como texto, escribir "0 h 40 min" o "quedan 1 h" |
 | La situación de cada clase, con la que termina justo ahora | Unitario | Usar `<` en lugar de `<=` contra `horaFin` |
+| El nombre de la clase, con nivel y sin nivel | Unitario | Escribir "null" cuando no hay nivel, o dejar el nivel en mayúscula |
 | Hoy se ve la clase destacada con sus dos enlaces, las filas y las compras | Web | Sacar un dato o un enlace del panel |
 | Un minuto después de que termina la clase, el panel destaca la siguiente sin recargar | Web | Calcular la hora una sola vez al montar |
 | "2 clases terminadas" las muestra y las vuelve a ocultar | Web | Perder el botón o mostrar siempre todas |
 | Al terminar el día dice "No quedan clases por hoy"; un día sin clases, "No hay clases hoy" | Web | Un solo texto para los dos casos |
+| Sin compras lo dice y ofrece registrar una | Web | Dejar el panel vacío |
 | Recepción no ve el total | Web | Sumar los montos en la web |
 | Si las compras fallan, se ve su error y la agenda sigue | Web | Juntar las dos consultas en una |
 | Otro día muestra la lista por hora, sin panel ni pedido de compras | Web | Pedir las compras sin mirar el día |
@@ -99,7 +102,7 @@ export type ComprasDeHoy = { total: number | null; items: CompraDeHoy[] };
 - [x] Skill `verify` con `/agenda` como admin, como recepción y a 390 px.
 - [x] Commit `feat(agenda): panel de hoy con la clase actual y las compras`.
 
-**Tests que cambian de la feature 31:** todos en `agenda/test/agenda.test.tsx`.
+**Tests que cambian de la feature 31**, en `agenda/test/agenda.test.tsx`:
 
 | Test | Qué pasa | Motivo |
 |---|---|---|
@@ -111,6 +114,20 @@ export type ComprasDeHoy = { total: number | null; items: CompraDeHoy[] };
 | Fecha inválida | Cambia | Lo mismo: muestra hoy, con el título y el texto nuevos |
 
 Los tests que muestran hoy responden además `GET /api/pagos/compras-de-hoy`.
+
+**Otros tests que cambian:**
+
+| Archivo | Qué pasa | Motivo |
+|---|---|---|
+| `src/test/rutas.test.tsx` | Espera la fecha en el título en lugar de "Agenda" | El título de la agenda es la fecha |
+| `asistente/test/asistente.test.tsx` | Espera "No hay clases hoy." | Es el texto de hoy sin clases |
+| `e2e/flujo-principal.spec.ts`, `e2e/pagos.spec.ts`, `e2e/recepcion.spec.ts` | Después del login esperan "Agenda de hoy" | "Agenda" ya no es un encabezado |
+| `e2e/flujo-principal.spec.ts`, al tomar asistencia | Espera "20:00" en lugar de "20:00a 21:30", y abre las terminadas si la clase ya pasó | La fila de hoy muestra solo la hora de inicio. La de fin se sigue controlando en la grilla, en el mismo recorrido |
+
+### Correcciones de la revisión de la tarea 2
+
+- [x] "En curso, queda 1 h" y "queda 1 min" en singular, con su test en rojo primero.
+- [x] Filas que faltaban en las tablas de tests, y la restricción de la hora actual precisada.
 
 ## Verificación final
 

@@ -34,8 +34,9 @@ describe('cuandoEs', () => {
     ['15:20', 'Empieza en 40 min'],
     ['14:50', 'Empieza en 1 h 10 min'],
     ['14:00', 'Empieza en 2 h'],
-    ['16:00', 'En curso, quedan 1 h'],
+    ['16:00', 'En curso, queda 1 h'],
     ['16:20', 'En curso, quedan 40 min'],
+    ['16:59', 'En curso, queda 1 min'],
   ])('a las %s', (hora, texto) => {
     expect(cuandoEs(BALLET, hora)).toBe(texto);
   });
