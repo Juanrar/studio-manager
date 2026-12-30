@@ -1,7 +1,8 @@
 import type { PointerEvent, RefObject } from 'react';
 import { Link } from 'react-router';
 import { diaSemanaIso, horaEnEstudio, type Clase } from '@studio/shared';
-import { colorDeNombre, superficie } from '../../components/ui/index.tsx';
+import { superficie } from '../../components/ui/index.tsx';
+import { colorDeEstilo } from '../../lib/colorDeEstilo.ts';
 import { abreviaturaDelDia, nombreDelDia } from '../../lib/formato.ts';
 import { acomodarEnCascada, type Lugar } from './cascada.ts';
 import { FIN_GRILLA, INICIO_GRILLA, PX_POR_MINUTO, aHora, aMinutos } from './minutos.ts';
@@ -175,7 +176,7 @@ function ClaseEnLaGrilla({
     }
   | { soloLectura: true; enlace: string | undefined; elegida?: undefined; alApretar?: undefined; alEstirar?: undefined }
 )) {
-  const color = colorDeNombre(clase.estilo);
+  const color = colorDeEstilo(clase.estilo);
   const inicio = aMinutos(clase.horaInicio);
   const alto = (aMinutos(clase.horaFin) - inicio) * PX_POR_MINUTO - 2;
   const corrimiento = lugar.sangria * SANGRIA;

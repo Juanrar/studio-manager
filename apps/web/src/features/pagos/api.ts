@@ -34,6 +34,15 @@ export function useRegistrarPago() {
   });
 }
 
+export function useExtenderVencimiento(alumnoId: number) {
+  const clienteQuery = useQueryClient();
+  return useMutation({
+    mutationFn: ({ pagoId, venceEl }: { pagoId: number; venceEl: FechaDia }) =>
+      api.patch<Pago>(`/pagos/${pagoId}/vencimiento`, { venceEl }),
+    onSuccess: () => recargarDespuesDeUnPago(clienteQuery, alumnoId),
+  });
+}
+
 export function useAnularPago(alumnoId: number) {
   const clienteQuery = useQueryClient();
   return useMutation({

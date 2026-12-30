@@ -1,8 +1,15 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import type { ClaseDelMes, FilaDelRanking, Liquidacion } from '@studio/shared';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import {
+  hoyEnEstudio,
+  periodoDe,
+  rangoDelPeriodo,
+  type ClaseDelMes,
+  type FilaDelRanking,
+  type Liquidacion,
+} from '@studio/shared';
 import { Aviso, Boton, Cargando, Dialogo, Icono, Insignia, salvoMientrasGuarda, PieDeDialogo, enfoque } from '../../components/ui/index.tsx';
 import { mensajeDeError } from '../../lib/api.ts';
-import { formatearFecha, formatearPesos, formatearPorcentaje } from '../../lib/formato.ts';
+import { formatearDiaCompleto, formatearFecha, formatearPesos, formatearPorcentaje } from '../../lib/formato.ts';
 import { useCerrarLiquidacion, useMarcarPagada, useTableroDelProfesor } from './api.ts';
 import { cantidadDeAlumnos, descargarCsv, detalleACsv, nombreDelCsv } from './csv.ts';
 import type { PropsDeSolapa } from './LiquidacionesPage.tsx';
@@ -81,6 +88,8 @@ function LiquidacionDelProfesor({ fila, periodo }: { fila: FilaDelRanking; perio
   const textoCalculadoHoy = calculadoHoy(fila);
   const porcentajeBp = ficha.data?.profesor.porcentajeBp ?? null;
   const titulo = useFocoAlAvanzar(estado, confirmando);
+  const idDelAviso = useId();
+  const mesSinTerminar = periodo >= periodoDe(hoyEnEstudio());
 
   return (
     <div className="@container flex flex-col gap-4">
@@ -91,17 +100,32 @@ function LiquidacionDelProfesor({ fila, periodo }: { fila: FilaDelRanking; perio
           </h2>
           <Pasos estado={estado} />
         </div>
-        <div className="flex flex-wrap gap-2">
-          {ficha.data !== undefined && (
-            <Boton variante="secundario" onClick={() => descargarCsv(nombreDelCsv(ficha.data), detalleACsv(ficha.data.clases))}>
-              Descargar CSV
-            </Boton>
-          )}
-          {estado === 'abierta' && <Boton onClick={() => setConfirmando(true)}>Cerrar liquidación</Boton>}
-          {estado === 'cerrada' && liquidacion !== null && (
-            <Boton disabled={pagar.isPending} onClick={() => pagar.mutate(liquidacion.id)}>
-              Marcar como pagada
-            </Boton>
+        <div className="flex flex-col gap-1">
+          <div className="flex flex-wrap gap-2">
+            {ficha.data !== undefined && (
+              <Boton variante="secundario" onClick={() => descargarCsv(nombreDelCsv(ficha.data), detalleACsv(ficha.data.clases))}>
+                Descargar CSV
+              </Boton>
+            )}
+            {estado === 'abierta' && (
+              <Boton
+                disabled={mesSinTerminar}
+                aria-describedby={mesSinTerminar ? idDelAviso : undefined}
+                onClick={() => setConfirmando(true)}
+              >
+                Cerrar liquidación
+              </Boton>
+            )}
+            {estado === 'cerrada' && liquidacion !== null && (
+              <Boton disabled={pagar.isPending} onClick={() => pagar.mutate(liquidacion.id)}>
+                Marcar como pagada
+              </Boton>
+            )}
+          </div>
+          {estado === 'abierta' && mesSinTerminar && (
+            <p id={idDelAviso} className="text-xs text-apagado">
+              {`Se puede cerrar desde el ${formatearDiaCompleto(rangoDelPeriodo(periodo).hasta)}.`}
+            </p>
           )}
         </div>
       </div>

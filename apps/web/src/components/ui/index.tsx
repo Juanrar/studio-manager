@@ -12,6 +12,7 @@ import { Link } from 'react-router';
 import { Icono, type NombreIcono } from './Icono.tsx';
 
 export { Icono, type NombreIcono } from './Icono.tsx';
+export { AvisoDeCambio, type ContenidoDelAviso } from './AvisoDeCambio.tsx';
 export { Dialogo, PieDeDialogo, Ventana, salvoMientrasGuarda } from './Dialogos.tsx';
 export { Cargando, Vacio } from './Estados.tsx';
 export { Flotante, type Ancla } from './Flotante.tsx';

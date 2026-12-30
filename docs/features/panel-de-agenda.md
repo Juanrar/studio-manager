@@ -124,6 +124,7 @@ Los tests que muestran hoy responden además `GET /api/pagos/compras-de-hoy`.
 | Archivo | Qué pasa | Motivo |
 |---|---|---|
 | `src/test/rutas.test.tsx` | Espera la fecha en el título en lugar de "Agenda" | El título de la agenda es la fecha |
+| `src/lib/test/coloresEnLasPantallas.test.tsx` (feature 59) | Mira la agenda de otro día en lugar de la de hoy | El panel de hoy no usa el color del estilo. La lista por hora sí |
 | `asistente/test/asistente.test.tsx` | Espera "No hay clases hoy." | Es el texto de hoy sin clases |
 | `e2e/flujo-principal.spec.ts`, `e2e/pagos.spec.ts`, `e2e/recepcion.spec.ts` | Después del login esperan "Agenda de hoy" | "Agenda" ya no es un encabezado |
 | `e2e/flujo-principal.spec.ts`, al tomar asistencia | Espera "20:00" en lugar de "20:00a 21:30", y abre las terminadas si la clase ya pasó | La fila de hoy muestra solo la hora de inicio. La de fin se sigue controlando en la grilla, en el mismo recorrido |

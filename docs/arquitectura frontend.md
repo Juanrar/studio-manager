@@ -70,6 +70,8 @@ Todas salen de `components/ui/index.tsx`. Una pantalla no arma su propio botón,
 | Lista sin datos | `Vacio` |
 | Esperando datos | `Cargando` |
 | Error o confirmación | `Aviso` |
+| Decir qué se hizo y ofrecer "Deshacer" | `AvisoDeCambio`, abajo de la pantalla. Se va a los 8 segundos |
+| Color de un estilo de danza | `colorDeEstilo` de `lib/colorDeEstilo.ts`. Un estilo nuevo se agrega ahí con un color que no se repita |
 | Teléfono, email o alias en una ficha | `FilaDeContacto`, dentro de un `ul` |
 | Estado o etiqueta corta de un dato | `Insignia`. Un texto largo se parte solo |
 | Tarea corta que interrumpe | `Dialogo` con `PieDeDialogo` |

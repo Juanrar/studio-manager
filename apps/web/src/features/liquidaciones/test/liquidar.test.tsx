@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { FilaDelRanking, TableroDelMes, TableroDelProfesor } from '@studio/shared';
 import { ADMIN, conSesion, renderizarEn } from '../../../../test/render.tsx';
 import { servidor } from '../../../../test/servidor.ts';
@@ -479,6 +479,53 @@ describe('solapa Liquidar', () => {
         'Total;;;;;2050',
       ].join('\r\n'),
     );
+  });
+});
+
+describe('solapa Liquidar, mes que no terminó', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function abrirElMes(periodo: string, ahora: string) {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(ahora));
+    conSesion(ADMIN);
+    servidor.use(
+      http.get('/api/tablero', () => HttpResponse.json({ ...TABLERO_DE_MARZO, periodo })),
+      http.get('/api/tablero/profesores/:id', () => HttpResponse.json(FICHAS[1])),
+    );
+    return renderizarEn(`/liquidaciones?periodo=${periodo}&solapa=liquidar&profesor=1`);
+  }
+
+  const cerrar = async () => (await panelCargado()).findByRole('button', { name: 'Cerrar liquidación' });
+
+  it.each([
+    ['el mes en curso', '2026-12', '2026-12-15T15:00:00Z', 'Se puede cerrar desde el 1 de enero de 2027.'],
+    ['el último minuto del mes en el estudio', '2026-12', '2027-01-01T02:59:00Z', 'Se puede cerrar desde el 1 de enero de 2027.'],
+    ['un mes que no empezó', '2027-02', '2026-12-15T15:00:00Z', 'Se puede cerrar desde el 1 de marzo de 2027.'],
+  ])('en %s "Cerrar liquidación" está deshabilitado y dice desde qué día se puede', async (_, periodo, ahora, aviso) => {
+    const { usuario } = abrirElMes(periodo, ahora);
+
+    const boton = await cerrar();
+
+    expect(boton).toBeDisabled();
+    expect(boton).toHaveAccessibleDescription(aviso);
+    expect(panel().getByText(aviso)).toBeVisible();
+    await usuario.click(boton);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('desde el primer día del mes siguiente se puede cerrar y no hay aviso', async () => {
+    const { usuario } = abrirElMes('2026-12', '2027-01-01T03:00:00Z');
+
+    const boton = await cerrar();
+
+    expect(boton).toBeEnabled();
+    expect(boton).not.toHaveAttribute('aria-describedby');
+    expect(panel().queryByText(/Se puede cerrar desde/)).not.toBeInTheDocument();
+    await usuario.click(boton);
+    expect(screen.getByRole('dialog', { name: 'Cerrar liquidación' })).toBeInTheDocument();
   });
 });
 

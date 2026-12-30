@@ -1,5 +1,6 @@
 import { diaSemanaIso, sumarDias, type Clase } from '@studio/shared';
-import { colorDeNombre, superficie } from '../../components/ui/index.tsx';
+import { superficie } from '../../components/ui/index.tsx';
+import { colorDeEstilo } from '../../lib/colorDeEstilo.ts';
 import { abreviaturaDelDia, nombreDelDia } from '../../lib/formato.ts';
 
 const POR_DIA = 4;
@@ -55,7 +56,7 @@ export function VistaDelMes({
                 </span>
                 <ul className="flex min-w-0 flex-col gap-0.5 max-md:flex-row max-md:flex-wrap">
                   {delDia.slice(0, POR_DIA).map((clase) => {
-                    const color = colorDeNombre(clase.estilo);
+                    const color = colorDeEstilo(clase.estilo);
                     const cancelada = clase.estado === 'cancelada';
                     return (
                       <li
