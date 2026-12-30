@@ -20,6 +20,7 @@ Sale de la revisión de diseño del 2026-12-30, pedida por el estudio. El estudi
 | "Dar de baja" un horario se ejecuta con un clic | Un diálogo dice qué pasa y pide confirmar |
 | "Cerrar liquidación" está activo en un mes que no terminó, y la API lo rechaza siempre | Está deshabilitado y dice desde qué día se puede |
 | Dos estilos pueden tener el mismo color | Los 13 estilos del estudio tienen un color propio |
+| En el menú, Horarios y Usuarios son los únicos íconos grises | Horarios es rosa y Usuarios, dorado |
 
 ## Decisiones
 
@@ -31,6 +32,8 @@ Sale de la revisión de diseño del 2026-12-30, pedida por el estudio. El estudi
 - **El vencimiento lo cambia solo el administrador**, igual que en la API. No se ofrece en un pago anulado.
 - **La baja de un horario se confirma en Horarios y en la ficha del profesor.** Reactivar no se confirma, porque no borra nada. En la grilla queda igual: ya son dos pasos y tiene "Deshacer".
 - **Colores:** el estudio tiene 13 estilos cargados y la paleta del avatar tiene 10 colores, así que la cuenta sobre el nombre siempre iba a repetir. `colorDeEstilo` tiene un color fijo por estilo conocido, sin mirar tildes, mayúsculas, espacios ni guiones: "HIP HOP" y "Hip-Hop" son el mismo. Un estilo que no está en la lista usa la cuenta de siempre y puede coincidir con otro. Los avatares no cambian.
+
+- **Los colores del menú** los pidió el estudio al ver el informe (2026-12-30). Salen de `index.css`, no se repiten con los otros siete y el ícono blanco tiene un contraste de 3:1 o más. No llevan test: es un color en una variable.
 
 ## Quedó afuera
 
